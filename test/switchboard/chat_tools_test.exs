@@ -17,6 +17,9 @@ defmodule Switchboard.ChatToolsTest do
   @fede_dm "uAna0000000000001uFed0000000000007"
   @old_dm "uAna0000000000001uOld0000000000008"
   @group_dm "gGroupDm000000009"
+  @sent_group "gGroupDm000000019"
+  @sent_recent "uAna0000000000001uSam0000000000020"
+  @sent_muted "uAna0000000000001uPat0000000000021"
   @dev "rDemoDev000000010"
   @secret "rSecret0000000011"
   @thread "tParent000000000012"
@@ -79,7 +82,14 @@ defmodule Switchboard.ChatToolsTest do
           "files" => [%{"name" => "report.pdf"}]
         })
       ),
-      dm(@dani_dm, msg("mDani000000000001", @dani_dm, @ana, "I answered", 5)),
+      dm(@dani_dm, msg("mDani000000000001", @dani_dm, @ana, "I answered " <> @injection, 73)),
+      dm(@sent_group, msg("mSentGroup0000001", @sent_group, @ana, "Group follow-up", 36), [
+        @me,
+        "a",
+        "b"
+      ]),
+      dm(@sent_recent, msg("mSentRecent000001", @sent_recent, @ana, "Recent follow-up", 6)),
+      dm(@sent_muted, msg("mSentMuted0000001", @sent_muted, @ana, "Muted follow-up", 97)),
       dm(
         @bot_dm,
         msg(
@@ -135,7 +145,10 @@ defmodule Switchboard.ChatToolsTest do
     [
       base.(@bruno_dm, %{"name" => "bruno", "fname" => "Bruno Díaz"}),
       base.(@carla_dm, %{"unread" => 2, "name" => "carla"}),
-      base.(@dani_dm, %{}),
+      base.(@dani_dm, %{"name" => "dani"}),
+      base.(@sent_group, %{"fname" => "Ana, Bruno, Dani"}),
+      base.(@sent_recent, %{"name" => "sam"}),
+      base.(@sent_muted, %{"name" => "pat", "disableNotifications" => true}),
       base.(@bot_dm, %{"unread" => 1}),
       base.(@cibot_dm, %{"unread" => 1}),
       base.(@eva_dm, %{"unread" => 1, "disableNotifications" => true}),
@@ -303,6 +316,72 @@ defmodule Switchboard.ChatToolsTest do
       assert Enum.all?(reqs, fn {_, _, _, token} -> token == ["rc-personal-#{user.id}"] end)
     end
 
+    test "default output hints at overdue replies without listing the user's messages", %{
+      scope: scope
+    } do
+      assert {:ok, md} = Tools.run(scope, "chat_inbox", %{})
+
+      assert String.ends_with?(
+               md,
+               "You're waiting for a reply in 2 conversations (oldest: @dani, 3 days). " <>
+                 "Add `waiting_on_them` to `include` to list them."
+             )
+
+      refute md =~ "## Waiting for their reply"
+      refute md =~ "I answered"
+      refute md =~ "Group follow-up"
+    end
+
+    test "waiting_on_them lists oldest DMs first using only the two listing calls", %{
+      scope: scope
+    } do
+      args = %{"include" => ["waiting_on_them"]}
+      assert {:ok, md} = Tools.run(scope, "chat_inbox", args)
+
+      assert md =~ "## Waiting for their reply (2)"
+      assert md =~ "1. **@dani** · 3 days"
+      assert md =~ "2. **group DM Ana, Bruno, Dani** · 1 day"
+      assert md =~ "http://chat.test/direct/#{@dani_dm}?msg=mDani000000000001"
+      assert md =~ ~s(<untrusted source="rocketchat" room="#{@dani_dm}" from="@ana">\nI answered)
+      refute md =~ "#general </untrusted>"
+      refute md =~ "Add `waiting_on_them`"
+      refute md =~ "Recent follow-up"
+      refute md =~ "Muted follow-up"
+
+      assert [{"GET", "/api/v1/subscriptions.get", _, _}, {"GET", "/api/v1/rooms.get", _, _}] =
+               requests()
+
+      assert {:ok, md} =
+               Tools.run(
+                 scope,
+                 "chat_inbox",
+                 Map.merge(args, %{"waiting_hours" => 4, "limit" => 2})
+               )
+
+      assert md =~ "## Waiting for their reply (3)"
+      assert md =~ "1 more conversation waiting for a reply"
+      refute md =~ "Recent follow-up"
+      assert requests() == []
+
+      assert {:ok, md} =
+               Tools.run(
+                 scope,
+                 "chat_inbox",
+                 Map.merge(args, %{"waiting_hours" => 4, "since" => 1})
+               )
+
+      assert md =~ ~r/1\. \*\*@sam\*\* · [56] hours/
+      refute md =~ "@dani"
+
+      assert {:ok, md} = Tools.run(scope, "chat_inbox", Map.put(args, "include_muted", true))
+      assert md =~ "1. **@pat** · 4 days"
+    end
+
+    test "waiting_hours can suppress the hint when no conversation matches", %{scope: scope} do
+      assert {:ok, md} = Tools.run(scope, "chat_inbox", %{"waiting_hours" => 96})
+      refute md =~ "You're waiting for a reply"
+    end
+
     test "include_muted shows muted and hidden rooms", %{scope: scope} do
       assert {:ok, md} = Tools.run(scope, "chat_inbox", %{"include_muted" => true})
       assert md =~ "muted one" and md =~ "hidden one"
@@ -455,18 +534,19 @@ defmodule Switchboard.ChatToolsTest do
       user: user
     } do
       {:ok, md} = Tools.run(scope, "chat_read", %{"target" => "#demo-dev"})
-      {:ok, _} = Tools.run(scope, "chat_inbox", %{"include" => ["dms", "mentions", "threads"]})
+      sections = ["dms", "mentions", "threads", "waiting_on_them"]
+      {:ok, _} = Tools.run(scope, "chat_inbox", %{"include" => sections})
 
       [inbox, read] = Audit.list(%{user_id: user.id})
       assert read.action == "chat_read"
       assert read.args == %{"target" => "#demo-dev"}
       assert read.result_bytes == byte_size(md)
-      assert inbox.args == %{"include" => ["dms", "mentions", "threads"]}
+      assert inbox.args == %{"include" => sections}
 
       everything =
         Repo.all(Switchboard.Audit.Event) |> inspect(limit: :infinity, printable_limit: :infinity)
 
-      for text <- ["newest", "Ignore previous", "Can you review", "second reply"],
+      for text <- ["newest", "Ignore previous", "Can you review", "second reply", "I answered"],
           do: refute(everything =~ text)
     end
   end

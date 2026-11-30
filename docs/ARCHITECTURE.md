@@ -333,12 +333,15 @@ functions with the same names and answers in the same shapes, so `pr_status`, `c
 - **Inbox:** `subscriptions.get` and `rooms.get`, both with `updatedSince` = the window (default 7
   days), cached 30 s per key. A DM (1:1 or group, `t: d`) is waiting when its room's
   `lastMessage` is from someone else and inside the window; unread (`unread > 0`) or read but
-  not answered. Left out: the person's own last message, the Switchboard bot's DMs (its user id
-  in `uids` or as sender), integration messages (`bot` field), bot accounts (`users.info` `type`
+  not answered. This section skips DMs where the person wrote last, the Switchboard bot's DMs
+  (its user id in `uids` or as sender), integration messages (`bot` field), bot accounts (`users.info` `type`
   `bot`/`app`, at most 5 checks a call, cached a day; roles are admin-only), hidden
   (`open: false`) and muted (`disableNotifications`) rooms unless `include_muted`. Oldest first.
   `mentions`: up to 3 channels with `userMentions > 0`, `chat.getMentionedMessages` (3 each).
   `threads`: up to 3 ids from `tunread`, the latest reply of each (`chat.getThreadMessages`).
+  `waiting_on_them`: DMs in the same lookback window where the person wrote last at least
+  `waiting_hours` ago (1–720, default 24), oldest first. When omitted, a one-line hint gives the
+  count and oldest conversation. Both use the cached room listing without extra calls.
   `lastMessage` ignores thread replies, so threads only show up there.
   **Known limitation:** a regular user only sees a user's `type`, not their roles, so a bot
   account created with type `user` (e.g. an admin-made user given the `bot` role) is treated as a

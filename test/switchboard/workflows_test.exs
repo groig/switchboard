@@ -55,7 +55,7 @@ defmodule Switchboard.WorkflowsTest do
     })
   end
 
-  # A Rocket.Chat with one DM waiting, whose text tries to steer the agent.
+  # One DM awaits the caller's answer and another awaits someone else's reply.
   defp chat_stub(conn) do
     ts = DateTime.utc_now() |> DateTime.add(-7200) |> DateTime.to_iso8601()
 
@@ -67,17 +67,29 @@ defmodule Switchboard.WorkflowsTest do
       "u" => %{"_id" => "uBru", "username" => "bruno", "name" => "Bruno Díaz"}
     }
 
+    sent = %{
+      "_id" => "m2",
+      "rid" => "dm2",
+      "msg" => "Can you check the sample data?",
+      "ts" => DateTime.utc_now() |> DateTime.add(-49, :hour) |> DateTime.to_iso8601(),
+      "u" => %{"_id" => "uAna", "username" => "ana"}
+    }
+
     case conn.request_path do
       "/api/v1/subscriptions.get" ->
         Req.Test.json(conn, %{
-          "update" => [%{"rid" => "dm1", "t" => "d", "name" => "bruno", "unread" => 1}],
+          "update" => [
+            %{"rid" => "dm1", "t" => "d", "name" => "bruno", "unread" => 1},
+            %{"rid" => "dm2", "t" => "d", "name" => "dani", "unread" => 0}
+          ],
           "success" => true
         })
 
       "/api/v1/rooms.get" ->
         Req.Test.json(conn, %{
           "update" => [
-            %{"_id" => "dm1", "t" => "d", "uids" => ["uAna", "uBru"], "lastMessage" => last}
+            %{"_id" => "dm1", "t" => "d", "uids" => ["uAna", "uBru"], "lastMessage" => last},
+            %{"_id" => "dm2", "t" => "d", "uids" => ["uAna", "uDan"], "lastMessage" => sent}
           ],
           "success" => true
         })
@@ -143,6 +155,8 @@ defmodule Switchboard.WorkflowsTest do
 
       assert text =~ "### Rocket.Chat"
       assert text =~ "Bruno Díaz"
+      assert text =~ "#### Waiting for their reply (1)"
+      assert text =~ "**@dani** · 2 days"
       assert text =~ "### Watches that fired in the last 24 h"
       assert only_inside_untrusted?(text, @injection)
       # The fake closing tag in the message can't end the block early.
