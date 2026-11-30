@@ -23,8 +23,10 @@ defmodule Switchboard.Upstreams do
   @doc "Adapter modules set up on this server, in display order (GitHub only when configured)."
   def all, do: Enum.filter(@adapters, &enabled?/1)
 
-  defp enabled?(mod),
-    do: not function_exported?(mod, :enabled?, 0) or mod.enabled?()
+  defp enabled?(mod) do
+    Code.ensure_loaded!(mod)
+    not function_exported?(mod, :enabled?, 0) or mod.enabled?()
+  end
 
   @doc "System names (strings), in display order."
   def systems, do: Enum.map(all(), & &1.system())
