@@ -27,6 +27,8 @@ defmodule Switchboard.GitHub do
 
   @api_version "2022-11-28"
   @etag_ttl :timer.minutes(10)
+  @rename_ttl :timer.hours(24)
+  @repo_ttl :timer.minutes(1)
   @max_log 4_000_000
 
   ## Configuration
@@ -76,36 +78,59 @@ defmodule Switchboard.GitHub do
   def get(scope, path, params \\ []) do
     with {:ok, token} <- token(scope),
          :ok <- not_limited(token) do
-      case raw_get(token, path, params) do
-        # A renamed or transferred repository answers 301 to its new API URL: follow it once.
-        {:redirect, location} ->
-          case api_path(location) do
-            {:ok, moved, query} -> raw_get(token, moved, query) |> no_redirect()
-            :error -> {:error, :unexpected_response}
-          end
+      path = cached_path(token, path)
 
-        other ->
-          other
+      case raw_get(token, path, params) do
+        {:redirect, status, location} -> follow(token, path, params, status, location)
+        other -> other
       end
     end
   end
 
-  defp no_redirect({:redirect, _}), do: {:error, :unexpected_response}
+  defp follow(token, path, params, status, location) do
+    with {:ok, moved, query} <- api_path(location) do
+      case rename_path(token, path, status) do
+        {:ok, canonical} -> raw_get(token, canonical, params) |> no_redirect()
+        :unchanged -> raw_get(token, moved, query) |> no_redirect()
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  defp rename_path(token, path, 301) do
+    case repo_endpoint(path) do
+      {:ok, owner, name, endpoint} ->
+        with {:ok, pair} <- lookup_repo_with_token(token, owner, name) do
+          if same_repo?(pair, {owner, name}),
+            do: :unchanged,
+            else: {:ok, repo_path(pair, endpoint)}
+        end
+
+      :error ->
+        :unchanged
+    end
+  end
+
+  defp rename_path(_token, _path, _status), do: :unchanged
+
+  defp no_redirect({:redirect, _, _}), do: {:error, :unexpected_response}
   defp no_redirect(other), do: other
 
   # A location on the API host, as a path under the API base URL and its query.
   defp api_path(location) do
     api = URI.parse(api_url())
-    uri = URI.parse(location)
     base = api.path || ""
 
-    if uri.scheme == api.scheme and uri.host == api.host and uri.port == api.port and
-         String.starts_with?(uri.path || "", base) do
-      {:ok, String.replace_prefix(uri.path, base, ""),
+    with %URI{userinfo: nil, path: path} = uri <- URI.merge(%{api | path: base <> "/"}, location),
+         true <- uri.scheme == api.scheme and uri.host == api.host and uri.port == api.port,
+         true <- String.starts_with?(path || "", base <> "/") do
+      {:ok, String.replace_prefix(path, base, ""),
        URI.decode_query(uri.query || "") |> Map.to_list()}
     else
-      :error
+      _ -> {:error, :unexpected_response}
     end
+  rescue
+    ArgumentError -> {:error, :unexpected_response}
   end
 
   defp token(scope) do
@@ -158,7 +183,7 @@ defmodule Switchboard.GitHub do
   defp handle({:ok, %Req.Response{status: status} = resp}, _token, _key, _cached)
        when status in [301, 302, 303, 307, 308] do
     case Req.Response.get_header(resp, "location") do
-      [location | _] -> {:redirect, location}
+      [location | _] -> {:redirect, status, location}
       [] -> {:error, :unexpected_response}
     end
   end
@@ -232,7 +257,80 @@ defmodule Switchboard.GitHub do
 
   ## Repositories and pull requests (Forgejo's names and shapes)
 
-  def repo(scope, owner, name), do: get(scope, "/repos/#{owner}/#{name}")
+  def repo(scope, owner, name), do: get(scope, repo_path({owner, name}, ""))
+
+  @doc "The caller's cached canonical name for a repository, if it was looked up recently."
+  def cached_repo(scope, owner, name) do
+    with {:ok, token} <- token(scope), do: Cache.peek(repo_key(token, owner, name))
+  end
+
+  @doc "Look up a repository with the caller's token and cache its canonical owner and name."
+  def lookup_repo(scope, owner, name) do
+    with {:ok, token} <- token(scope),
+         :ok <- not_limited(token),
+         do: lookup_repo_with_token(token, owner, name)
+  end
+
+  defp lookup_repo_with_token(token, owner, name) do
+    case raw_get(token, repo_path({owner, name}, ""), []) |> follow_repo(token) do
+      {:ok, %{"full_name" => full_name}} ->
+        with {:ok, new_owner, new_name} <- Forgejo.parse_repo(full_name) do
+          pair = {new_owner, new_name}
+          ttl = if same_repo?(pair, {owner, name}), do: @repo_ttl, else: @rename_ttl
+          Cache.put(repo_key(token, owner, name), pair, ttl)
+          {:ok, pair}
+        else
+          _ -> {:error, :unexpected_response}
+        end
+
+      {:ok, _} ->
+        {:error, :unexpected_response}
+
+      {:error, :forbidden} ->
+        {:error, :repo_forbidden}
+
+      {:error, :not_found} ->
+        {:error, :repo_not_found}
+
+      error ->
+        error
+    end
+  end
+
+  defp follow_repo({:redirect, _, location}, token) do
+    with {:ok, path, query} <- api_path(location),
+         do: raw_get(token, path, query) |> no_redirect()
+  end
+
+  defp follow_repo(result, _token), do: result
+
+  defp repo_key(token, owner, name),
+    do: {:github_repo, api_url(), hash(token), String.downcase(owner), String.downcase(name)}
+
+  defp same_repo?({owner, name}, {other_owner, other_name}),
+    do:
+      String.downcase(owner) == String.downcase(other_owner) and
+        String.downcase(name) == String.downcase(other_name)
+
+  defp repo_endpoint("/repos/" <> path) do
+    case String.split(path, "/", parts: 3) do
+      [owner, name, endpoint] -> {:ok, owner, name, "/" <> endpoint}
+      _ -> :error
+    end
+  end
+
+  defp repo_endpoint(_path), do: :error
+
+  defp repo_path({owner, name}, endpoint), do: "/repos/#{owner}/#{name}#{endpoint}"
+
+  defp cached_path(token, path) do
+    with {:ok, owner, name, endpoint} <- repo_endpoint(path),
+         {:ok, pair} <- Cache.peek(repo_key(token, owner, name)) do
+      repo_path(pair, endpoint)
+    else
+      _ -> path
+    end
+  end
 
   @doc """
   Pull request search, with `Switchboard.Forgejo.search_prs/2`'s parameters: `q`, `state`
@@ -467,8 +565,10 @@ defmodule Switchboard.GitHub do
   def job_log(scope, owner, repo, job_id) do
     with {:ok, token} <- token(scope),
          :ok <- not_limited(token) do
-      case raw_get(token, "/repos/#{owner}/#{repo}/actions/jobs/#{job_id}/logs", []) do
-        {:redirect, location} -> download(location)
+      path = cached_path(token, "/repos/#{owner}/#{repo}/actions/jobs/#{job_id}/logs")
+
+      case raw_get(token, path, []) do
+        {:redirect, _, location} -> download(location)
         {:ok, body} when is_binary(body) -> {:ok, body}
         {:ok, _} -> {:error, :unexpected_response}
         error -> error

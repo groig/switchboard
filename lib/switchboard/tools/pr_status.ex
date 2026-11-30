@@ -79,20 +79,22 @@ defmodule Switchboard.Tools.PrStatus do
   def call(scope, %{"repo" => repo} = args) do
     with {:ok, ref} <- Repos.resolve(repo),
          {:ok, number} <- number(args, ref) do
-      case Repos.client(ref).pull(scope, ref.owner, ref.name, number) do
-        {:ok, pr} ->
-          {:ok, render(scope, ref, pr)}
+      read = fn r -> Repos.client(r).pull(scope, r.owner, r.name, number) end
 
-        {:error, :not_found} ->
+      case Repos.read(scope, ref, read) do
+        {:ok, pr, canonical} ->
+          {:ok, render(scope, canonical, pr, Repos.rename_notes(ref, canonical))}
+
+        {:error, :not_found, canonical} ->
           {:error,
            Repos.missing(
              scope,
-             ref,
-             "No pull request #{Repos.Ref.full(ref)}##{number}, or you can't see it."
+             canonical,
+             "No pull request #{Repos.Ref.full(canonical)}##{number}, or you can't see it."
            )}
 
-        {:error, reason} ->
-          {:error, Repos.problem(ref, reason)}
+        {:error, reason, canonical} ->
+          {:error, Repos.problem(canonical, reason)}
       end
     end
   end
@@ -103,7 +105,7 @@ defmodule Switchboard.Tools.PrStatus do
   defp number(_args, _ref),
     do: {:error, "Give the pull request number (number), or a pull request URL as repo."}
 
-  defp render(scope, ref, pr) do
+  defp render(scope, ref, pr, notes) do
     %{owner: owner, name: name, host: host} = ref
     client = Repos.client(ref)
     sha = get_in(pr, ["head", "sha"])
@@ -119,8 +121,8 @@ defmodule Switchboard.Tools.PrStatus do
 
     {reviews, notes} =
       case extra.reviews do
-        {:ok, r} -> {ForgejoRender.reviews_summary(r, pr["requested_reviewers"]), []}
-        {:error, reason} -> {"–", ["Reviews: " <> problem(host, reason)]}
+        {:ok, r} -> {ForgejoRender.reviews_summary(r, pr["requested_reviewers"]), notes}
+        {:error, reason} -> {"–", notes ++ ["Reviews: " <> problem(host, reason)]}
       end
 
     {checks, notes} =

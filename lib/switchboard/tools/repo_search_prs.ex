@@ -88,9 +88,12 @@ defmodule Switchboard.Tools.RepoSearchPrs do
 
       repo ->
         with {:ok, ref} <- Repos.resolve(repo) do
-          case in_repo(scope, ref, params) do
-            {:ok, prs} -> {:ok, render(prs, args, state)}
-            {:error, reason} -> {:error, Repos.problem(ref, reason)}
+          case Repos.read(scope, ref, &in_repo(scope, &1, params), check_empty: true) do
+            {:ok, prs, canonical} ->
+              {:ok, render(prs, args, state) |> with_notes(Repos.rename_notes(ref, canonical))}
+
+            {:error, reason, canonical} ->
+              {:error, Repos.problem(canonical, reason)}
           end
         end
     end

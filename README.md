@@ -112,8 +112,12 @@ Generate a client secret, then set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` an
 Switchboard requests the `repo` scope (see `docs/SECURITY.md`). If an organization restricts
 OAuth App access, an owner approves Switchboard once (Organization settings → Third-party access →
 OAuth application policy); people can request it from their own GitHub settings, and the tools
-link there when a repository is missing. Each person connects GitHub on the Connections page;
-disconnecting revokes Switchboard's grant in GitHub.
+link there when GitHub denies access to the repository. Each person connects GitHub on the
+Connections page. Disconnecting revokes Switchboard's grant in GitHub.
+
+After a GitHub owner is renamed, keep the old name in `GITHUB_OWNERS` alongside the new one.
+This keeps bare references such as `acme-old/widgets` routed to GitHub, where Switchboard can
+find the repository's current name. GitHub URLs and `github:` references route by themselves.
 
 ### Forgejo webhook for CI watches
 

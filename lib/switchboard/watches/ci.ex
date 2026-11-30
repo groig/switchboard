@@ -20,22 +20,25 @@ defmodule Switchboard.Watches.CI do
 
   @doc """
   The creation check: the repo is visible to the person, the target exists. Returns
-  `{:ok, target, state}` or `{:error, reason}`.
+  `{:ok, target, state, ref}` or `{:error, reason, ref}`.
   """
   def prepare(scope, %Ref{} = ref, kind, value, next_run?) do
-    target = %{"repo" => Ref.stored(ref), kind => value}
-    client = Repos.client(ref)
+    case Repos.check_visible(scope, ref) do
+      {:ok, canonical} ->
+        client = Repos.client(canonical)
+        target = %{"repo" => Ref.stored(canonical), kind => value}
 
-    with {:ok, _repo} <- client.repo(scope, ref.owner, ref.name) |> repo_level(),
-         {:ok, _} <- exists(client, scope, ref, kind, value),
-         {:ok, baseline} <- baseline(client, scope, ref, next_run?) do
-      {:ok, target, %{"baseline" => baseline, "result" => nil}}
+        with {:ok, _} <- exists(client, scope, canonical, kind, value),
+             {:ok, baseline} <- baseline(client, scope, canonical, next_run?) do
+          {:ok, target, %{"baseline" => baseline, "result" => nil}, canonical}
+        else
+          {:error, reason} -> {:error, reason, canonical}
+        end
+
+      {:error, reason} ->
+        {:error, {:repo, reason}, ref}
     end
   end
-
-  # The repository itself missing is reported as such (`{:repo, reason}`), not as a missing PR.
-  defp repo_level({:error, reason}), do: {:error, {:repo, reason}}
-  defp repo_level(ok), do: ok
 
   defp exists(client, scope, ref, "pr", n), do: client.pull(scope, ref.owner, ref.name, n)
   defp exists(client, scope, ref, "branch", b), do: client.branch(scope, ref.owner, ref.name, b)
@@ -71,23 +74,31 @@ defmodule Switchboard.Watches.CI do
   end
 
   defp check(scope, ref, %{target: target, last_state: last}) do
-    client = Repos.client(ref)
-    {owner, name} = {ref.owner, ref.name}
-
-    with {:ok, runs} <- runs_for(client, scope, owner, name, target, last["baseline"]) do
-      cond do
-        runs == [] ->
-          {:pending, Map.merge(last, %{"seen" => "waiting"})}
-
-        Enum.all?(runs, &(&1["status"] in @done)) ->
-          {:done, Map.merge(last, done_state(client, scope, owner, name, runs))}
-
-        true ->
-          {:pending,
-           Map.merge(last, %{"seen" => Enum.map(runs, & &1["status"]) |> Enum.join(",")})}
-      end
+    read = fn r ->
+      runs_for(Repos.client(r), scope, r.owner, r.name, target, last["baseline"])
     end
-    |> classify()
+
+    case Repos.read(scope, ref, read) do
+      {:ok, runs, canonical} ->
+        last =
+          if Ref.stored(ref) == Ref.stored(canonical),
+            do: Map.delete(last, "canonical_repo"),
+            else: Map.put(last, "canonical_repo", Ref.stored(canonical))
+
+        cond do
+          runs == [] ->
+            {:pending, Map.put(last, "seen", "waiting")}
+
+          Enum.all?(runs, &(&1["status"] in @done)) ->
+            {:done, Map.merge(last, done_state(scope, canonical, runs))}
+
+          true ->
+            {:pending, Map.put(last, "seen", Enum.map_join(runs, ",", & &1["status"]))}
+        end
+
+      {:error, reason, _ref} ->
+        problem(reason)
+    end
   end
 
   defp runs_for(client, scope, owner, name, %{"run" => n}, _baseline) do
@@ -122,7 +133,7 @@ defmodule Switchboard.Watches.CI do
          do: {:ok, sha}
   end
 
-  defp done_state(client, scope, owner, name, runs) do
+  defp done_state(scope, ref, runs) do
     statuses = Enum.map(runs, & &1["status"])
 
     result =
@@ -138,7 +149,9 @@ defmodule Switchboard.Watches.CI do
     detail =
       failed
       |> Enum.take(@max_failed_runs)
-      |> Enum.map(&run_summary(&1, failed_jobs(client, scope, owner, name, &1)))
+      |> Enum.map(
+        &run_summary(&1, failed_jobs(Repos.client(ref), scope, ref.owner, ref.name, &1))
+      )
 
     rest = Enum.map(others, &run_summary(&1, []))
 
@@ -181,16 +194,14 @@ defmodule Switchboard.Watches.CI do
   defp tail(GitHub, log), do: GitHub.failure_tail(log)
   defp tail(_client, log), do: Forgejo.failure_tail(log)
 
-  defp classify({:pending, _} = r), do: r
-  defp classify({:done, _} = r), do: r
-  defp classify({:error, reason}), do: problem(reason)
-
   @doc "Maps an upstream reason to `{:stop, end_reason}` or `{:retry, reason}`."
   def problem(:not_connected), do: {:stop, "connection_missing"}
   def problem(:rejected), do: {:stop, "connection_rejected"}
   def problem(:unauthorized), do: {:stop, "connection_rejected"}
   def problem(:not_found), do: {:stop, "access_lost"}
   def problem(:forbidden), do: {:stop, "access_lost"}
+  def problem(:repo_not_found), do: {:stop, "access_lost"}
+  def problem(:repo_forbidden), do: {:stop, "access_lost"}
   def problem({:sso, _url}), do: {:stop, "access_lost"}
   def problem(reason), do: {:retry, reason}
 end

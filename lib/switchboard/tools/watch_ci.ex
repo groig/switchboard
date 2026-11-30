@@ -88,26 +88,28 @@ defmodule Switchboard.Tools.WatchCi do
          {:ok, kind, value} <- target(args, next_run?),
          {:ok, hours} <- WatchSupport.hours(args),
          {:ok, username} <- WatchSupport.recipient(scope),
-         {:ok, target, state} <-
-           CI.prepare(scope, ref, kind, value, next_run?) |> prepare_error(scope, ref),
-         :ok <- not_done_yet(scope, target, state, next_run?) do
-      WatchSupport.create(
-        scope,
-        %{
-          kind: "ci",
-          target: target,
-          subject: String.downcase(Ref.stored(ref)),
-          options: %{
-            "only_on_failure" => args["only_on_failure"] == true,
-            "next_run" => next_run?
-          },
-          hours: hours,
-          state: state
-        },
-        username,
-        if(next_run?, do: "when the next CI run finishes", else: "when CI finishes")
-        |> Kernel.<>(if(args["only_on_failure"] == true, do: ", only if it fails", else: ""))
-      )
+         {:ok, target, state, canonical} <-
+           CI.prepare(scope, ref, kind, value, next_run?) |> prepare_error(),
+         :ok <- not_done_yet(scope, target, state, next_run?),
+         {:ok, message} <-
+           WatchSupport.create(
+             scope,
+             %{
+               kind: "ci",
+               target: target,
+               subject: String.downcase(Ref.stored(canonical)),
+               options: %{
+                 "only_on_failure" => args["only_on_failure"] == true,
+                 "next_run" => next_run?
+               },
+               hours: hours,
+               state: state
+             },
+             username,
+             if(next_run?, do: "when the next CI run finishes", else: "when CI finishes")
+             |> Kernel.<>(if(args["only_on_failure"] == true, do: ", only if it fails", else: ""))
+           ) do
+      {:ok, with_notes(message, Repos.rename_notes(ref, canonical))}
     end
   end
 
@@ -141,14 +143,14 @@ defmodule Switchboard.Tools.WatchCi do
     end
   end
 
-  defp prepare_error({:error, {:repo, reason}}, _scope, ref),
+  defp prepare_error({:error, {:repo, reason}, ref}),
     do: {:error, Repos.problem(ref, reason)}
 
-  defp prepare_error({:error, :not_found}, _scope, ref),
+  defp prepare_error({:error, :not_found, ref}),
     do: {:error, "That pr, branch or run doesn't exist in #{Ref.full(ref)}, or you can't see it."}
 
-  defp prepare_error({:error, reason}, _scope, ref), do: {:error, Repos.problem(ref, reason)}
-  defp prepare_error(ok, _scope, _ref), do: ok
+  defp prepare_error({:error, reason, ref}), do: {:error, Repos.problem(ref, reason)}
+  defp prepare_error(ok), do: ok
 
   # Without next_run, a run that already finished is answered now instead of watched.
   defp not_done_yet(_scope, _target, _state, true), do: :ok

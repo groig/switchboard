@@ -151,6 +151,81 @@ defmodule Switchboard.Repos do
   def client(%Ref{host: :forgejo}), do: Forgejo
   def client(%Ref{host: :github}), do: GitHub
 
+  @doc """
+  Reads from a named repository. Returns `{:ok, value, ref}` or `{:error, reason, ref}`.
+  For GitHub, uses a known canonical name and checks the repository on a miss. Pass
+  `:check_empty` for searches that may return an empty list for renamed repositories.
+  A confirmed rename is retried once. The returned ref is for rendering and subsequent reads.
+  """
+  def read(scope, ref, fun, opts \\ [])
+
+  def read(scope, %Ref{host: :github} = ref, fun, opts) do
+    cached = cached_ref(scope, ref)
+    active = cached || ref
+    result = fun.(active)
+    active = cached_ref(scope, active) || active
+    check_empty? = opts[:check_empty] == true
+
+    case result do
+      {:ok, []} when check_empty? and is_nil(cached) ->
+        retry_moved(scope, active, result, fun)
+
+      {:error, reason} when reason in [:not_found, :forbidden, {:status, 422}] ->
+        retry_moved(scope, active, result, fun)
+
+      _ ->
+        with_ref(result, active)
+    end
+  end
+
+  def read(_scope, %Ref{} = ref, fun, _opts), do: with_ref(fun.(ref), ref)
+
+  defp cached_ref(scope, ref) do
+    case GitHub.cached_repo(scope, ref.owner, ref.name) do
+      {:ok, {owner, name}} -> %{ref | owner: owner, name: name}
+      _ -> nil
+    end
+  end
+
+  defp retry_moved(scope, ref, result, fun) do
+    case check_visible(scope, ref) do
+      {:ok, canonical} ->
+        result = if renamed?(ref, canonical), do: fun.(canonical), else: result
+        with_ref(result, cached_ref(scope, canonical) || canonical)
+
+      {:error, reason} ->
+        {:error, reason, ref}
+    end
+  end
+
+  defp with_ref({status, value}, ref), do: {status, value, ref}
+
+  @doc "Checks repository access directly and returns its current name."
+  def check_visible(scope, %Ref{host: :github} = ref) do
+    with {:ok, {owner, name}} <- GitHub.lookup_repo(scope, ref.owner, ref.name),
+         do: {:ok, %{ref | owner: owner, name: name}}
+  end
+
+  def check_visible(scope, %Ref{} = ref) do
+    with {:ok, _} <- client(ref).repo(scope, ref.owner, ref.name), do: {:ok, ref}
+  end
+
+  @doc "The note to include once in a result rendered under the canonical name."
+  def rename_notes(%Ref{} = ref, %Ref{} = canonical) do
+    if renamed?(ref, canonical) do
+      [
+        "`#{Ref.full(ref)}` was renamed to `#{Ref.full(canonical)}` on GitHub; showing results for the new name."
+      ]
+    else
+      []
+    end
+  end
+
+  defp renamed?(%Ref{host: :github} = ref, canonical),
+    do: String.downcase(Ref.full(ref)) != String.downcase(Ref.full(canonical))
+
+  defp renamed?(_ref, _canonical), do: false
+
   @doc "The repository of a search hit or pull request map (GitHub's carry `\"host\" => \"github\"`)."
   def ref_for(item) do
     host = if item["host"] == "github", do: :github, else: :forgejo
@@ -165,9 +240,9 @@ defmodule Switchboard.Repos do
 
   @doc """
   The line for a failed read of a repository the person named. A Forgejo 404/400/422 says the
-  repository isn't on Forgejo (and how to reach it on GitHub when GitHub is configured); a GitHub
-  403/404 says the organization may need to approve Switchboard's app; a missing GitHub
-  connection links the Connections row.
+  repository isn't on Forgejo (and how to reach it on GitHub when GitHub is configured).
+  For GitHub, only an explicit denial from the repository lookup prompts for app approval.
+  A missing GitHub connection links the Connections row.
   """
   def problem(%Ref{host: :forgejo} = ref, reason) do
     if user_error?(reason) do
@@ -184,11 +259,13 @@ defmodule Switchboard.Repos do
           "Switchboard. Connect it at #{Upstreams.connection_url(:github)} (the `help` " <>
           "workflow shows every account and what is missing)."
 
-      # Search answers 422 for a repository it can't see.
-      r when r in [:not_found, :forbidden, {:status, 422}] ->
-        "`#{Ref.full(ref)}` isn't visible to your GitHub account (or doesn't exist). If it " <>
+      :repo_forbidden ->
+        "`#{Ref.full(ref)}` isn't visible to your GitHub account. If it " <>
           "is a private repository of an organization, an owner of `#{ref.owner}` may need to " <>
           "approve the Switchboard app: request it at #{GitHub.app_settings_url()}"
+
+      :repo_not_found ->
+        "`#{Ref.full(ref)}` was not found on GitHub."
 
       other ->
         Upstreams.problem(:github, other)
@@ -209,8 +286,11 @@ defmodule Switchboard.Repos do
 
   @doc """
   For a 404 on something inside a repository (a PR, run or branch): `line` when the repository
-  itself is visible, otherwise why it isn't (`problem/2`).
+  itself is visible, otherwise why it isn't (`problem/2`). For GitHub, `read/3` already
+  distinguishes a repository miss from a miss inside a visible repository.
   """
+  def missing(_scope, %Ref{host: :github}, line), do: line
+
   def missing(scope, %Ref{} = ref, line) do
     case client(ref).repo(scope, ref.owner, ref.name) do
       {:ok, _} -> line

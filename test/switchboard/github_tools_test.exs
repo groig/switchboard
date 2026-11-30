@@ -29,6 +29,14 @@ defmodule Switchboard.GitHubToolsTest do
     md
   end
 
+  defp moved(conn, location) do
+    conn |> Plug.Conn.put_resp_header("location", location) |> Plug.Conn.send_resp(301, "")
+  end
+
+  defp rename_note(old) do
+    "`#{old}` was renamed to `example-org/example-repo` on GitHub; showing results for the new name."
+  end
+
   defp github_requests(acc \\ []) do
     receive do
       {:github, host, method, path, auth} -> github_requests([{host, method, path, auth} | acc])
@@ -201,9 +209,17 @@ defmodule Switchboard.GitHubToolsTest do
           do: assert(mod.annotations()[:read_only])
     end
 
-    test "org approval missing: a 404 for the repo says the org may need to approve the app",
+    test "app approval is suggested when the repository lookup explicitly denies access",
          %{scope: scope} do
-      stub()
+      stub(%{
+        "api.github.test" => fn
+          %{request_path: "/repos/example-org/private-repo"} = conn ->
+            conn |> Plug.Conn.put_status(403) |> Req.Test.json(%{"message" => "Forbidden"})
+
+          conn ->
+            Switchboard.UpstreamStubs.github(conn)
+        end
+      })
 
       assert {:error, msg} =
                Tools.run(scope, "pr_status", %{
@@ -215,19 +231,10 @@ defmodule Switchboard.GitHubToolsTest do
       assert msg =~ "an owner of `example-org` may need to approve the Switchboard app"
       assert msg =~ @app_settings
 
-      # A 403 too, and search's 422 for a repository it can't see.
-      stub(%{
-        "api.github.test" => fn conn ->
-          conn |> Plug.Conn.put_status(403) |> Req.Test.json(%{"message" => "Forbidden"})
-        end
-      })
-
       assert {:error, msg} =
                Tools.run(scope, "ci_failure", %{"repo" => "example-org/private-repo", "run" => 1})
 
       assert msg =~ "may need to approve the Switchboard app"
-
-      stub()
 
       assert {:error, msg} =
                Tools.run(scope, "repo_search_prs", %{"repo" => "example-org/private-repo"})
@@ -235,17 +242,107 @@ defmodule Switchboard.GitHubToolsTest do
       assert msg =~ "may need to approve the Switchboard app"
     end
 
-    test "a renamed repository's 301 is followed once on the API host", %{scope: scope} do
+    test "a repository lookup returning 404 gives plain not found", %{scope: scope} do
+      stub()
+
+      for {tool, args} <- [
+            {"pr_status", %{"number" => 1}},
+            {"ci_failure", %{"run" => 1}},
+            {"repo_search_prs", %{}}
+          ] do
+        assert {:error, "`example-org/private-repo` was not found on GitHub."} =
+                 Tools.run(scope, tool, Map.put(args, "repo", "example-org/private-repo"))
+      end
+    end
+
+    test "a search rejected for a visible repository has no app approval hint", %{scope: scope} do
+      stub(%{
+        "api.github.test" => fn
+          %{request_path: "/search/issues"} = conn ->
+            conn |> Plug.Conn.put_status(422) |> Req.Test.json(%{})
+
+          conn ->
+            Switchboard.UpstreamStubs.github(conn)
+        end
+      })
+
+      assert {:error, msg} =
+               Tools.run(scope, "repo_search_prs", %{"repo" => "example-org/example-repo"})
+
+      assert msg =~ "GitHub refused the request (HTTP 422)"
+      refute msg =~ @app_settings
+    end
+
+    test "a search rejected for a renamed owner is retried and the alias is cached", %{
+      scope: scope
+    } do
+      stub(%{
+        "api.github.test" => fn
+          %{request_path: "/search/issues"} = conn ->
+            q = URI.decode_query(conn.query_string)["q"]
+            send(conn.private.test_pid, {:github_search, q})
+
+            if String.contains?(q, "repo:acme-old/widgets"),
+              do: conn |> Plug.Conn.put_status(422) |> Req.Test.json(%{}),
+              else: Switchboard.UpstreamStubs.github(conn)
+
+          %{request_path: "/repos/acme-old/widgets"} = conn ->
+            moved(conn, "/repositories/101")
+
+          %{request_path: "/repositories/101"} = conn ->
+            Req.Test.json(conn, %{"full_name" => "example-org/example-repo"})
+        end
+      })
+
+      args = %{"repo" => "github:acme-old/widgets", "state" => "all", "query" => "DEMO-12"}
+      note = rename_note("acme-old/widgets")
+
+      for paths <- [
+            ["/search/issues", "/repos/acme-old/widgets", "/repositories/101", "/search/issues"],
+            ["/search/issues"]
+          ] do
+        md = run!(scope, "repo_search_prs", args)
+
+        assert md =~
+                 "[example-org/example-repo#7](https://github.example/example-org/example-repo/pull/7)"
+
+        assert length(:binary.matches(md, note)) == 1
+        assert Enum.map(github_requests(), &elem(&1, 2)) == paths
+      end
+
+      assert_received {:github_search, "is:pr DEMO-12 repo:acme-old/widgets"}
+      assert_received {:github_search, "is:pr DEMO-12 repo:example-org/example-repo"}
+      assert_received {:github_search, "is:pr DEMO-12 repo:example-org/example-repo"}
+    end
+
+    test "an empty search follows a rename returned directly in repository JSON", %{scope: scope} do
+      stub(%{
+        "api.github.test" => fn
+          %{request_path: "/repos/example-org/old-name"} = conn ->
+            Req.Test.json(conn, %{"full_name" => "example-org/example-repo"})
+
+          conn ->
+            Switchboard.UpstreamStubs.github(conn)
+        end
+      })
+
+      md = run!(scope, "repo_search_prs", %{"repo" => "example-org/old-name"})
+      assert md =~ "example-org/example-repo#7"
+      assert md =~ rename_note("example-org/old-name")
+    end
+
+    test "a PR endpoint redirect is retried under the canonical repository name", %{scope: scope} do
       stub(%{
         "api.github.test" => fn conn ->
           case conn.request_path do
             "/repos/example-org/old-name/pulls/7" ->
-              conn
-              |> Plug.Conn.put_resp_header(
-                "location",
-                "http://api.github.test/repos/example-org/example-repo/pulls/7"
-              )
-              |> Plug.Conn.send_resp(301, "")
+              moved(conn, "http://api.github.test/repositories/101/pulls/7")
+
+            "/repos/example-org/old-name" ->
+              moved(conn, "http://api.github.test/repositories/101")
+
+            "/repositories/101" ->
+              Req.Test.json(conn, %{"full_name" => "example-org/example-repo"})
 
             _ ->
               Switchboard.UpstreamStubs.github(conn)
@@ -253,8 +350,51 @@ defmodule Switchboard.GitHubToolsTest do
         end
       })
 
-      assert run!(scope, "pr_status", %{"repo" => "example-org/old-name", "number" => 7}) =~
-               "| Mergeable | no (blocked"
+      md = run!(scope, "pr_status", %{"repo" => "http://github.test/example-org/old-name/pull/7"})
+      assert md =~ "## example-org/example-repo#7"
+      assert md =~ "| Mergeable | no (blocked"
+      assert md =~ "example-org/backend (team): review requested"
+      assert md =~ rename_note("example-org/old-name")
+    end
+
+    test "a repository redirect is only followed on the configured API origin", %{scope: scope} do
+      stub(%{
+        "api.github.test" => fn
+          %{request_path: "/repos/example-org/old-name"} = conn ->
+            moved(conn, "http://logs.github.test/repositories/101")
+
+          conn ->
+            Switchboard.UpstreamStubs.github(conn)
+        end
+      })
+
+      assert {:error, "GitHub answered something Switchboard doesn't understand."} =
+               Tools.run(scope, "repo_search_prs", %{"repo" => "example-org/old-name"})
+
+      refute_received {:github, "logs.github.test", _, _, _}
+    end
+
+    test "a run missing under an old repository name is retried with the new name", %{
+      scope: scope
+    } do
+      stub(%{
+        "api.github.test" => fn
+          %{request_path: "/repos/example-org/old-name"} = conn ->
+            Req.Test.json(conn, %{"full_name" => "example-org/example-repo"})
+
+          conn ->
+            Switchboard.UpstreamStubs.github(conn)
+        end
+      })
+
+      md =
+        run!(scope, "ci_failure", %{
+          "repo" => "http://github.test/example-org/old-name/actions/runs/4242"
+        })
+
+      assert md =~ "## CI failure: example-org/example-repo run #4242"
+      assert md =~ "https://github.example/example-org/example-repo/actions/runs/4242"
+      assert md =~ rename_note("example-org/old-name")
     end
 
     test "a missing PR in a visible repo is just missing", %{scope: scope} do

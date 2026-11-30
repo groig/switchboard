@@ -115,6 +115,65 @@ defmodule Switchboard.GitHubWatchTest do
     assert msg =~ "CI for this already finished: success"
   end
 
+  test "a stored watch polls a renamed repo and sends the canonical run link", %{
+    scope: scope,
+    user: user
+  } do
+    old = "/repos/example-org/old-name"
+    canonical = "/repos/example-org/example-repo"
+
+    stub(%{
+      "api.github.test" => fn
+        %{request_path: ^old} = conn ->
+          Req.Test.json(conn, %{"full_name" => "example-org/old-name"})
+
+        conn ->
+          path = String.replace_prefix(conn.request_path, old, canonical)
+          Switchboard.UpstreamStubs.github(%{conn | request_path: path})
+      end
+    })
+
+    assert {:ok, _} =
+             Tools.run(scope, "watch_ci", %{
+               "repo" => "example-org/old-name",
+               "pr" => 7,
+               "next_run" => true
+             })
+
+    watch = the_watch(user)
+    assert watch.target == %{"repo" => "github:example-org/old-name", "pr" => 7}
+
+    stub(%{
+      "api.github.test" => fn
+        %{request_path: ^old} = conn ->
+          conn
+          |> Plug.Conn.put_resp_header("location", "/repositories/101")
+          |> Plug.Conn.send_resp(301, "")
+
+        %{request_path: "/repositories/101"} = conn ->
+          Req.Test.json(conn, %{"full_name" => "example-org/example-repo"})
+
+        %{request_path: "/repos/example-org/example-repo/actions/runs"} = conn ->
+          run = %{
+            gh_run("completed", "success")
+            | "id" => 4243,
+              "html_url" => "https://github.example/example-org/example-repo/actions/runs/4243"
+          }
+
+          Req.Test.json(conn, %{"workflow_runs" => [run]})
+
+        conn ->
+          Switchboard.UpstreamStubs.github(conn)
+      end
+    })
+
+    assert :ok = poll(watch)
+    assert %{status: "fired", last_state: %{"result" => "success"}} = the_watch(user)
+    assert [text] = dms()
+    assert text =~ "github:example-org/example-repo#7"
+    assert text =~ "https://github.example/example-org/example-repo/actions/runs/4243"
+  end
+
   test "a Forgejo webhook for the same name doesn't touch GitHub watches", %{
     scope: scope,
     user: user

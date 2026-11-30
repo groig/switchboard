@@ -42,12 +42,14 @@ defmodule Switchboard.Watches.Watch do
   end
 
   @doc "A short label for what is watched: `demo/app#42`, `demo/app main`, `DEMO-12`, `web`."
-  def label(%__MODULE__{kind: "ci", target: t}) do
+  def label(%__MODULE__{kind: "ci", target: t, last_state: last}) do
+    repo = last["canonical_repo"] || t["repo"]
+
     cond do
-      t["pr"] -> "#{t["repo"]}##{t["pr"]}"
-      t["run"] -> "#{t["repo"]} run ##{t["run"]}"
-      t["branch"] -> "#{t["repo"]} #{t["branch"]}"
-      true -> t["repo"]
+      t["pr"] -> "#{repo}##{t["pr"]}"
+      t["run"] -> "#{repo} run ##{t["run"]}"
+      t["branch"] -> "#{repo} #{t["branch"]}"
+      true -> repo
     end
   end
 

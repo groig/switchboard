@@ -80,8 +80,8 @@ defmodule Switchboard.Tools.CiFailure do
   @impl true
   def call(scope, %{"repo" => repo} = args) do
     with {:ok, ref} <- Repos.resolve(repo),
-         {:ok, run} <- find_run(scope, ref, from_url(args, ref)) do
-      {:ok, render(scope, ref, run)}
+         {:ok, run, canonical} <- find_run(scope, ref, from_url(args, ref)) do
+      {:ok, render(scope, canonical, run, Repos.rename_notes(ref, canonical))}
     end
   end
 
@@ -96,26 +96,25 @@ defmodule Switchboard.Tools.CiFailure do
   end
 
   defp find_run(scope, ref, %{"run" => number}) when is_integer(number) do
-    case Repos.client(ref).runs(scope, ref.owner, ref.name, run_number: number) do
-      {:ok, %{"workflow_runs" => [run | _]}} ->
-        {:ok, run}
+    case Repos.read(scope, ref, &read_run(scope, &1, number)) do
+      {:error, :not_found, %Ref{host: :github} = r} ->
+        {:error, Repos.missing(scope, r, "No run ##{number} in #{Ref.full(r)}.")}
 
-      {:ok, _} ->
-        {:error, Repos.missing(scope, ref, "No run ##{number} in #{Ref.full(ref)}.")}
+      {:ok, nil, r} ->
+        {:error, Repos.missing(scope, r, "No run ##{number} in #{Ref.full(r)}.")}
 
-      {:error, reason} ->
-        {:error, Repos.problem(ref, reason)}
+      result ->
+        repo_error(result)
     end
   end
 
   defp find_run(scope, ref, %{"pr" => number}) when is_integer(number) do
-    client = Repos.client(ref)
+    pull = fn r -> Repos.client(r).pull(scope, r.owner, r.name, number) end
 
-    with {:ok, pr} <-
-           client.pull(scope, ref.owner, ref.name, number) |> pr_error(scope, ref, number),
+    with {:ok, pr, ref} <- Repos.read(scope, ref, pull) |> pr_error(scope, number),
          sha = get_in(pr, ["head", "sha"]),
-         {:ok, %{"workflow_runs" => runs}} <-
-           client.runs(scope, ref.owner, ref.name, head_sha: sha) |> repo_error(ref) do
+         read = fn r -> Repos.client(r).runs(scope, r.owner, r.name, head_sha: sha) end,
+         {:ok, %{"workflow_runs" => runs}, ref} <- Repos.read(scope, ref, read) |> repo_error() do
       case Enum.find(runs || [], &(&1["status"] == "failure")) do
         nil ->
           state = runs |> List.first(%{}) |> Map.get("status", "no runs")
@@ -124,7 +123,7 @@ defmodule Switchboard.Tools.CiFailure do
            "No failed run for #{Ref.full(ref)}##{number} at `#{String.slice(sha, 0, 10)}` (latest: #{state})."}
 
         run ->
-          {:ok, run}
+          {:ok, run, ref}
       end
     end
   end
@@ -132,15 +131,23 @@ defmodule Switchboard.Tools.CiFailure do
   defp find_run(_scope, _ref, _args),
     do: {:error, "Give pr or run (or a pull request or run URL as repo)."}
 
-  defp pr_error({:error, :not_found}, scope, ref, num),
+  defp read_run(scope, %Ref{host: :github} = ref, number),
+    do: GitHub.run(scope, ref.owner, ref.name, number)
+
+  defp read_run(scope, ref, number) do
+    with {:ok, body} <- Repos.client(ref).runs(scope, ref.owner, ref.name, run_number: number),
+         do: {:ok, List.first(body["workflow_runs"] || [])}
+  end
+
+  defp pr_error({:error, :not_found, ref}, scope, num),
     do: {:error, Repos.missing(scope, ref, "No pull request #{Ref.full(ref)}##{num}.")}
 
-  defp pr_error(other, _scope, ref, _num), do: repo_error(other, ref)
+  defp pr_error(other, _scope, _num), do: repo_error(other)
 
-  defp repo_error({:error, reason}, ref), do: {:error, Repos.problem(ref, reason)}
-  defp repo_error(ok, _ref), do: ok
+  defp repo_error({:error, reason, ref}), do: {:error, Repos.problem(ref, reason)}
+  defp repo_error(ok), do: ok
 
-  defp render(scope, ref, run) do
+  defp render(scope, ref, run, notes) do
     number = run["index_in_repo"] || run["id"]
 
     head =
@@ -173,10 +180,10 @@ defmodule Switchboard.Tools.CiFailure do
             do: "No failed job in this run (it may still be running).",
             else: sections
 
-        (head <> "\n\n" <> body) |> with_notes(more) |> Markdown.cap()
+        (head <> "\n\n" <> body) |> Markdown.cap() |> with_notes(notes ++ more)
 
       {:error, reason} ->
-        head |> with_notes(["Jobs: " <> problem(ref.host, reason)])
+        head |> with_notes(notes ++ ["Jobs: " <> problem(ref.host, reason)])
     end
   end
 
