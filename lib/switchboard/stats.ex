@@ -19,6 +19,9 @@ defmodule Switchboard.Stats do
   alias Switchboard.Accounts.User
   alias Switchboard.Audit.Event
   alias Switchboard.Connections.Connection
+  alias Switchboard.Stats.ErrorReason
+
+  require ErrorReason
 
   @ttl :timer.seconds(60)
   @periods [:launch, :d30, :d7]
@@ -393,34 +396,22 @@ defmodule Switchboard.Stats do
     }
   end
 
-  # Error text without what makes each one unique: UUIDs, commit SHAs, numbers, task ids,
-  # quoted values and URLs. First 160 characters, so a long upstream message groups too.
+  # Group on the display reason so different references contribute to the same count.
   defp errors(from, to, exclude) do
+    repository_urls = ErrorReason.repository_urls()
+
     sub =
       mcp(from, to, exclude)
       |> where([e], e.outcome != "ok" and not is_nil(e.error))
       |> select([e], %{
         action: e.action,
-        reason:
-          fragment(
-            """
-            regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
-              left(split_part(?, E'\\n', 1), 160),
-              '(http|https)://[^ )]+', '<url>', 'g'),
-              '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', '<id>', 'g'),
-              '\\m[0-9a-fA-F]{7,40}\\M', '<sha>', 'g'),
-              '\\m[A-Za-z][A-Za-z0-9]{0,11}-[0-9]+\\M', '<task>', 'g'),
-              '"[^"]*"', '"…"', 'g'),
-              '[0-9]+', 'N', 'g')
-            """,
-            e.error
-          )
+        reason: ErrorReason.normalize(e.error, ^repository_urls)
       })
 
     from(r in subquery(sub),
       group_by: [r.action, r.reason],
       select: %{action: r.action, reason: r.reason, count: count()},
-      order_by: [desc: count(), asc: r.action],
+      order_by: [desc: count(), asc: r.action, asc: r.reason],
       limit: @top
     )
     |> Repo.all()

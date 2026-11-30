@@ -552,8 +552,10 @@ success and median duration, people, clients, systems, cross-system calls, error
   write tools except watches (`Stats.write_actions/0`); "cross-system" is the joins (tools that
   read two or more systems, Forgejo and GitHub counting as one) and every workflow
   (`Stats.cross_actions/0`); systems connected are linked keys that are usable (`ok`,
-  `untested`), not Forgejo (everyone has it); error reasons are the first line of the error with
-  URLs, UUIDs, SHAs, task ids, quoted values and numbers replaced.
+  `untested`), not Forgejo (everyone has it). The stats query replaces repository references,
+  task ids, URLs, hosts, emails, UUIDs, SHAs, quoted values and numbers on the first line of each
+  error, then groups by tool and the resulting reason (up to 160 characters). Audit views use
+  the stored error text.
 - **Screenshots:** the period, the excluded people and anonymized names ("User 1" is the most
   active) are URL parameters. Excluded people are left out of every number.
 - **Cost:** each section is one pass over the period's MCP rows through the `at` index, and the

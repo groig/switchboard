@@ -154,7 +154,7 @@ defmodule Switchboard.StatsTest do
 
     # Both "no work item" errors are one reason once the task ids are stripped.
     assert [%{action: "plane_get_item", count: 2, reason: reason}] = s.errors
-    assert reason == "Plane has no work item <task>, or you can't see it."
+    assert reason == "Plane has no work item ‹task›, or you can't see it."
 
     # Linked keys, not Forgejo (everyone has it), not rejected ones, not the builder's.
     assert s.connections.total == 2
@@ -174,6 +174,30 @@ defmodule Switchboard.StatsTest do
     assert hd(s.days) == ago(10) |> TimeZones.shift(@tz) |> DateTime.to_date()
     assert Enum.any?(s.people, &(&1.user_id == builder.id))
     assert s.connections.total == 3
+  end
+
+  test "groups repository errors by their redacted reason and keeps the audit text", %{
+    alice: alice
+  } do
+    errors =
+      for {owner, repo} <- [{"acme", "widgets"}, {"example", "gadgets"}] do
+        "`#{owner}/#{repo}` isn't on Forgejo. If it's on GitHub, use " <>
+          "`github:#{owner}/#{repo}` or add `#{owner}` to GITHUB_OWNERS."
+      end
+
+    Repo.insert_all(
+      Event,
+      Enum.map(errors, &row(alice, "pr_status", ago(1), outcome: "error", error: &1))
+    )
+
+    assert [%{count: 2, reason: reason}] =
+             Enum.filter(Stats.get(:d7, [], @tz).errors, &(&1.action == "pr_status"))
+
+    assert reason ==
+             "‹repo› isn't on Forgejo. If it's on GitHub, use ‹repo› or add ‹value› to GITHUB_OWNERS."
+
+    assert Enum.sort(Repo.all(from e in Event, where: e.action == "pr_status", select: e.error)) ==
+             Enum.sort(errors)
   end
 
   test "an empty audit log" do

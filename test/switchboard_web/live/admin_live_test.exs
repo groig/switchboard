@@ -76,6 +76,21 @@ defmodule SwitchboardWeb.AdminLiveTest do
              ~r/(Excluding|Excluye a) 1 (person|persona)/
   end
 
+  test "stats displays only the redacted error reason", %{conn: conn, admin: admin} do
+    for repo <- ["acme/widgets", "example/gadgets"] do
+      Switchboard.Audit.log_tool(Scope.for_user(admin), "pr_status", %{},
+        outcome: "error",
+        error: "Could not fetch #{repo}"
+      )
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/admin/stats")
+
+    assert has_element?(view, ~s(#top-errors td[title="Could not fetch ‹repo›"] + td), "2")
+    refute has_element?(view, "#top-errors", "acme/widgets")
+    refute has_element?(view, "#top-errors", "example/gadgets")
+  end
+
   test "controls: read-only mode, maintenance message and tool switches", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/admin")
 
