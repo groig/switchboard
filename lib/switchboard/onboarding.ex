@@ -323,6 +323,38 @@ defmodule Switchboard.Onboarding do
     end
   end
 
+  @doc "Up to three personal examples for one Start panel, with the reason when unavailable."
+  def panel(%Scope{} = scope, :plane) do
+    with {:ok, cred} <- Upstreams.credential(scope, :plane),
+         {:ok, items, notes} <- Switchboard.Plane.my_items(cred, scope.user.id) do
+      ids =
+        items
+        |> Switchboard.Plane.sort_items()
+        |> Enum.map(& &1["identifier"])
+        |> Enum.filter(&is_binary/1)
+        |> Enum.take(3)
+
+      {:ok, %{ids: ids, partial?: notes != []}}
+    end
+  end
+
+  def panel(%Scope{} = scope, :argus) do
+    with {:ok, cred} <- Upstreams.credential(scope, :argus),
+         {:ok, projects} <- Switchboard.Argus.projects(cred) do
+      case busiest_project(projects) do
+        %{"slug" => slug} ->
+          with {:ok, issues, _} <-
+                 Switchboard.Argus.issues(cred, slug, status: "unresolved", per_page: 3) do
+            ids = for %{"id" => id} <- issues, id =~ ~r/^\w{1,40}$/, do: "#{slug}/#{id}"
+            {:ok, %{ids: Enum.take(ids, 3), partial?: false}}
+          end
+
+        nil ->
+          {:ok, %{ids: [], partial?: false}}
+      end
+    end
+  end
+
   defp fetch_samples(scope) do
     FanOut.run(
       [
@@ -339,9 +371,10 @@ defmodule Switchboard.Onboarding do
   end
 
   defp sample_task(scope) do
-    with {:ok, cred} <- Upstreams.credential(scope, :plane),
-         {:ok, items, _notes} <- Switchboard.Plane.my_items(cred, scope.user.id) do
-      first_identifier(items)
+    case panel(scope, :plane) do
+      {:ok, %{ids: [id | _]}} -> {:ok, id}
+      {:ok, _} -> {:error, :none}
+      error -> error
     end
   end
 
@@ -367,9 +400,7 @@ defmodule Switchboard.Onboarding do
     with {:ok, cred} <- Upstreams.credential(scope, :argus),
          {:ok, projects} <- Switchboard.Argus.projects(cred),
          %{"slug" => slug} <-
-           projects
-           |> Enum.filter(&((&1["unresolved"] || 0) > 0))
-           |> Enum.max_by(& &1["unresolved"], fn -> nil end),
+           busiest_project(projects),
          {:ok, [%{"id" => id} | _], _text} <-
            Switchboard.Argus.issues(cred, slug, status: "unresolved", per_page: 1),
          true <- slug =~ ~r/^[\w.\-]{1,80}$/ and id =~ ~r/^\w{1,40}$/ do
@@ -378,6 +409,14 @@ defmodule Switchboard.Onboarding do
       {:error, _} = error -> error
       _ -> {:error, :none}
     end
+  end
+
+  defp busiest_project(projects) do
+    projects
+    |> Enum.filter(fn project ->
+      (project["unresolved"] || 0) > 0 and project["slug"] =~ ~r/^[\w.\-]{1,80}$/
+    end)
+    |> Enum.max_by(& &1["unresolved"], fn -> nil end)
   end
 
   ## The admin view

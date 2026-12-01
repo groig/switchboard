@@ -8,7 +8,21 @@ defmodule SwitchboardWeb.StartLive do
   """
   use SwitchboardWeb, :live_view
 
-  alias Switchboard.{Audit, OAuth, Onboarding, Upstreams, Workflows}
+  alias Phoenix.LiveView.AsyncResult
+
+  alias Switchboard.{
+    Audit,
+    Connections,
+    FanOut,
+    OAuth,
+    Onboarding,
+    Plane,
+    Upstreams,
+    Watches,
+    Workflows
+  }
+
+  alias Switchboard.Watches.Watch
   alias SwitchboardWeb.ConnectionsLive
 
   # "Try these" counts as done once this many prompts were tried.
@@ -18,34 +32,38 @@ defmodule SwitchboardWeb.StartLive do
   def mount(_params, _session, socket) do
     scope = socket.assigns.current_scope
 
-    socket =
-      socket
-      |> assign(:page_title, gettext("Get started"))
-      |> assign(:mcp_url, OAuth.resource())
-      |> assign(:samples, :loading)
-      |> load()
+    if connected?(socket) do
+      Audit.subscribe_user(scope.user.id)
+      Connections.subscribe(scope.user.id)
+      Watches.subscribe(scope.user.id)
+    end
 
-    socket =
-      if connected?(socket) do
-        Audit.subscribe_user(scope.user.id)
-        start_async(socket, :samples, fn -> Onboarding.samples(scope) end)
-      else
-        socket
-      end
-
-    {:ok, socket}
+    {:ok,
+     socket
+     |> assign(
+       page_title: gettext("Get started"),
+       mcp_url: OAuth.resource(),
+       client_choice: nil,
+       client: :claude_code,
+       setup: AsyncResult.loading()
+     )
+     |> load_setup()
+     |> load_panel(:plane)
+     |> load_panel(:argus)
+     |> load_panel(:watches)}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
-    client =
+    choice =
       case params["client"] do
         "codex" -> :codex
         "claude" -> :claude_code
-        _ -> socket.assigns[:client] || default_client(socket.assigns.agent)
+        _ -> nil
       end
 
-    {:noreply, assign(socket, :client, client)}
+    agent = socket.assigns[:agent]
+    {:noreply, assign(socket, client_choice: choice, client: choice || default_client(agent))}
   end
 
   defp default_client(%{client: name}) when is_binary(name) do
@@ -54,11 +72,41 @@ defmodule SwitchboardWeb.StartLive do
 
   defp default_client(_), do: :claude_code
 
-  defp load(socket) do
+  defp load_panel(socket, :watches) do
+    user = socket.assigns.current_scope.user
+
+    assign_async(socket, :watches, fn ->
+      {:ok, %{watches: Watches.list(user, 4)}}
+    end)
+  end
+
+  defp load_panel(socket, system) do
     scope = socket.assigns.current_scope
-    accounts = Onboarding.accounts(scope)
-    tried = Onboarding.tried(scope.user)
-    agent = Onboarding.agent(scope.user)
+
+    assign_async(
+      socket,
+      system,
+      fn ->
+        result =
+          FanOut.run([{system, system, fn -> Onboarding.panel(scope, system) end}])
+          |> Map.fetch!(system)
+
+        case result do
+          {:ok, data} -> {:ok, %{system => data}}
+          {:error, reason} -> {:error, reason}
+        end
+      end, reset: true)
+  end
+
+  defp load_setup(socket) do
+    scope = socket.assigns.current_scope
+
+    start_async(socket, :setup, fn ->
+      {Onboarding.accounts(scope), Onboarding.tried(scope.user), Onboarding.agent(scope.user)}
+    end)
+  end
+
+  defp show_setup(socket, accounts, tried, agent) do
     prompts = Onboarding.prompts()
     tried_count = Enum.count(prompts, &Onboarding.done?(&1, tried))
     required = Enum.reject(accounts, & &1.optional)
@@ -77,20 +125,47 @@ defmodule SwitchboardWeb.StartLive do
     |> assign(:tried, tried)
     |> assign(:tried_count, tried_count)
     |> assign(:agent, agent)
+    |> assign(:client, socket.assigns.client_choice || default_client(agent))
     |> assign(:done, done)
     |> assign(:steps_done, Enum.count(done, fn {_k, v} -> v end))
   end
 
   @impl true
-  def handle_async(:samples, {:ok, samples}, socket),
-    do: {:noreply, assign(socket, :samples, samples)}
+  def handle_async(:setup, {:ok, {accounts, tried, agent}}, socket) do
+    {:noreply,
+     socket
+     |> assign(:setup, AsyncResult.ok(socket.assigns.setup, true))
+     |> show_setup(accounts, tried, agent)}
+  end
 
-  def handle_async(:samples, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, :samples, %{})}
+  def handle_async(:setup, {:exit, _}, socket),
+    do:
+      {:noreply, assign(socket, :setup, AsyncResult.failed(AsyncResult.loading(), :unavailable))}
 
   @impl true
-  def handle_info({:audit_event, _event}, socket), do: {:noreply, load(socket)}
+  def handle_info({:audit_event, %{kind: "mcp", outcome: "ok"}}, socket),
+    do: {:noreply, load_setup(socket)}
+
+  def handle_info({:connection_changed, system}, socket) do
+    socket = load_setup(socket)
+
+    case system do
+      "plane" -> {:noreply, load_panel(socket, :plane)}
+      "argus" -> {:noreply, load_panel(socket, :argus)}
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_info(:watches_changed, socket), do: {:noreply, load_panel(socket, :watches)}
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("retry", %{"panel" => panel}, socket) when panel in ~w(plane argus watches) do
+    {:noreply, load_panel(socket, String.to_existing_atom(panel))}
+  end
+
+  def handle_event("retry", _, socket),
+    do: {:noreply, socket |> assign(:setup, AsyncResult.loading()) |> load_setup()}
 
   @impl true
   def render(assigns) do
@@ -100,14 +175,10 @@ defmodule SwitchboardWeb.StartLive do
 
       <Layouts.page_header
         title={gettext("Get started")}
-        lead={
-          gettext(
-            "Four steps from signing in to your agent doing something useful with your tasks, code, errors, wiki and chat."
-          )
-        }
+        lead={gettext("See what needs your attention, then set up your agent.")}
       >
         <:actions>
-          <div id="steps-progress" class="w-44">
+          <div :if={@setup.ok?} id="steps-progress" class="w-44" aria-live="polite">
             <div class="mb-1.5 flex justify-between text-xs text-fg-muted tabular-nums">
               <span>{gettext("Progress")}</span>
               <span>{gettext("%{done} of 4 done", done: @steps_done)}</span>
@@ -122,7 +193,41 @@ defmodule SwitchboardWeb.StartLive do
         </:actions>
       </Layouts.page_header>
 
-      <div class="space-y-6">
+      <div id="start-overview" class="mb-6 grid gap-3 lg:grid-cols-3">
+        <.sample_card id="start-tasks" name={gettext("Your tasks")} system="plane" state={@plane} />
+        <.sample_card id="start-errors" name={gettext("Recent errors")} system="argus" state={@argus} />
+        <.card id="start-watches" title={gettext("Your watches")} class="min-h-40">
+          <div aria-live="polite">
+            <.async_result :let={watches} assign={@watches}>
+              <:loading><.sample_loading /></:loading>
+              <:failed><.load_error id="start-watches-error" value="watches" /></:failed>
+              <p :if={watches == []} class="text-sm text-fg-muted">
+                {gettext("Ask your agent to tell you when CI finishes.")}
+              </p>
+              <ul :if={watches != []} class="space-y-2 text-sm">
+                <li
+                  :for={watch <- Enum.take(watches, 3)}
+                  class="flex items-center justify-between gap-2"
+                >
+                  <span class="truncate text-fg">{Watch.label(watch)}</span>
+                  <.badge tone={if(watch.status == "active", do: "accent", else: "neutral")}>
+                    {if(watch.status == "active", do: gettext("Active"), else: gettext("Ended"))}
+                  </.badge>
+                </li>
+              </ul>
+            </.async_result>
+          </div>
+          <:footer>
+            <.link navigate={~p"/watches"} class="text-sm font-medium text-accent-fg hover:underline">
+              {gettext("View watches")}
+            </.link>
+          </:footer>
+        </.card>
+      </div>
+
+      <.loading_rows :if={@setup.loading} id="start-setup-loading" count={4} />
+      <.load_error :if={@setup.failed} id="start-setup-error" />
+      <div :if={@setup.ok?} class="space-y-6">
         <.step id="step-agent" number={1} done={@done.agent} title={gettext("Connect your agent")}>
           <:status>
             <%= if @agent do %>
@@ -210,7 +315,8 @@ defmodule SwitchboardWeb.StartLive do
                   prompt={prompt}
                   done={Onboarding.done?(prompt, @tried)}
                   missing={Onboarding.missing(prompt, @accounts)}
-                  samples={@samples}
+                  task_sample={@plane}
+                  error_sample={@argus}
                 />
               </ul>
             </section>
@@ -274,6 +380,90 @@ defmodule SwitchboardWeb.StartLive do
   end
 
   ## Components
+
+  attr :id, :string, required: true
+  attr :name, :string, required: true
+  attr :system, :string, required: true
+  attr :state, :any, required: true
+
+  defp sample_card(assigns) do
+    ~H"""
+    <.card id={@id} title={@name} class="min-h-40">
+      <div aria-live="polite">
+        <.async_result :let={data} assign={@state}>
+          <:loading><.sample_loading /></:loading>
+          <:failed :let={reason}>
+            <.sample_problem id={"#{@id}-error"} reason={reason} system={@system} />
+          </:failed>
+          <ul :if={data.ids != []} class="space-y-1.5 text-sm">
+            <li :for={id <- data.ids} class="font-mono">
+              <.link
+                :if={@system == "plane"}
+                href={Plane.browse_url(id)}
+                class="text-accent-fg hover:underline"
+              >
+                {id}
+              </.link>
+              <span :if={@system == "argus"} class="text-fg">{id}</span>
+            </li>
+          </ul>
+          <p :if={data.ids == []} class="text-sm text-fg-muted">
+            {if(@system == "plane",
+              do: gettext("No open tasks assigned to you."),
+              else: gettext("No unresolved errors in your projects.")
+            )}
+          </p>
+          <p :if={data.partial?} class="mt-2 text-xs text-fg-muted">
+            {gettext("Some projects couldn’t be loaded.")}
+          </p>
+        </.async_result>
+      </div>
+    </.card>
+    """
+  end
+
+  defp sample_problem(assigns) do
+    ~H"""
+    <div :if={@reason in [:not_connected, :rejected, :unauthorized]} id={@id} class="text-sm">
+      <p class="mb-2 text-fg-muted">
+        {gettext("Connect %{system} to load this panel.", system: label(@system))}
+      </p>
+      <.button size="sm" navigate={~p"/connections" <> "#connection-#{@system}"}>
+        {gettext("Link %{system}", system: label(@system))}
+      </.button>
+    </div>
+    <.load_error
+      :if={@reason not in [:not_connected, :rejected, :unauthorized]}
+      id={@id}
+      value={@system}
+    >
+      {sample_note(@reason, label(@system))}
+    </.load_error>
+    """
+  end
+
+  defp sample_note(reason, system) when reason in [:timeout, :busy],
+    do: gettext("%{system} is taking too long to respond.", system: system)
+
+  defp sample_note({:rate_limited, _}, system), do: sample_note(:rate_limited, system)
+
+  defp sample_note(:rate_limited, system),
+    do: gettext("%{system} reached its request limit. Try again in a minute.", system: system)
+
+  defp sample_note(_, system), do: gettext("%{system} is unavailable right now.", system: system)
+
+  defp sample_loading(assigns) do
+    ~H"""
+    <div role="status" class="space-y-3">
+      <span class="sr-only">{gettext("Loading…")}</span>
+      <.skeleton class="h-3.5 w-28" />
+      <.skeleton class="h-3.5 w-20" />
+    </div>
+    """
+  end
+
+  defp first_sample(%AsyncResult{ok?: true, result: %{ids: [id | _]}}), do: id
+  defp first_sample(_), do: nil
 
   attr :id, :string, required: true
   attr :number, :integer, required: true
@@ -439,7 +629,8 @@ defmodule SwitchboardWeb.StartLive do
   attr :prompt, :map, required: true
   attr :done, :boolean, required: true
   attr :missing, :list, required: true
-  attr :samples, :any, required: true
+  attr :task_sample, :any, required: true
+  attr :error_sample, :any, required: true
 
   defp prompt_row(assigns) do
     # Placeholders stay in the template; fill/2 puts in the person's task and error.
@@ -449,13 +640,17 @@ defmodule SwitchboardWeb.StartLive do
         error: "%{error}"
       )
 
-    needs_sample? = template =~ "%{task}" or template =~ "%{error}"
+    samples = %{
+      task: first_sample(assigns.task_sample),
+      error: first_sample(assigns.error_sample)
+    }
 
     assigns =
       assign(assigns,
-        loading: needs_sample? and assigns.samples == :loading,
-        text:
-          Onboarding.fill(template, if(is_map(assigns.samples), do: assigns.samples, else: %{})),
+        loading:
+          (template =~ "%{task}" and !!assigns.task_sample.loading) or
+            (template =~ "%{error}" and !!assigns.error_sample.loading),
+        text: Onboarding.fill(template, samples),
         ready: assigns.missing == []
       )
 

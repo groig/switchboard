@@ -5,8 +5,7 @@ defmodule SwitchboardWeb.ActivityLive do
   import SwitchboardWeb.AuditComponents
 
   alias Switchboard.Audit
-
-  @page 50
+  alias SwitchboardWeb.AuditFeed
 
   @impl true
   def mount(_params, _session, socket) do
@@ -14,30 +13,16 @@ defmodule SwitchboardWeb.ActivityLive do
      socket
      |> assign(:page_title, gettext("My activity"))
      |> assign(:filters, %{"kind" => "", "outcome" => ""})
-     |> load(reset: true)}
+     |> AuditFeed.init(:own)
+     |> AuditFeed.load(:reset)}
   end
 
-  defp load(socket, opts) do
-    filters = socket.assigns.filters
+  @impl true
+  def handle_info({:audit_event, event}, socket), do: {:noreply, AuditFeed.insert(socket, event)}
+  def handle_info(_, socket), do: {:noreply, socket}
 
-    cursor =
-      if opts[:reset], do: nil, else: socket.assigns[:cursor]
-
-    events =
-      Audit.list_mine(
-        socket.assigns.current_scope,
-        %{kind: filters["kind"], outcome: filters["outcome"], before: cursor},
-        limit: @page
-      )
-
-    socket
-    |> stream(:events, events, reset: opts[:reset] || false)
-    |> assign(:cursor, cursor_of(List.last(events)) || cursor)
-    |> assign(:more?, length(events) == @page)
-  end
-
-  defp cursor_of(nil), do: nil
-  defp cursor_of(event), do: {event.at, event.id}
+  @impl true
+  def handle_async(:feed, result, socket), do: {:noreply, AuditFeed.loaded(socket, result)}
 
   @impl true
   def render(assigns) do
@@ -80,7 +65,9 @@ defmodule SwitchboardWeb.ActivityLive do
         />
       </.form>
 
-      <.audit_list id="activity" events={@streams.events} scope={@current_scope}>
+      <.loading_rows :if={@feed.loading && !@feed.ok?} id="audit-feed-loading" />
+      <.load_error :if={@feed.failed} id="audit-feed-error" />
+      <.audit_list :if={@feed.ok?} id="activity" events={@streams.events} scope={@current_scope}>
         <:empty>
           <.empty_state icon="hero-queue-list" title={gettext("Nothing here yet")}>
             {gettext(
@@ -96,7 +83,12 @@ defmodule SwitchboardWeb.ActivityLive do
       </.audit_list>
 
       <div :if={@more?} class="mt-4 flex justify-center">
-        <.button id="load-more" phx-click="more">{gettext("Load more")}</.button>
+        <.button
+          id="load-more"
+          phx-click="more"
+          loading={!!@feed.loading}
+          phx-disable-with={gettext("Loading…")}
+        >{gettext("Load more")}</.button>
       </div>
     </Layouts.app>
     """
@@ -105,8 +97,14 @@ defmodule SwitchboardWeb.ActivityLive do
   @impl true
   def handle_event("filter", %{"filters" => filters}, socket) do
     {:noreply,
-     socket |> assign(:filters, Map.take(filters, ["kind", "outcome"])) |> load(reset: true)}
+     socket |> assign(:filters, Map.take(filters, ["kind", "outcome"])) |> AuditFeed.load(:reset)}
   end
 
-  def handle_event("more", _params, socket), do: {:noreply, load(socket, [])}
+  def handle_event("retry", _, socket),
+    do: {:noreply, AuditFeed.load(socket, socket.assigns.load_mode)}
+
+  def handle_event("more", _, %{assigns: %{more?: true, feed: %{loading: nil}}} = socket),
+    do: {:noreply, AuditFeed.load(socket, :more)}
+
+  def handle_event("more", _, socket), do: {:noreply, socket}
 end

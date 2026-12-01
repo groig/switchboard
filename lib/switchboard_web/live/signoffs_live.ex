@@ -2,20 +2,27 @@ defmodule SwitchboardWeb.SignoffsLive do
   @moduledoc "Review a Plane scope, send it to a signer, and see your recent requests."
   use SwitchboardWeb, :live_view
 
+  alias Phoenix.LiveView.AsyncResult
   alias Switchboard.{Controls, Signoffs}
   alias SwitchboardWeb.Format
 
-  @requester_line "Solicitante: Ana Pérez <ana@example.com>"
+  @requester_line "Solicitante: reviewer@example.com"
 
   @impl true
   def mount(_params, _session, socket) do
     enabled? = Signoffs.enabled?()
+
+    if connected?(socket) and enabled? and socket.assigns.live_action == :index do
+      Signoffs.subscribe(socket.assigns.current_scope.user.id)
+    end
 
     {:ok,
      socket
      |> assign(:enabled?, enabled?)
      |> assign(:blocked?, enabled? and write_blocked?())
      |> assign(:preview, nil)
+     |> assign(:requesting, false)
+     |> assign(:feed, AsyncResult.loading())
      |> assign(:error, nil)
      |> assign(:form, to_form(%{}, as: :signoff))
      |> stream(:signoffs, [])}
@@ -26,7 +33,7 @@ defmodule SwitchboardWeb.SignoffsLive do
     {:noreply,
      socket
      |> assign(:page_title, gettext("My sign-offs"))
-     |> stream(:signoffs, Signoffs.list_own(socket.assigns.current_scope), reset: true)}
+     |> load_signoffs()}
   end
 
   def handle_params(params, _uri, socket) do
@@ -48,6 +55,15 @@ defmodule SwitchboardWeb.SignoffsLive do
 
     {:noreply, socket}
   end
+
+  defp load_signoffs(socket) do
+    scope = socket.assigns.current_scope
+    start_async(socket, :signoffs, fn -> Signoffs.list_own(scope) end)
+  end
+
+  @impl true
+  def handle_info(:signoffs_changed, socket), do: {:noreply, load_signoffs(socket)}
+  def handle_info(_, socket), do: {:noreply, socket}
 
   @doc false
   def handle_controls_changed(socket), do: assign(socket, :blocked?, write_blocked?())
@@ -93,34 +109,72 @@ defmodule SwitchboardWeb.SignoffsLive do
 
   def handle_async(:preview, _result, socket), do: {:noreply, socket}
 
+  def handle_async(:signoffs, {:ok, rows}, socket) do
+    {:noreply,
+     socket
+     |> update(:feed, &AsyncResult.ok(&1, true))
+     |> stream(:signoffs, rows, reset: true)}
+  end
+
+  def handle_async(:signoffs, {:exit, _}, socket),
+    do: {:noreply, update(socket, :feed, &AsyncResult.failed(&1, :unavailable))}
+
+  def handle_async(:request, {:ok, {:ok, signoff, result}}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:info, request_message(result, signoff.scope_version))
+     |> push_navigate(to: ~p"/signoffs")}
+  end
+
+  def handle_async(:request, {:ok, {:error, :scope_changed}}, socket) do
+    {:noreply,
+     socket
+     |> assign(error: :scope_changed, requesting: false)
+     |> load_preview(socket.assigns.form[:id].value)}
+  end
+
+  def handle_async(:request, result, socket) do
+    error =
+      case result do
+        {:ok, {:error, reason}} -> reason
+        {:exit, _} -> :request_failed
+      end
+
+    {:noreply, assign(socket, requesting: false, error: error)}
+  end
+
   @impl true
-  def handle_event("load", %{"lookup" => %{"task" => task}}, socket) when is_binary(task) do
+  def handle_event(
+        "load",
+        %{"lookup" => %{"task" => task}},
+        %{assigns: %{requesting: false}} = socket
+      )
+      when is_binary(task) do
     {:noreply, push_patch(socket, to: ~p"/signoffs/new?#{%{task: String.trim(task)}}")}
   end
+
+  def handle_event("load", _, socket), do: {:noreply, socket}
+
+  def handle_event("retry_signoffs", _, socket),
+    do: {:noreply, socket |> update(:feed, &AsyncResult.loading/1) |> load_signoffs()}
 
   def handle_event(
         "request",
         %{"signoff" => params},
-        %{assigns: %{preview: %{id: id, hash: hash}}} = socket
+        %{assigns: %{preview: %{id: id, hash: hash}, requesting: false, current_scope: scope}} =
+          socket
       ) do
     args =
       params
       |> Map.take(["summary", "criteria", "signer_email", "signer_name"])
       |> Map.put("id", id)
 
-    case Signoffs.request_from_web(socket.assigns.current_scope, args, hash) do
-      {:ok, signoff, result} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, request_message(result, signoff.scope_version))
-         |> push_navigate(to: ~p"/signoffs")}
-
-      {:error, :scope_changed} ->
-        {:noreply, socket |> assign(:error, :scope_changed) |> load_preview(id)}
-
-      {:error, reason} ->
-        {:noreply, assign(socket, error: reason, form: to_form(args, as: :signoff))}
-    end
+    {:noreply,
+     socket
+     |> assign(requesting: true, error: nil, form: to_form(args, as: :signoff))
+     |> start_async(:request, fn ->
+       SwitchboardWeb.LiveWrite.run(fn -> Signoffs.request_from_web(scope, args, hash) end)
+     end)}
   end
 
   def handle_event("request", _params, socket), do: {:noreply, socket}
@@ -157,7 +211,9 @@ defmodule SwitchboardWeb.SignoffsLive do
             </.empty_state>
           </.card>
         <% @live_action == :index -> %>
-          <.table id="signoffs-list" rows={@streams.signoffs}>
+          <.loading_rows :if={@feed.loading} id="signoffs-loading" />
+          <.load_error :if={@feed.failed} id="signoffs-error" event="retry_signoffs" />
+          <.table :if={@feed.ok?} id="signoffs-list" rows={@streams.signoffs}>
             <:col :let={{_id, signoff}} label={gettext("Task")}>
               <.link href={signoff.task_url} class="font-medium text-accent-fg hover:underline">
                 {signoff.task_id}
@@ -178,7 +234,9 @@ defmodule SwitchboardWeb.SignoffsLive do
               </span>
             </:col>
             <:empty>
-              <.empty_state icon="hero-clipboard-document-check" title={gettext("No sign-offs yet")} />
+              <.empty_state icon="hero-clipboard-document-check" title={gettext("No sign-offs yet")}>
+                {gettext("Request a signature when a task’s scope is ready for review.")}
+              </.empty_state>
             </:empty>
           </.table>
         <% true -> %>
@@ -197,7 +255,13 @@ defmodule SwitchboardWeb.SignoffsLive do
               required
               wrapper_class="min-w-0 flex-1"
             />
-            <.button type="submit" id="signoff-load">{gettext("Load task")}</.button>
+            <.button
+              type="submit"
+              id="signoff-load"
+              disabled={@requesting}
+              loading={@preview == :loading}
+              phx-disable-with={gettext("Loading…")}
+            >{gettext("Load task")}</.button>
           </.form>
 
           <p
@@ -218,7 +282,10 @@ defmodule SwitchboardWeb.SignoffsLive do
 
           <div :if={@preview == :loading} id="signoff-loading" role="status">
             <span class="sr-only">{gettext("Loading task scope…")}</span>
-            <.skeleton class="h-48 w-full" />
+            <div class="grid gap-5 lg:grid-cols-2">
+              <.skeleton class="h-64 w-full" />
+              <.skeleton class="h-64 w-full" />
+            </div>
           </div>
 
           <div :if={is_map(@preview)} class="grid items-start gap-5 lg:grid-cols-2">
@@ -309,6 +376,7 @@ defmodule SwitchboardWeb.SignoffsLive do
                     variant="primary"
                     icon="hero-paper-airplane"
                     disabled={@blocked?}
+                    loading={@requesting}
                     phx-disable-with={gettext("Sending…")}
                   >
                     {gettext("Send signature request")}
@@ -356,6 +424,9 @@ defmodule SwitchboardWeb.SignoffsLive do
 
   defp error_message(:scope_changed),
     do: gettext("The task scope changed. Review it before sending again.")
+
+  defp error_message(:request_failed),
+    do: gettext("Couldn’t confirm the request. Check My sign-offs before trying again.")
 
   defp error_message(:invalid_task), do: gettext("Enter a Plane task ID, such as PROJ-123.")
   defp error_message(:invalid_signer), do: gettext("Enter a valid signer email and name.")

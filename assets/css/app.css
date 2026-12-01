@@ -441,6 +441,16 @@
     }
   }
 
+  .ui-link-success {
+    animation: ui-link-success var(--duration-slow) var(--ease-out) both;
+  }
+
+  @keyframes ui-link-success {
+    from { opacity: 0; transform: scale(0.7); }
+    65% { opacity: 1; transform: scale(1.15); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
   .ui-enter-row {
     transition:
       opacity var(--duration-slow) var(--ease-out),

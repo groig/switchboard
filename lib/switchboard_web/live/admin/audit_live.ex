@@ -5,9 +5,9 @@ defmodule SwitchboardWeb.Admin.AuditLive do
   import SwitchboardWeb.AuditComponents
 
   alias Switchboard.Audit
+  alias SwitchboardWeb.AuditFeed
   alias SwitchboardWeb.AuditLabels
 
-  @page 50
   @filter_keys ~w(username kind action outcome)
 
   @impl true
@@ -15,41 +15,30 @@ defmodule SwitchboardWeb.Admin.AuditLive do
     {:ok,
      socket
      |> assign(:page_title, gettext("Audit log"))
-     |> assign(:actions, Audit.actions())
-     |> assign(:usernames, Enum.map(Switchboard.Accounts.list_users(), & &1.username))
+     |> AuditFeed.init(:admin)
+     |> load_filters()
      |> assign(:retention, Audit.retention_days())}
+  end
+
+  defp load_filters(socket) do
+    assign_async(socket, :filter_options, fn ->
+      usernames = Enum.map(Switchboard.Accounts.list_users(), & &1.username)
+      {:ok, %{filter_options: %{actions: Audit.actions(), usernames: usernames}}}
+    end)
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     filters = Map.new(@filter_keys, &{&1, params[&1] || ""})
-    {:noreply, socket |> assign(:filters, filters) |> load(reset: true)}
+    {:noreply, socket |> assign(:filters, filters) |> AuditFeed.load(:reset)}
   end
 
-  defp load(socket, opts) do
-    f = socket.assigns.filters
-    cursor = if opts[:reset], do: nil, else: socket.assigns[:cursor]
+  @impl true
+  def handle_info({:audit_event, event}, socket), do: {:noreply, AuditFeed.insert(socket, event)}
+  def handle_info(_, socket), do: {:noreply, socket}
 
-    events =
-      Audit.list(
-        %{
-          username: f["username"],
-          kind: f["kind"],
-          action: f["action"],
-          outcome: f["outcome"],
-          before: cursor
-        },
-        limit: @page
-      )
-
-    socket
-    |> stream(:events, events, reset: opts[:reset] || false)
-    |> assign(
-      :cursor,
-      if(events == [], do: cursor, else: {List.last(events).at, List.last(events).id})
-    )
-    |> assign(:more?, length(events) == @page)
-  end
+  @impl true
+  def handle_async(:feed, result, socket), do: {:noreply, AuditFeed.loaded(socket, result)}
 
   @impl true
   def render(assigns) do
@@ -72,7 +61,10 @@ defmodule SwitchboardWeb.Admin.AuditLive do
           type="select"
           name="f[username]"
           value={@filters["username"]}
-          options={[{gettext("Everyone"), ""} | @usernames]}
+          options={[
+            {gettext("Everyone"), ""}
+            | filter_options(@filter_options, :usernames, @filters["username"])
+          ]}
         />
         <.input
           type="select"
@@ -88,7 +80,13 @@ defmodule SwitchboardWeb.Admin.AuditLive do
           type="select"
           name="f[action]"
           value={@filters["action"]}
-          options={[{gettext("Any action"), ""} | Enum.map(@actions, &{AuditLabels.action(&1), &1})]}
+          options={[
+            {gettext("Any action"), ""}
+            | Enum.map(
+                filter_options(@filter_options, :actions, @filters["action"]),
+                &{AuditLabels.action(&1), &1}
+              )
+          ]}
         />
         <.input
           type="select"
@@ -100,13 +98,32 @@ defmodule SwitchboardWeb.Admin.AuditLive do
         />
       </.form>
 
-      <.audit_list id="audit" events={@streams.events} scope={@current_scope} show_user />
+      <.load_error :if={@filter_options.failed} id="audit-filters-error" event="retry_filters" />
+      <.loading_rows :if={@feed.loading && !@feed.ok?} id="audit-feed-loading" />
+      <.load_error :if={@feed.failed} id="audit-feed-error" />
+      <.audit_list
+        :if={@feed.ok?}
+        id="audit"
+        events={@streams.events}
+        scope={@current_scope}
+        show_user
+      />
 
       <div :if={@more?} class="mt-4 flex justify-center">
-        <.button id="load-more" phx-click="more">{gettext("Load more")}</.button>
+        <.button
+          id="load-more"
+          phx-click="more"
+          loading={!!@feed.loading}
+          phx-disable-with={gettext("Loading…")}
+        >{gettext("Load more")}</.button>
       </div>
     </Layouts.app>
     """
+  end
+
+  defp filter_options(state, key, selected) do
+    options = if state.ok?, do: Map.fetch!(state.result, key), else: []
+    if selected in [nil, ""] or selected in options, do: options, else: [selected | options]
   end
 
   @impl true
@@ -115,5 +132,13 @@ defmodule SwitchboardWeb.Admin.AuditLive do
     {:noreply, push_patch(socket, to: ~p"/admin/audit?#{query}")}
   end
 
-  def handle_event("more", _params, socket), do: {:noreply, load(socket, [])}
+  def handle_event("retry_filters", _, socket), do: {:noreply, load_filters(socket)}
+
+  def handle_event("retry", _, socket),
+    do: {:noreply, AuditFeed.load(socket, socket.assigns.load_mode)}
+
+  def handle_event("more", _, %{assigns: %{more?: true, feed: %{loading: nil}}} = socket),
+    do: {:noreply, AuditFeed.load(socket, :more)}
+
+  def handle_event("more", _, socket), do: {:noreply, socket}
 end

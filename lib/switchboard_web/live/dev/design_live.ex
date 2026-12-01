@@ -385,6 +385,12 @@ defmodule SwitchboardWeb.Dev.DesignLive do
               </div>
             </.card>
           </div>
+          <div class="grid gap-4 md:grid-cols-2">
+            <.loading_rows id="demo-loading-rows" count={2} />
+            <.card>
+              <.load_error id="demo-load-error" event="toast" />
+            </.card>
+          </div>
           <.tabs id="demo-tabs">
             <:tab patch="#" active>Overview</:tab>
             <:tab patch="#" count={3}>Links</:tab>

@@ -809,6 +809,57 @@ defmodule SwitchboardWeb.CoreComponents do
     """
   end
 
+  @doc "Skeleton rows for a list or table with an accessible loading label."
+  attr :id, :string, required: true
+  attr :count, :integer, default: 3
+  attr :class, :any, default: nil
+
+  def loading_rows(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      role="status"
+      class={["divide-y divide-border rounded-lg border border-border bg-surface", @class]}
+    >
+      <span class="sr-only">{gettext("Loading…")}</span>
+      <div :for={_ <- 1..@count} class="flex h-11 items-center gap-5 px-4" aria-hidden="true">
+        <.skeleton class="h-3.5 w-28" />
+        <.skeleton class="h-3.5 w-2/5" />
+        <.skeleton class="ml-auto h-3.5 w-12" />
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Inline feedback with an action to retry a failed load."
+  attr :id, :string, required: true
+  attr :event, :string, default: "retry"
+  attr :value, :string, default: nil
+  slot :inner_block
+
+  def load_error(assigns) do
+    ~H"""
+    <div id={@id} class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <p role="status" class="text-fg-muted">
+        <%= if @inner_block == [] do %>
+          {gettext("Couldn’t load this section.")}
+        <% else %>
+          {render_slot(@inner_block)}
+        <% end %>
+      </p>
+      <.button
+        id={"#{@id}-retry"}
+        size="xs"
+        phx-click={@event}
+        phx-value-panel={@value}
+        phx-disable-with={gettext("Retrying…")}
+      >
+        {gettext("Try again")}
+      </.button>
+    </div>
+    """
+  end
+
   @doc """
   Tabs as links (usually `patch`), with an animated underline on the active one.
 

@@ -2,28 +2,51 @@ defmodule SwitchboardWeb.WatchesLive do
   @moduledoc "My watches: active and recent watches, what each waits for, and a cancel button."
   use SwitchboardWeb, :live_view
 
+  alias Phoenix.LiveView.AsyncResult
   alias Switchboard.Watches
   alias Switchboard.Watches.Watch
   alias SwitchboardWeb.Format
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, socket |> assign(:page_title, gettext("My watches")) |> load()}
+    if connected?(socket), do: Watches.subscribe(socket.assigns.current_scope.user.id)
+
+    {:ok,
+     socket
+     |> assign(
+       page_title: gettext("My watches"),
+       feed: AsyncResult.loading(),
+       max: Watches.max_active()
+     )
+     |> handle_controls_changed()
+     |> stream_configure(:watches, dom_id: &"watch-#{&1.id}")
+     |> stream(:watches, [])
+     |> load()}
   end
 
   defp load(socket) do
     user = socket.assigns.current_scope.user
-    watches = Watches.list(user)
-
-    socket
-    |> assign(:watches, watches)
-    |> assign(:active, Enum.count(watches, &(&1.status == "active")))
-    |> assign(:max, Watches.max_active())
-    |> assign(:paused?, Switchboard.Controls.watches_paused?())
+    start_async(socket, :watches, fn -> {Watches.list(user), Watches.active_count(user)} end)
   end
 
   @doc false
-  def handle_controls_changed(socket), do: load(socket)
+  def handle_controls_changed(socket),
+    do: assign(socket, :paused?, Switchboard.Controls.watches_paused?())
+
+  @impl true
+  def handle_async(:watches, {:ok, {rows, active}}, socket) do
+    {:noreply,
+     socket
+     |> assign(feed: AsyncResult.ok(socket.assigns.feed, true), active: active)
+     |> stream(:watches, rows, reset: true)}
+  end
+
+  def handle_async(:watches, {:exit, _}, socket),
+    do: {:noreply, assign(socket, :feed, AsyncResult.failed(socket.assigns.feed, :unavailable))}
+
+  @impl true
+  def handle_info(:watches_changed, socket), do: {:noreply, load(socket)}
+  def handle_info(_, socket), do: {:noreply, socket}
 
   @impl true
   def render(assigns) do
@@ -47,11 +70,18 @@ defmodule SwitchboardWeb.WatchesLive do
         {gettext("Watches are paused by an administrator: no checks and no notices for now.")}
       </div>
 
-      <p id="watches-count" class="mb-3 text-sm text-fg-muted tabular-nums">
+      <.loading_rows :if={@feed.loading} id="watches-loading" />
+      <.load_error :if={@feed.failed} id="watches-error" />
+      <p
+        :if={@feed.ok?}
+        id="watches-count"
+        aria-live="polite"
+        class="mb-3 text-sm text-fg-muted tabular-nums"
+      >
         {gettext("%{active} active of %{max}", active: @active, max: @max)}
       </p>
 
-      <.table id="watches" rows={@watches} row_id={&"watch-#{&1.id}"}>
+      <.table :if={@feed.ok?} id="watches" rows={@streams.watches} row_item={&elem(&1, 1)}>
         <:col :let={watch} label={gettext("Watching")}>
           <div class="flex items-center gap-2">
             <.badge tone="neutral">{kind(watch)}</.badge>
@@ -78,6 +108,7 @@ defmodule SwitchboardWeb.WatchesLive do
             id={"cancel-watch-#{watch.id}"}
             size="sm"
             phx-click="cancel"
+            phx-disable-with={gettext("Cancelling…")}
             phx-value-id={watch.id}
             data-confirm={gettext("Cancel this watch? No notice will be sent.")}
           >
@@ -86,9 +117,7 @@ defmodule SwitchboardWeb.WatchesLive do
         </:action>
         <:empty>
           <.empty_state icon="hero-bell-alert" title={gettext("No watches")}>
-            {gettext(
-              "Try \"DM me when CI on my PR finishes\" or \"tell me when DEMO-12 ships\" in your agent."
-            )}
+            {gettext("Ask your agent to tell you when CI finishes.")}
             <:actions>
               <.button id="watches-start" size="sm" navigate={~p"/start"}>
                 {gettext("More things to try")}
@@ -147,6 +176,9 @@ defmodule SwitchboardWeb.WatchesLive do
   defp tone(_), do: "warning"
 
   @impl true
+  def handle_event("retry", _, socket),
+    do: {:noreply, socket |> update(:feed, &AsyncResult.loading/1) |> load()}
+
   def handle_event("cancel", %{"id" => id}, socket) do
     case Watches.cancel(socket.assigns.current_scope, id, via: :web) do
       {:ok, _} ->

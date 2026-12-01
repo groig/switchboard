@@ -6,22 +6,25 @@ defmodule SwitchboardWeb.Admin.HealthLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    socket = assign(socket, page_title: gettext("Upstream health"), breakers: %{})
-    {:ok, if(connected?(socket), do: check(socket), else: assign(socket, :results, nil))}
+    {:ok, socket |> assign(:page_title, gettext("Upstream health")) |> check_all()}
   end
 
-  defp check(socket) do
-    socket
-    |> assign(:results, nil)
-    |> start_async(:health, fn -> Upstreams.health() end)
+  defp key(mod), do: String.to_existing_atom(mod.system())
+
+  defp check_all(socket), do: Enum.reduce(Upstreams.health_adapters(), socket, &check(&2, &1))
+
+  defp check(socket, mod) do
+    key = key(mod)
+
+    assign_async(
+      socket,
+      key,
+      fn ->
+        result = Upstreams.check_health(mod)
+        breaker = Upstreams.Guard.status()[key]
+        {:ok, %{key => Map.put(result, :breaker, breaker)}}
+      end, reset: true)
   end
-
-  @impl true
-  def handle_async(:health, {:ok, results}, socket),
-    do:
-      {:noreply, assign(socket, results: results, breakers: Switchboard.Upstreams.Guard.status())}
-
-  def handle_async(:health, _, socket), do: {:noreply, assign(socket, :results, [])}
 
   @impl true
   def render(assigns) do
@@ -29,76 +32,87 @@ defmodule SwitchboardWeb.Admin.HealthLive do
     <Layouts.app flash={@flash} current_scope={@current_scope} active={:admin_health}>
       <:crumb>{gettext("Admin")}</:crumb>
       <:crumb>{gettext("Upstream health")}</:crumb>
-      <:actions>
-        <.button
-          id="recheck"
-          size="sm"
-          icon="hero-arrow-path-mini"
-          loading={is_nil(@results)}
-          phx-click="recheck"
-        >
-          {gettext("Check again")}
-        </.button>
-      </:actions>
       <Layouts.page_header
         title={gettext("Upstream health")}
-        lead={
-          gettext(
-            "A plain request to each system from the server. Any answer below 500 counts as up."
-          )
-        }
-      />
+        lead={gettext("Reachability from the Switchboard server.")}
+      >
+        <:actions>
+          <.button
+            id="recheck"
+            size="sm"
+            icon="hero-arrow-path-mini"
+            phx-click="recheck"
+            loading={Enum.any?(Upstreams.health_adapters(), &assigns[key(&1)].loading)}
+            phx-disable-with={gettext("Checking…")}
+          >
+            {gettext("Check again")}
+          </.button>
+        </:actions>
+      </Layouts.page_header>
 
       <div id="health" class="grid gap-3 sm:grid-cols-2">
-        <%= if @results do %>
-          <div
-            :for={r <- @results}
-            id={"health-#{r.system}"}
-            class="flex items-center gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs"
-          >
-            <span class={[
-              "size-2.5 shrink-0 rounded-full",
-              if(r.status == :up, do: "bg-success", else: "bg-danger")
-            ]} />
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2 font-medium text-fg">
-                {r.label}
-                <%= case @breakers[String.to_existing_atom(r.system)] do %>
-                  <% :open -> %>
-                    <.badge tone="danger" id={"breaker-#{r.system}"}>
-                      {gettext("Breaker open")}
-                    </.badge>
-                  <% :half_open -> %>
-                    <.badge tone="warning" id={"breaker-#{r.system}"}>{gettext("Recovering")}</.badge>
-                  <% _ -> %>
-                <% end %>
+        <.card
+          :for={mod <- Upstreams.health_adapters()}
+          id={"health-card-#{mod.system()}"}
+          title={mod.label()}
+          class="min-h-28"
+        >
+          <div aria-live="polite">
+            <.async_result :let={result} assign={assigns[key(mod)]}>
+              <:loading>
+                <div id={"health-skeleton-#{mod.system()}"} role="status" class="space-y-2">
+                  <span class="sr-only">{gettext("Checking…")}</span>
+                  <.skeleton class="h-3.5 w-24" />
+                  <.skeleton class="h-3 w-40" />
+                </div>
+              </:loading>
+              <:failed>
+                <.load_error id={"health-error-#{mod.system()}"} value={mod.system()} />
+              </:failed>
+
+              <div id={"health-#{result.system}"} class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <.badge tone={if(result.status == :up, do: "success", else: "danger")} dot>
+                    {if(result.status == :up, do: gettext("Up"), else: gettext("Down"))}
+                  </.badge>
+                  <.badge :if={result.breaker == :open} tone="danger" id={"breaker-#{result.system}"}>
+                    {gettext("Breaker open")}
+                  </.badge>
+                  <.badge
+                    :if={result.breaker == :half_open}
+                    tone="warning"
+                    id={"breaker-#{result.system}"}
+                  >
+                    {gettext("Recovering")}
+                  </.badge>
+                  <span class="text-xs text-fg-muted tabular-nums">
+                    {result.detail}<span :if={result.ms}> · {result.ms} ms</span>
+                  </span>
+                </div>
+                <p class="truncate font-mono text-2xs text-fg-subtle">{result.url}</p>
+                <.load_error
+                  :if={result.status == :down}
+                  id={"health-error-#{result.system}"}
+                  value={result.system}
+                >
+                  {gettext("Switchboard couldn’t reach this service.")}
+                </.load_error>
               </div>
-              <div class="truncate font-mono text-2xs text-fg-subtle">{r.url}</div>
-            </div>
-            <div class="text-right text-xs">
-              <div class={if(r.status == :up, do: "text-success-fg", else: "text-danger-fg")}>
-                {if(r.status == :up, do: gettext("Up"), else: gettext("Down"))}
-              </div>
-              <div class="text-fg-subtle tabular-nums">
-                {r.detail}<span :if={r.ms}> · {r.ms} ms</span>
-              </div>
-            </div>
+            </.async_result>
           </div>
-        <% else %>
-          <div
-            :for={i <- 1..5}
-            id={"health-skeleton-#{i}"}
-            class="rounded-xl border border-border bg-surface p-4"
-          >
-            <.skeleton class="h-4 w-24" />
-            <.skeleton class="mt-2 h-3 w-48" />
-          </div>
-        <% end %>
+        </.card>
       </div>
     </Layouts.app>
     """
   end
 
   @impl true
-  def handle_event("recheck", _params, socket), do: {:noreply, check(socket)}
+  def handle_event("recheck", _params, socket), do: {:noreply, check_all(socket)}
+
+  def handle_event("retry", %{"panel" => system}, socket) do
+    case Enum.find(Upstreams.health_adapters(), &(&1.system() == system)) do
+      nil -> {:noreply, socket}
+      mod -> {:noreply, check(socket, mod)}
+    end
+  end
 end

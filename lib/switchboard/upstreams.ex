@@ -155,16 +155,19 @@ defmodule Switchboard.Upstreams do
   `[%{system:, label:, url:, status: :up | :down, detail:, ms:}]` in display order.
   """
   def health(timeout \\ 5_000) do
-    adapters = all() ++ Enum.filter(@managed_adapters, &enabled?/1)
+    adapters = health_adapters()
 
     adapters
-    |> Task.async_stream(&check/1, timeout: timeout, on_timeout: :kill_task, ordered: true)
+    |> Task.async_stream(&check_health/1, timeout: timeout, on_timeout: :kill_task, ordered: true)
     |> Enum.zip(adapters)
     |> Enum.map(fn
       {{:ok, result}, _mod} -> result
       {{:exit, _}, mod} -> %{health_base(mod) | status: :down, detail: "timeout"}
     end)
   end
+
+  @doc "Configured adapters with a health probe."
+  def health_adapters, do: all() ++ Enum.filter(@managed_adapters, &enabled?/1)
 
   defp health_base(mod) do
     %{
@@ -191,7 +194,8 @@ defmodule Switchboard.Upstreams do
 
   defp atom(system), do: Map.fetch!(@atoms, system)
 
-  defp check(mod) do
+  @doc "Probes one configured health adapter."
+  def check_health(mod) do
     base = health_base(mod)
     started = System.monotonic_time(:millisecond)
     system = atom(mod.system())
