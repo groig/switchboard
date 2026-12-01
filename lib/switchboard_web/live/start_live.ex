@@ -11,6 +11,7 @@ defmodule SwitchboardWeb.StartLive do
   alias Phoenix.LiveView.AsyncResult
 
   alias Switchboard.{
+    Argus,
     Audit,
     Connections,
     FanOut,
@@ -73,7 +74,9 @@ defmodule SwitchboardWeb.StartLive do
 
   defp default_client(_), do: :claude_code
 
-  defp load_panel(socket, :watches) do
+  defp load_panel(socket, system, opts \\ [])
+
+  defp load_panel(socket, :watches, _opts) do
     user = socket.assigns.current_scope.user
 
     assign_async(socket, :watches, fn ->
@@ -81,7 +84,7 @@ defmodule SwitchboardWeb.StartLive do
     end)
   end
 
-  defp load_panel(socket, system) do
+  defp load_panel(socket, system, opts) do
     scope = socket.assigns.current_scope
 
     assign_async(
@@ -89,7 +92,7 @@ defmodule SwitchboardWeb.StartLive do
       system,
       fn ->
         result =
-          FanOut.run([{system, system, fn -> Onboarding.panel(scope, system) end}])
+          FanOut.run([{system, system, fn -> Onboarding.panel(scope, system, opts) end}])
           |> Map.fetch!(system)
 
         case result do
@@ -164,7 +167,7 @@ defmodule SwitchboardWeb.StartLive do
 
   @impl true
   def handle_event("retry", %{"panel" => panel}, socket) when panel in ~w(plane argus watches) do
-    {:noreply, load_panel(socket, String.to_existing_atom(panel))}
+    {:noreply, load_panel(socket, String.to_existing_atom(panel), refresh: true)}
   end
 
   def handle_event("retry", _, socket),
@@ -197,9 +200,28 @@ defmodule SwitchboardWeb.StartLive do
       </Layouts.page_header>
 
       <div id="start-overview" class="mb-6 grid gap-3 lg:grid-cols-3">
-        <.sample_card id="start-tasks" name={gettext("Your tasks")} system="plane" state={@plane} />
-        <.sample_card id="start-errors" name={gettext("Recent errors")} system="argus" state={@argus} />
+        <.sample_card
+          id="start-tasks"
+          name={gettext("Your tasks")}
+          system="plane"
+          state={@plane}
+          destination={Plane.workspace_url()}
+          link_text={gettext("View all tasks")}
+        />
+        <.sample_card
+          id="start-errors"
+          name={gettext("Recent errors")}
+          system="argus"
+          state={@argus}
+          destination={Argus.base_url() <> "/projects"}
+          link_text={gettext("View errors")}
+        />
         <.card id="start-watches" title={gettext("Your watches")} class="min-h-40">
+          <:actions>
+            <.overview_link id="start-watches-link" navigate={~p"/watches"}>
+              {gettext("View watches")}
+            </.overview_link>
+          </:actions>
           <div aria-live="polite">
             <.load_error
               :if={@watches.ok? && @watches.failed}
@@ -207,10 +229,10 @@ defmodule SwitchboardWeb.StartLive do
               value="watches"
             />
             <.async_result :let={watches} assign={@watches}>
-              <:loading><.sample_loading /></:loading>
+              <:loading><.sample_loading id="start-watches-loading" /></:loading>
               <:failed><.load_error id="start-watches-error" value="watches" /></:failed>
-              <p :if={watches == []} class="text-sm text-fg-muted">
-                {gettext("Ask your agent to tell you when CI finishes.")}
+              <p :if={watches == []} id="start-watches-empty" class="text-sm text-fg-muted">
+                {gettext("You have no active watches. Ask your agent, “Tell me when CI finishes.”")}
               </p>
               <ul :if={watches != []} class="space-y-2 text-sm">
                 <li
@@ -225,11 +247,6 @@ defmodule SwitchboardWeb.StartLive do
               </ul>
             </.async_result>
           </div>
-          <:footer>
-            <.link navigate={~p"/watches"} class="text-sm font-medium text-accent-fg hover:underline">
-              {gettext("View watches")}
-            </.link>
-          </:footer>
         </.card>
       </div>
 
@@ -393,13 +410,18 @@ defmodule SwitchboardWeb.StartLive do
   attr :name, :string, required: true
   attr :system, :string, required: true
   attr :state, :any, required: true
+  attr :destination, :string, required: true
+  attr :link_text, :string, required: true
 
   defp sample_card(assigns) do
     ~H"""
     <.card id={@id} title={@name} class="min-h-40">
+      <:actions>
+        <.overview_link id={"#{@id}-link"} href={@destination}>{@link_text}</.overview_link>
+      </:actions>
       <div aria-live="polite">
         <.async_result :let={data} assign={@state}>
-          <:loading><.sample_loading /></:loading>
+          <:loading><.sample_loading id={"#{@id}-loading"} /></:loading>
           <:failed :let={reason}>
             <.sample_problem id={"#{@id}-error"} reason={sample_reason(reason)} system={@system} />
           </:failed>
@@ -420,18 +442,35 @@ defmodule SwitchboardWeb.StartLive do
               </div>
             </li>
           </ul>
-          <p :if={data.ids == []} class="text-sm text-fg-muted">
+          <p :if={data.ids == [] && !data.partial?} id={"#{@id}-empty"} class="text-sm text-fg-muted">
             {if(@system == "plane",
               do: gettext("No open tasks assigned to you."),
-              else: gettext("No unresolved errors in your projects.")
+              else: gettext("No recent errors.")
             )}
           </p>
-          <p :if={data.partial?} class="mt-2 text-xs text-fg-muted">
-            {gettext("Some projects couldn’t be loaded.")}
-          </p>
+          <div :if={data.partial?} class={data.ids != [] && "mt-2"}>
+            <.load_error id={"#{@id}-partial"} value={@system}>
+              {gettext("Some projects couldn’t be loaded.")}
+            </.load_error>
+          </div>
         </.async_result>
       </div>
     </.card>
+    """
+  end
+
+  attr :rest, :global, include: ~w(href navigate)
+  slot :inner_block, required: true
+
+  defp overview_link(assigns) do
+    ~H"""
+    <.link
+      class="inline-flex items-center gap-1 min-h-6 text-xs font-medium whitespace-nowrap text-accent-fg hover:underline"
+      {@rest}
+    >
+      {render_slot(@inner_block)}
+      <.icon name="hero-arrow-right-micro" class="size-3.5" />
+    </.link>
     """
   end
 
@@ -483,9 +522,11 @@ defmodule SwitchboardWeb.StartLive do
 
   defp sample_note(_, system), do: gettext("%{system} is unavailable right now.", system: system)
 
+  attr :id, :string, required: true
+
   defp sample_loading(assigns) do
     ~H"""
-    <div role="status" class="space-y-3">
+    <div id={@id} role="status" class="space-y-3">
       <span class="sr-only">{gettext("Loading…")}</span>
       <.skeleton class="h-3.5 w-28" />
       <.skeleton class="h-3.5 w-20" />

@@ -4,8 +4,9 @@ defmodule SwitchboardWeb.StartLiveTest do
 
   import Phoenix.LiveViewTest
 
+  alias Ecto.Adapters.SQL
   alias Switchboard.Connections.Connection
-  alias Switchboard.{Audit, Repo, Scope, UpstreamStubs, Workflows}
+  alias Switchboard.{Audit, Repo, Scope, UpstreamStubs, Watches, Workflows}
 
   defp en_user, do: user_fixture() |> Ecto.Changeset.change(locale: "en") |> Repo.update!()
 
@@ -125,6 +126,157 @@ defmodule SwitchboardWeb.StartLiveTest do
     assert has_element?(view, "#prompt-triage[data-ready=false]")
   end
 
+  test "the overview settles into three empty states and keeps each destination visible", %{
+    conn: conn
+  } do
+    UpstreamStubs.stub(%{
+      "plane.test" => &empty_plane/1,
+      "argus.test" => &Req.Test.text(&1, "| Name | Slug | Team | Unresolved |\n|---|---|---|---|")
+    })
+
+    user = user_fixture(%{locale: "es"}) |> UpstreamStubs.link_all()
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    render_async(view, 2_000)
+
+    assert has_element?(view, "#start-tasks-empty")
+    assert has_element?(view, "#start-errors-empty", "Sin errores recientes")
+    assert has_element?(view, "#start-watches-empty", "No tienes avisos activos")
+    assert has_element?(view, "#start-tasks-link[href='http://plane.test/acme/']", "Ver todas")
+
+    assert has_element?(
+             view,
+             "#start-errors-link[href='http://argus.test/projects']",
+             "Ver errores"
+           )
+
+    assert has_element?(view, "#start-watches-link[href='/watches']", "Ver avisos")
+
+    for panel <- ~w(tasks errors watches) do
+      refute has_element?(view, "#start-#{panel}-loading")
+      refute has_element?(view, "#start-#{panel}-error")
+    end
+  end
+
+  test "a stalled errors load times out while the other panels finish and can be retried", %{
+    conn: conn
+  } do
+    test = self()
+
+    UpstreamStubs.stub(%{
+      "argus.test" => fn request ->
+        send(test, :argus_requested)
+
+        receive do
+          :respond -> Req.Test.text(request, "")
+        end
+      end
+    })
+
+    user = en_user() |> UpstreamStubs.link_all()
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    assert_receive :argus_requested, 1_000
+    render_async(view, 2_000)
+
+    assert has_element?(view, "#start-tasks li")
+    assert has_element?(view, "#start-watches-empty")
+    assert has_element?(view, "#start-errors-error", "Argus is taking too long to respond.")
+    assert has_element?(view, "#start-errors-error-retry")
+    refute has_element?(view, "#start-errors-loading")
+
+    UpstreamStubs.stub()
+    view |> element("#start-errors-error-retry") |> render_click()
+    render_async(view, 2_000)
+
+    assert has_element?(view, "#start-errors li", "demo-api/7")
+    refute has_element?(view, "#start-errors-error")
+  end
+
+  test "a project failure offers a retry when no tasks could be loaded", %{conn: conn} do
+    UpstreamStubs.stub(%{
+      "plane.test" => fn
+        %{request_path: "/api/v1/workspaces/acme/projects/"} = request ->
+          Req.Test.json(request, %{results: [%{id: "demo", identifier: "DEMO", is_member: true}]})
+
+        %{request_path: "/api/v1/workspaces/acme/projects/demo/work-items/"} = request ->
+          Plug.Conn.send_resp(request, 503, "")
+
+        request ->
+          empty_plane(request)
+      end
+    })
+
+    user = en_user() |> UpstreamStubs.link_all()
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    render_async(view, 2_000)
+
+    assert has_element?(view, "#start-tasks-partial-retry")
+    refute has_element?(view, "#start-tasks-empty")
+    refute has_element?(view, "#start-tasks-loading")
+
+    UpstreamStubs.stub(%{
+      "plane.test" => fn %{request_path: "/api/v1/workspaces/acme/projects/demo/work-items/"} =
+                           request ->
+        Req.Test.json(request, %{
+          results: [%{sequence_id: 12, state: %{group: "started"}, assignees: ["demo"]}],
+          next_page_results: false
+        })
+      end
+    })
+
+    view |> element("#start-tasks-partial-retry") |> render_click()
+    render_async(view, 2_000)
+
+    assert has_element?(view, "#start-tasks a[href$='/browse/DEMO-12/']")
+    refute has_element?(view, "#start-tasks-partial")
+  end
+
+  @tag :capture_log
+  test "a failed watches query replaces the skeleton and the retry recovers", %{conn: conn} do
+    user = en_user()
+
+    # Shadow the table on this test's sandbox connection to fail only the watches query.
+    SQL.query!(Repo, "CREATE TEMP TABLE watches (id uuid)")
+    SQL.query!(Repo, "SET LOCAL search_path TO pg_temp, public")
+
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    render_async(view, 2_000)
+
+    assert has_element?(view, "#start-watches-error-retry")
+    refute has_element?(view, "#start-watches-loading")
+
+    SQL.query!(Repo, "DROP TABLE pg_temp.watches")
+    view |> element("#start-watches-error-retry") |> render_click()
+    render_async(view, 2_000)
+
+    assert has_element?(view, "#start-watches-empty")
+    refute has_element?(view, "#start-watches-error")
+    refute has_element?(view, "#start-watches-loading")
+  end
+
+  test "the watches card refreshes when a watch is created", %{conn: conn} do
+    user = en_user()
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    render_async(view, 2_000)
+    assert has_element?(view, "#start-watches-empty")
+
+    assert {:ok, _} =
+             Watches.create(Scope.for_user(user), %{
+               kind: "task",
+               target: %{"id" => "DEMO-12"},
+               subject: "DEMO-12"
+             })
+
+    render_async(view, 2_000)
+    assert has_element?(view, "#start-watches li", "DEMO-12")
+    refute has_element?(view, "#start-watches-empty")
+  end
+
+  defp empty_plane(%{request_path: "/api/v1/users/me/"} = request) do
+    Req.Test.json(request, %{id: "demo", email: "demo@example.test"})
+  end
+
+  defp empty_plane(request), do: Req.Test.json(request, %{results: []})
+
   describe "personalized prompts" do
     test "a skeleton first, then one of their own tasks and a recent error", %{conn: conn} do
       UpstreamStubs.stub()
@@ -133,11 +285,12 @@ defmodule SwitchboardWeb.StartLiveTest do
 
       html = conn |> get(~p"/start") |> html_response(200)
 
-      assert [_] =
-               html
-               |> LazyHTML.from_document()
-               |> LazyHTML.query("#start-setup-loading")
-               |> Enum.to_list()
+      document = LazyHTML.from_document(html)
+
+      for id <-
+            ~w(start-setup-loading start-tasks-loading start-errors-loading start-watches-loading) do
+        assert Enum.count(LazyHTML.query(document, "##{id}")) == 1
+      end
 
       {:ok, view, _html} = live(conn, ~p"/start")
       render_async(view, 2_000)

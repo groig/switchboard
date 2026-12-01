@@ -24,9 +24,11 @@ defmodule Switchboard.Plane do
 
   def workspace, do: Upstreams.config(:plane)[:workspace]
 
+  @doc "The browser URL of the configured workspace."
+  def workspace_url, do: "#{Upstreams.base_url(:plane)}/#{workspace()}/"
+
   @doc "The browser URL of a work item."
-  def browse_url(identifier),
-    do: "#{Upstreams.base_url(:plane)}/#{workspace()}/browse/#{identifier}/"
+  def browse_url(identifier), do: "#{workspace_url()}browse/#{identifier}/"
 
   # Every GET is cached per key for @read_ttl (one work item's reads for @item_ttl): people's
   # keys are shared with their other tools (about 60 requests a minute), so repeated my_work
@@ -135,10 +137,14 @@ defmodule Switchboard.Plane do
 
   @doc """
   Open work items assigned to the key's user in the projects they are a member of. Returns
-  `{:ok, items, notes}`; `notes` lists projects that couldn't be read.
+  `{:ok, items, notes}`; `notes` lists projects that couldn't be read. Pass `refresh: true`
+  to bypass the cached aggregate while reusing successful individual reads.
   """
-  def my_items(cred, user_id) do
-    Cache.fetch({:plane_my_items, user_id, key_id(cred)}, @read_ttl, fn ->
+  def my_items(cred, user_id, opts \\ []) do
+    key = {:plane_my_items, user_id, key_id(cred)}
+    if opts[:refresh], do: Cache.delete_match(key)
+
+    Cache.fetch(key, @read_ttl, fn ->
       with {:ok, items, notes} <- fetch_my_items(cred, user_id), do: {:ok, {items, notes}}
     end)
     |> case do

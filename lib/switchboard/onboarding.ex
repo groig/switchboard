@@ -325,9 +325,11 @@ defmodule Switchboard.Onboarding do
   end
 
   @doc "Up to three personal examples for one Start panel, with the reason when unavailable."
-  def panel(%Scope{} = scope, :plane) do
+  def panel(scope, system, opts \\ [])
+
+  def panel(%Scope{} = scope, :plane, opts) do
     with {:ok, cred} <- Upstreams.credential(scope, :plane),
-         {:ok, items, notes} <- Switchboard.Plane.my_items(cred, scope.user.id) do
+         {:ok, items, notes} <- Switchboard.Plane.my_items(cred, scope.user.id, opts) do
       ids =
         items
         |> Switchboard.Plane.sort_items()
@@ -339,7 +341,7 @@ defmodule Switchboard.Onboarding do
     end
   end
 
-  def panel(%Scope{} = scope, :argus) do
+  def panel(%Scope{} = scope, :argus, _opts) do
     with {:ok, cred} <- Upstreams.credential(scope, :argus) do
       Cache.fetch(argus_sample_key(scope, cred), @samples_ttl, fn -> fetch_argus_panel(cred) end)
     end
