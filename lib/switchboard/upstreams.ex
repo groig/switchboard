@@ -18,6 +18,8 @@ defmodule Switchboard.Upstreams do
     Switchboard.Upstreams.GitHub
   ]
 
+  @managed_adapters [Switchboard.DocuSeal]
+
   @max_body 2_000_000
 
   @doc "Adapter modules set up on this server, in display order (GitHub only when configured)."
@@ -51,7 +53,7 @@ defmodule Switchboard.Upstreams do
     do: system |> config() |> Keyword.fetch!(:url) |> String.trim_trailing("/")
 
   @doc "Every upstream system, as atoms (including the releases service)."
-  def atoms, do: [:forgejo, :plane, :argus, :outline, :rocketchat, :github, :releases]
+  def atoms, do: [:forgejo, :plane, :argus, :outline, :rocketchat, :github, :releases, :docuseal]
 
   @doc """
   Performs a request against `system`. `opts` are Req options (`:url`, `:method`, `:headers`,
@@ -153,7 +155,7 @@ defmodule Switchboard.Upstreams do
   `[%{system:, label:, url:, status: :up | :down, detail:, ms:}]` in display order.
   """
   def health(timeout \\ 5_000) do
-    adapters = all()
+    adapters = all() ++ Enum.filter(@managed_adapters, &enabled?/1)
 
     adapters
     |> Task.async_stream(&check/1, timeout: timeout, on_timeout: :kill_task, ordered: true)
@@ -183,7 +185,8 @@ defmodule Switchboard.Upstreams do
     "argus" => :argus,
     "outline" => :outline,
     "rocketchat" => :rocketchat,
-    "github" => :github
+    "github" => :github,
+    "docuseal" => :docuseal
   }
 
   defp atom(system), do: Map.fetch!(@atoms, system)
@@ -254,6 +257,7 @@ defmodule Switchboard.Upstreams do
   def label(:rocketchat), do: "Rocket.Chat"
   def label(:github), do: "GitHub"
   def label(:releases), do: "Releases"
+  def label(:docuseal), do: "DocuSeal"
 
   @doc """
   The person's row for a system on the Connections page (an anchor), or the page itself for a

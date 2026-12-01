@@ -62,6 +62,27 @@ if secret = System.get_env("FORGEJO_WEBHOOK_SECRET") do
   if secret != "", do: config(:switchboard, :forgejo_webhook_secret, secret)
 end
 
+# Optional DocuSeal pilot. An incomplete configuration leaves sign-offs disabled.
+if config_env() != :test do
+  if url = System.get_env("DOCUSEAL_URL") do
+    config :switchboard, Switchboard.Upstreams, docuseal: [url: url]
+  end
+
+  config :switchboard, Switchboard.DocuSeal,
+    api_key: System.get_env("DOCUSEAL_API_KEY"),
+    template_id: System.get_env("DOCUSEAL_TEMPLATE_ID"),
+    webhook_header: System.get_env("DOCUSEAL_WEBHOOK_HEADER"),
+    webhook_secret: System.get_env("DOCUSEAL_WEBHOOK_SECRET"),
+    field_map: System.get_env("DOCUSEAL_FIELD_MAP"),
+    expiry_days: System.get_env("DOCUSEAL_EXPIRY_DAYS"),
+    labels: %{
+      "signed" => System.get_env("DOCUSEAL_LABEL_SIGNED"),
+      "changes_requested" => System.get_env("DOCUSEAL_LABEL_CHANGES_REQUESTED"),
+      "rejected" => System.get_env("DOCUSEAL_LABEL_REJECTED"),
+      "expired" => System.get_env("DOCUSEAL_LABEL_EXPIRED")
+    }
+end
+
 if days = System.get_env("AUDIT_RETENTION_DAYS") do
   config :switchboard, Switchboard.Audit, retention_days: String.to_integer(days)
 end

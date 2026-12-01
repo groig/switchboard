@@ -223,6 +223,34 @@ defmodule Switchboard.Connections do
     end
   end
 
+  @doc "The deployment's DocuSeal key, for submitting to the configured template only."
+  def docuseal_credential do
+    case Application.get_env(:switchboard, Switchboard.DocuSeal, [])[:api_key] do
+      key when is_binary(key) and key != "" -> {:ok, key}
+      _ -> {:error, :not_configured}
+    end
+  end
+
+  @doc "Whether the deployment has a DocuSeal webhook secret."
+  def docuseal_webhook_configured?, do: not is_nil(docuseal_webhook_digest())
+
+  @doc "Verifies the DocuSeal webhook secret without revealing it or its length."
+  def valid_docuseal_webhook?([given]) do
+    case docuseal_webhook_digest() do
+      nil -> false
+      expected -> Plug.Crypto.secure_compare(:crypto.hash(:sha256, given), expected)
+    end
+  end
+
+  def valid_docuseal_webhook?(_), do: false
+
+  defp docuseal_webhook_digest do
+    case Application.get_env(:switchboard, Switchboard.DocuSeal, [])[:webhook_secret] do
+      secret when is_binary(secret) and secret != "" -> :crypto.hash(:sha256, secret)
+      _ -> nil
+    end
+  end
+
   ## GitHub
 
   @doc """
