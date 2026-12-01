@@ -40,13 +40,39 @@ defmodule SwitchboardWeb.ProfileActivityLiveTest do
     assert html =~ "time zone" or html =~ "zona horaria"
   end
 
-  test "my activity shows only my own rows", %{conn: conn, user: user} do
-    Switchboard.Audit.log_web(Scope.for_user(user), "connection.linked", %{system: "plane"})
-    other = user_fixture()
-    Switchboard.Audit.log_web(Scope.for_user(other), "connection.linked", %{system: "argus"})
+  test "an open profile reflects preferences saved in another tab", %{conn: conn, user: user} do
+    {:ok, view, _} = live(conn, ~p"/profile")
+    assert has_element?(view, "#user_theme option[value='system'][selected]")
 
-    {:ok, _view, html} = live(conn, ~p"/activity")
-    assert html =~ "system=plane"
-    refute html =~ "system=argus"
+    assert {:ok, _} =
+             Switchboard.Accounts.update_profile(Scope.for_user(user), %{theme: "dark"})
+
+    assert has_element?(view, "#user_theme option[value='dark'][selected]")
+  end
+
+  test "my activity streams only matching events for the signed-in person", %{
+    conn: conn,
+    user: user
+  } do
+    first =
+      Switchboard.Audit.log_web(Scope.for_user(user), "connection.linked", %{system: "plane"})
+
+    other = user_fixture()
+
+    {:ok, view, _} = live(conn, ~p"/activity")
+    render_async(view)
+    assert has_element?(view, "#events-#{first.id}", "system=plane")
+
+    view |> form("#activity-filters", filters: %{kind: "mcp", outcome: "ok"}) |> render_change()
+    render_async(view)
+    refute has_element?(view, "#events-#{first.id}")
+
+    unrelated = Switchboard.Audit.log_tool(Scope.for_user(other), "whoami", %{}, outcome: "ok")
+    failed = Switchboard.Audit.log_tool(Scope.for_user(user), "whoami", %{}, outcome: "error")
+    new = Switchboard.Audit.log_tool(Scope.for_user(user), "whoami", %{}, outcome: "ok")
+
+    assert has_element?(view, "#activity #events-#{new.id}", "whoami")
+    refute has_element?(view, "#events-#{unrelated.id}")
+    refute has_element?(view, "#events-#{failed.id}")
   end
 end

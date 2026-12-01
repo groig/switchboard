@@ -17,11 +17,13 @@ defmodule SwitchboardWeb.ClientsLiveTest do
     [_grant] = OAuth.list_grants(user)
     id = dom("name:Test client")
 
-    {:ok, view, _html} = live(conn, ~p"/clients")
+    {:ok, view, _} = live(conn, ~p"/clients")
+    render_async(view)
     assert has_element?(view, "#grant-group-#{id}")
     refute has_element?(view, "#remove-stale-#{id}")
 
     view |> element("#revoke-group-#{id}") |> render_click()
+    render_async(view)
     refute has_element?(view, "#grant-group-#{id}")
     assert {:error, :invalid_token} = OAuth.verify_access_token(access)
     assert [%{action: "client.revoked"} | _] = Switchboard.Audit.list(%{user_id: user.id})
@@ -39,10 +41,12 @@ defmodule SwitchboardWeb.ClientsLiveTest do
 
     id = dom("name:Test client")
 
-    {:ok, view, _html} = live(conn, ~p"/clients")
+    {:ok, view, _} = live(conn, ~p"/clients")
+    render_async(view)
     assert view |> element("#grant-count-#{id}") |> render() =~ ~r/2 (connections|conexiones)/
 
     view |> element("#remove-stale-#{id}") |> render_click()
+    render_async(view)
     assert has_element?(view, "#grant-group-#{id}")
     refute has_element?(view, "#grant-count-#{id}")
     assert [%{id: kept}] = OAuth.list_grants(user)
@@ -56,7 +60,8 @@ defmodule SwitchboardWeb.ClientsLiveTest do
   end
 
   test "creates a personal token, shows it once, then revokes it", %{conn: conn, user: user} do
-    {:ok, view, _html} = live(conn, ~p"/clients")
+    {:ok, view, _} = live(conn, ~p"/clients")
+    render_async(view)
 
     view |> element("#new-token") |> render_click()
     view |> form("#token-form", token: %{name: "Zed", expires: "30"}) |> render_submit()
@@ -70,6 +75,7 @@ defmodule SwitchboardWeb.ClientsLiveTest do
     render_hook(view, "close_token", %{})
     refute render(view) =~ token
 
+    render_async(view)
     [record] = PersonalTokens.list(Scope.for_user(user))
     view |> element("#revoke-token-#{record.id}") |> render_click()
     assert {:error, :invalid_token} = PersonalTokens.verify(token)

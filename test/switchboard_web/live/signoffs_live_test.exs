@@ -53,7 +53,7 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
       })
 
     assert {:ok, view, _} = live(conn, task_path())
-    render_async(view)
+    render_async(view, 2_000)
 
     assert has_element?(view, "#signoff-scope", "Add CSV export.")
 
@@ -73,18 +73,20 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     assert has_element?(view, "#signoff_signer_name[value='Ana Pérez']")
     assert has_element?(view, "#signoff-requester-source", "from the task's Solicitante line")
 
-    assert {:ok, list, _} =
-             view
-             |> form("#signoff-request-form",
-               signoff: %{
-                 signer_email: "requester@example.com",
-                 signer_name: "Requester",
-                 summary: "Export invoice rows.",
-                 criteria: "Include one row per invoice."
-               }
-             )
-             |> render_submit()
-             |> follow_redirect(conn, ~p"/signoffs")
+    view
+    |> form("#signoff-request-form",
+      signoff: %{
+        signer_email: "requester@example.com",
+        signer_name: "Requester",
+        summary: "Export invoice rows.",
+        criteria: "Include one row per invoice."
+      }
+    )
+    |> render_submit()
+
+    assert_redirect(view, ~p"/signoffs", 2_000)
+    {:ok, list, _} = live(conn, ~p"/signoffs")
+    render_async(list, 2_000)
 
     mine = Repo.get_by!(Signoff, requested_by_id: user.id)
     assert has_element?(list, "#signoffs-#{mine.id}")
@@ -112,7 +114,7 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     user: user
   } do
     assert {:ok, view, _} = live(log_in_user(conn, user), task_path())
-    render_async(view)
+    render_async(view, 2_000)
 
     assert has_element?(view, "#signoff_signer_email:not([value])")
     assert has_element?(view, "#signoff_signer_name:not([value])")
@@ -120,7 +122,7 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     assert has_element?(
              view,
              "#signoff-requester-hint",
-             "Solicitante: Ana Pérez <ana@example.com>"
+             "Solicitante: reviewer@example.com"
            )
 
     refute has_element?(view, "#signoff-requester-source")
@@ -131,7 +133,7 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     user: user
   } do
     assert {:ok, view, _} = live(log_in_user(conn, user), task_path())
-    render_async(view)
+    render_async(view, 2_000)
     changed = Map.put(signoff_item(), "description_html", "<p>Updated scope.</p>")
     stub(%{"plane.test" => fn conn -> Req.Test.json(conn, changed) end})
 
@@ -139,7 +141,8 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     |> form("#signoff-request-form", signoff: %{signer_email: "requester@example.com"})
     |> render_submit()
 
-    render_async(view)
+    render_async(view, 2_000)
+    render_async(view, 2_000)
     assert has_element?(view, "#signoff-error", "The task scope changed")
     assert has_element?(view, "#signoff-scope", "Updated scope.")
     assert Repo.all(Signoff) == []
@@ -150,9 +153,10 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     admin = %{user_fixture() | admin: true} |> Scope.for_user()
     assert {:ok, _} = Controls.update_global(admin, %{read_only: true})
     assert {:ok, view, _} = live(log_in_user(conn, user), task_path())
-    render_async(view)
+    render_async(view, 2_000)
     assert has_element?(view, "#signoff-send[disabled]")
     render_submit(view, "request", %{"signoff" => %{"signer_email" => "requester@example.com"}})
+    render_async(view, 2_000)
     assert Repo.all(Signoff) == []
     refute_received {:upstream_write, _, _, _, _, _}
   end

@@ -27,7 +27,8 @@ defmodule SwitchboardWeb.AdminLiveTest do
       outcome: "ok"
     )
 
-    {:ok, view, _html} = live(conn, ~p"/admin/onboarding")
+    {:ok, view, _} = live(conn, ~p"/admin/onboarding")
+    render_async(view, 2_000)
     assert has_element?(view, "#onboarding-#{pat.id}")
     refute has_element?(view, "#onboarding-#{pat.id}", "Codex")
     assert has_element?(view, "#onboarding-#{ana.id}", "Codex")
@@ -45,7 +46,8 @@ defmodule SwitchboardWeb.AdminLiveTest do
     Switchboard.Audit.log_tool(scope, "plane_comment", %{}, outcome: "ok")
     Switchboard.Audit.log_tool(Scope.for_user(admin), "whoami", %{}, outcome: "ok")
 
-    {:ok, view, _html} = live(conn, ~p"/admin/stats")
+    {:ok, view, _} = live(conn, ~p"/admin/stats")
+    render_async(view, 2_000)
 
     for id <- ~w(stats-as-of tile-signups tile-active tile-calls tile-success tile-connections
                  tile-writes chart-calls chart-people top-tools top-people top-clients
@@ -64,12 +66,14 @@ defmodule SwitchboardWeb.AdminLiveTest do
 
     view |> element(~s(#stats-period a[href*="period=7d"])) |> render_click()
     assert_patch(view, ~p"/admin/stats?period=7d&anon=1")
+    render_async(view, 2_000)
 
     view
     |> form("#stats-exclude-form")
     |> render_change(%{"people" => %{admin.id => "true", ana.id => "false"}})
 
     assert_patch(view, ~p"/admin/stats?period=7d&exclude=#{admin.id}&anon=1")
+    render_async(view, 2_000)
     assert has_element?(view, "#tile-calls", "2")
 
     assert view |> element("#stats-exclude-open") |> render() =~
@@ -84,7 +88,8 @@ defmodule SwitchboardWeb.AdminLiveTest do
       )
     end
 
-    {:ok, view, _html} = live(conn, ~p"/admin/stats")
+    {:ok, view, _} = live(conn, ~p"/admin/stats")
+    render_async(view, 2_000)
 
     assert has_element?(view, ~s(#top-errors td[title="Could not fetch ‹repo›"] + td), "2")
     refute has_element?(view, "#top-errors", "acme/widgets")
@@ -92,7 +97,8 @@ defmodule SwitchboardWeb.AdminLiveTest do
   end
 
   test "controls: read-only mode, maintenance message and tool switches", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/admin")
+    {:ok, view, _} = live(conn, ~p"/admin")
+    render_async(view, 2_000)
 
     view
     |> form("#global-form", global: %{read_only: "true", maintenance_message: "Back at 18:00"})
@@ -110,7 +116,8 @@ defmodule SwitchboardWeb.AdminLiveTest do
   end
 
   test "controls: workflows have their own switches and limits", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/admin")
+    {:ok, view, _} = live(conn, ~p"/admin")
+    render_async(view, 2_000)
 
     assert has_element?(view, "#workflow-controls")
     assert has_element?(view, "#toggle-workflow-standup")
@@ -139,7 +146,8 @@ defmodule SwitchboardWeb.AdminLiveTest do
     Switchboard.Audit.log_web(Scope.for_user(other), "login")
     Switchboard.Audit.log_web(Scope.for_user(admin), "logout")
 
-    {:ok, view, _html} = live(conn, ~p"/admin/audit?username=#{other.username}")
+    {:ok, view, _} = live(conn, ~p"/admin/audit?username=#{other.username}")
+    render_async(view, 2_000)
 
     rows =
       view
@@ -154,10 +162,51 @@ defmodule SwitchboardWeb.AdminLiveTest do
   test "people: revoke all disconnects clients and signs the person out", %{conn: conn} do
     {person, _client, %{"access_token" => access}} = token_fixture()
 
-    {:ok, view, _html} = live(conn, ~p"/admin/people")
+    {:ok, view, _} = live(conn, ~p"/admin/people")
+    render_async(view, 2_000)
     view |> element("#revoke-all-#{person.id}") |> render_click()
 
     assert {:error, :invalid_token} = OAuth.verify_access_token(access)
     assert Accounts.get_user!(person.id).session_version == person.session_version + 1
+  end
+
+  test "new calls update the open usage and pilot views", %{conn: conn, admin: admin} do
+    scope = Scope.for_user(admin, client_name: "Codex")
+    {:ok, stats, _} = live(conn, ~p"/admin/stats?period=7d")
+    {:ok, pilot, _} = live(conn, ~p"/admin/onboarding")
+    render_async(stats, 2_000)
+    render_async(pilot, 2_000)
+    refute has_element?(pilot, "#onboarding-#{admin.id}", "Codex")
+
+    Switchboard.Audit.log_tool(scope, "whoami", %{}, outcome: "ok")
+    send(stats.pid, :refresh_stats)
+    send(pilot.pid, :refresh_progress)
+    render_async(stats, 2_000)
+    render_async(pilot, 2_000)
+
+    assert has_element?(stats, "#tile-calls", "1")
+    assert has_element?(pilot, "#onboarding-#{admin.id}", "Codex")
+    assert has_element?(pilot, "#pilot-active-count", "1")
+  end
+
+  test "health shows skeletons, upstream results and an inline retry", %{conn: conn} do
+    Req.Test.stub(Switchboard.Upstreams, fn conn ->
+      Plug.Conn.send_resp(conn, if(conn.host == "plane.test", do: 503, else: 200), "")
+    end)
+
+    document = conn |> get(~p"/admin/health") |> html_response(200) |> LazyHTML.from_document()
+    assert [_] = document |> LazyHTML.query("#health-skeleton-plane") |> Enum.to_list()
+    assert [_] = document |> LazyHTML.query("#health-skeleton-argus") |> Enum.to_list()
+
+    {:ok, view, _} = live(conn, ~p"/admin/health")
+    render_async(view, 2_000)
+    assert has_element?(view, "#health-argus", "HTTP 200")
+    assert has_element?(view, "#health-plane", "HTTP 503")
+
+    Req.Test.stub(Switchboard.Upstreams, &Plug.Conn.send_resp(&1, 200, ""))
+    view |> element("#health-error-plane-retry") |> render_click()
+    render_async(view, 2_000)
+    assert has_element?(view, "#health-plane", "HTTP 200")
+    refute has_element?(view, "#health-error-plane-retry")
   end
 end

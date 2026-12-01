@@ -1,4 +1,6 @@
 defmodule SwitchboardWeb.DocusealHookTest do
+  import Phoenix.LiveViewTest
+
   use SwitchboardWeb.ConnCase, async: false
   use Oban.Testing, repo: Switchboard.Repo
 
@@ -89,6 +91,10 @@ defmodule SwitchboardWeb.DocusealHookTest do
       end
     })
 
+    {:ok, view, _} = live(log_in_user(build_conn(), user), ~p"/signoffs")
+    render_async(view)
+    assert has_element?(view, "#signoffs-#{signoff.id}", "Pending")
+
     payload = event("submission.completed", 801, "completed-event")
     assert response(hook(conn, payload), 202)
     assert response(hook(conn, payload), 202)
@@ -97,6 +103,9 @@ defmodule SwitchboardWeb.DocusealHookTest do
       assert {:ok, %Signoff{status: "signed"}} = perform_job(Refresh, job.args)
       assert_received :refetched
     end
+
+    render_async(view)
+    assert has_element?(view, "#signoffs-#{signoff.id}", "Approved")
 
     assert_enqueued(worker: Deliver, args: %{signoff_id: signoff.id, event: "signed"})
     assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "signed"})

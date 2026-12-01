@@ -18,7 +18,8 @@ defmodule SwitchboardWeb.StartLiveTest do
   } do
     UpstreamStubs.stub()
     user = en_user()
-    {:ok, view, _html} = live(log_in_user(conn, user), ~p"/start")
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    render_async(view, 2_000)
 
     for step <- ~w(step-agent step-accounts step-prompts step-commands),
         do: refute(done?(view, step))
@@ -48,7 +49,8 @@ defmodule SwitchboardWeb.StartLiveTest do
 
   test "the connect commands use the public URL, per client tab", %{conn: conn} do
     UpstreamStubs.stub()
-    {:ok, view, _html} = live(log_in_user(conn, en_user()), ~p"/start")
+    {:ok, view, _} = live(log_in_user(conn, en_user()), ~p"/start")
+    render_async(view, 2_000)
     url = Switchboard.OAuth.resource()
 
     assert has_element?(
@@ -75,18 +77,21 @@ defmodule SwitchboardWeb.StartLiveTest do
       status: "ok"
     })
 
-    {:ok, view, _html} = live(log_in_user(conn, user), ~p"/start")
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    render_async(view, 2_000)
     assert done?(view, "step-accounts")
     assert has_element?(view, "#accounts-count", "5 of 5 linked")
     refute done?(view, "step-agent")
 
     # The agent's calls arrive while the page is open.
     Audit.log_tool(claude(user), "whoami", %{}, outcome: "ok")
+    render_async(view, 2_000)
     assert done?(view, "step-agent")
     assert has_element?(view, "#agent-done", "Claude Code called Switchboard")
 
     Audit.log_tool(claude(user), "workflow:next", %{}, outcome: "ok")
     Audit.log_tool(claude(user), "chat_inbox", %{}, outcome: "ok")
+    render_async(view, 2_000)
     assert has_element?(view, "#prompt-next[data-done=true]")
     assert has_element?(view, "#tried-count", "2 of 14 tried")
     refute done?(view, "step-prompts")
@@ -97,6 +102,7 @@ defmodule SwitchboardWeb.StartLiveTest do
     refute has_element?(view, "#prompt-errors[data-done=true]")
 
     Audit.log_tool(claude(user), "error_list", %{}, outcome: "ok")
+    render_async(view, 2_000)
     assert done?(view, "step-prompts")
   end
 
@@ -113,7 +119,8 @@ defmodule SwitchboardWeb.StartLiveTest do
       status: "rejected"
     })
 
-    {:ok, view, _html} = live(log_in_user(conn, user), ~p"/start")
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    render_async(view, 2_000)
     assert has_element?(view, "#account-argus[data-status=error]")
     assert has_element?(view, "#prompt-triage[data-ready=false]")
   end
@@ -125,10 +132,15 @@ defmodule SwitchboardWeb.StartLiveTest do
       conn = log_in_user(conn, user)
 
       html = conn |> get(~p"/start") |> html_response(200)
-      assert html =~ ~s(id="prompt-pickup-loading")
+
+      assert [_] =
+               html
+               |> LazyHTML.from_document()
+               |> LazyHTML.query("#start-setup-loading")
+               |> Enum.to_list()
 
       {:ok, view, _html} = live(conn, ~p"/start")
-      render_async(view)
+      render_async(view, 2_000)
       assert view |> element("#prompt-pickup-text") |> render() =~ ~r/Pick up DEMO-\d+/
       assert has_element?(view, "#prompt-triage-text", "Triage demo-api/7 and suggest a fix.")
     end
@@ -137,10 +149,19 @@ defmodule SwitchboardWeb.StartLiveTest do
       UpstreamStubs.stub(%{"plane.test" => {:status, 500}, "argus.test" => :transport_error})
       user = en_user() |> UpstreamStubs.link_all()
       {:ok, view, _html} = live(log_in_user(conn, user), ~p"/start")
-      render_async(view)
+      render_async(view, 2_000)
 
       assert has_element?(view, "#prompt-pickup-text", "Pick up <task>")
       assert has_element?(view, "#prompt-triage-text", "Triage <error> and suggest a fix.")
+      assert has_element?(view, "#start-tasks-error-retry")
+      assert has_element?(view, "#start-errors-error-retry")
+
+      UpstreamStubs.stub()
+      view |> element("#start-tasks-error-retry") |> render_click()
+      render_async(view, 2_000)
+      assert has_element?(view, "#start-tasks a[href*='/browse/DEMO-']")
+      refute has_element?(view, "#start-tasks-error")
+      assert has_element?(view, "#start-errors-error")
     end
 
     test "missing connections: placeholders, and no upstream call", %{conn: conn} do
@@ -152,15 +173,18 @@ defmodule SwitchboardWeb.StartLiveTest do
       end)
 
       {:ok, view, _html} = live(log_in_user(conn, en_user()), ~p"/start")
-      render_async(view)
+      render_async(view, 2_000)
       assert has_element?(view, "#prompt-handoff-text", "Hand off <task> to QA.")
+      assert has_element?(view, "#start-tasks-error a[href='/connections#connection-plane']")
+      assert has_element?(view, "#start-errors-error a[href='/connections#connection-argus']")
       refute_received {:upstream, _}
     end
   end
 
   test "the commands section is generated from the workflow registry", %{conn: conn} do
     UpstreamStubs.stub()
-    {:ok, view, _html} = live(log_in_user(conn, en_user()), ~p"/start")
+    {:ok, view, _} = live(log_in_user(conn, en_user()), ~p"/start")
+    render_async(view, 2_000)
     rows = view |> render() |> LazyHTML.from_document() |> LazyHTML.query("#commands tbody tr")
     assert Enum.count(rows) == length(Workflows.all())
 
@@ -176,7 +200,8 @@ defmodule SwitchboardWeb.StartLiveTest do
   test "the page is in Spanish for Spanish speakers", %{conn: conn} do
     UpstreamStubs.stub()
     user = user_fixture() |> Ecto.Changeset.change(locale: "es") |> Repo.update!()
-    {:ok, view, _html} = live(log_in_user(conn, user), ~p"/start")
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/start")
+    render_async(view, 2_000)
 
     assert has_element?(view, "h1", "Primeros pasos")
     assert has_element?(view, "#command-standup", "Redactar tu standup")
@@ -187,12 +212,15 @@ defmodule SwitchboardWeb.StartLiveTest do
       conn = log_in_user(conn, en_user())
 
       {:ok, view, _} = live(conn, ~p"/connections")
+      render_async(view, 2_000)
       assert has_element?(view, "#connections-start-link[href='/start']")
 
       {:ok, view, _} = live(conn, ~p"/activity")
+      render_async(view, 2_000)
       assert has_element?(view, "#activity-start[href='/start']")
 
       {:ok, view, _} = live(conn, ~p"/watches")
+      render_async(view, 2_000)
       assert has_element?(view, "#watches-start[href='/start']")
     end
   end
