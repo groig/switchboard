@@ -238,7 +238,7 @@ person per minute by default —, audit) and the same guard, with two extra rule
 | `plane_set_state` | `PATCH .../work-items/{id}/` (`state`) | name matched against the project's states: exact (case-insensitive), then ignoring spacing and punctuation, then by word overlap (reordered words, stop words ignored, `test`/`testing` alike); a clear best match is used and named in the result, an unclear one fails listing the closest first, then every state; returns old → new; no-op when unchanged |
 | `error_resolve`, `error_ignore` | `POST /api/v1/projects/{slug}/issues/{id}/resolve` / `ignore` | ignore only for errors that need no fix (description) |
 | `docs_draft` | `POST /api/documents.create` with `publish: false` | refuses to report success if Outline says it was published |
-| `send_message` | `rooms.info` + `subscriptions.getOne` (membership), `im.create` for `@user`, `chat.postMessage` | refuses `@all`, `@here`, `@everyone`, channels the person isn't in, > 4 000 characters; the text is redacted in the audit log |
+| `send_message` | `rooms.info` + `subscriptions.getOne` for channels, `users.info` + `im.create` for DMs, then `chat.postMessage` | refuses `@all`, `@here`, `@everyone`, channels the person isn't in, > 4 000 characters; the text is redacted in the audit log |
 | `notify_me` | the bot user: `users.info`, `im.create`, `chat.postMessage` | DM to the caller only; ≤ 1 000 characters; 30 per hour; mentions defused; notice line in the person's language |
 
 ### notify_me and the bot user
@@ -247,7 +247,11 @@ person per minute by default —, audit) and the same guard, with two extra rule
 access token (`ROCKETCHAT_BOT_USER_ID`, `ROCKETCHAT_BOT_TOKEN`). Each DM goes to the caller, the
 watch owner or the person who requested the sign-off, respectively. Switchboard uses their
 verified linked Rocket.Chat username or looks up their Forgejo username and checks their display
-name. Other automation may answer in that bot's DMs, so every notice ends with
+name. Personal sends and bot notices resolve the exact username with the sending credential,
+then check the returned DM participants before posting. A one-person room is allowed only
+when the recipient's Rocket.Chat ID is the sender's ID. The post response must identify the
+verified room before delivery is reported. Other automation may answer in that bot's DMs, so
+every notice ends with
 "Automatic notice from Switchboard. Replies here aren't read." (or the Spanish version) and
 contains no live @-mentions (a zero-width space follows every `@`).
 

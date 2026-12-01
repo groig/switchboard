@@ -1,7 +1,7 @@
 defmodule Switchboard.UpstreamStubs do
   @moduledoc """
   A `Req.Test` stub for every upstream (`Switchboard.Upstreams`), answering by host and path
-  with small synthetic fixtures (no real data). Per-host behaviour can be overridden:
+  with small synthetic fixtures (no real data). Override a host or a `{host, path}` pair:
 
       stub(%{"argus.test" => {:status, 500}, "plane.test" => {:delay, 1_000}})
 
@@ -51,7 +51,7 @@ defmodule Switchboard.UpstreamStubs do
         )
       end
 
-      case Map.get(overrides, conn.host) do
+      case Map.get(overrides, {conn.host, conn.request_path}, Map.get(overrides, conn.host)) do
         {:status, status} -> conn |> put_status(status) |> Req.Test.json(%{"error" => "down"})
         {:delay, ms} -> Process.sleep(ms) && route(conn)
         :transport_error -> Req.Test.transport_error(conn, :econnrefused)
@@ -986,32 +986,41 @@ defmodule Switchboard.UpstreamStubs do
   end
 
   defp chat(conn, "GET", "/api/v1/users.info") do
-    case URI.decode_query(conn.query_string)["username"] do
-      "ana" ->
-        Req.Test.json(conn, %{
-          "user" => %{"username" => "ana", "name" => "Ana García", "active" => true}
-        })
+    username = URI.decode_query(conn.query_string)["username"]
 
-      "bea" ->
-        Req.Test.json(conn, %{
-          "user" => %{"username" => "bea", "name" => "Someone Else", "active" => true}
-        })
+    user =
+      case username do
+        "ana" -> %{"_id" => "rc-uid-ana", "name" => "Ana García"}
+        "bea" -> %{"_id" => "rc-uid-bea", "name" => "Someone Else"}
+        "bruno" -> %{"_id" => "rc-uid-bruno"}
+        "request-owner" -> %{"_id" => "requester-chat-id"}
+        _ -> nil
+      end
 
-      _ ->
-        conn |> put_status(400) |> Req.Test.json(%{"success" => false})
+    if user do
+      Req.Test.json(conn, %{
+        "user" => Map.merge(user, %{"username" => username, "active" => true})
+      })
+    else
+      conn
+      |> put_status(400)
+      |> Req.Test.json(%{"success" => false, "error" => "User not found."})
     end
   end
 
-  defp chat(conn, "POST", "/api/v1/im.create"),
-    do:
-      Req.Test.json(conn, %{
-        "room" => %{
-          "_id" => "dm-" <> conn.private.json_body["username"],
-          "t" => "d",
-          "usernames" => [conn.private.json_body["username"]]
-        },
-        "success" => true
-      })
+  defp chat(conn, "POST", "/api/v1/im.create") do
+    username = conn.private.json_body["username"]
+    sender = if get_req_header(conn, "x-user-id") == ["bot-id"], do: "demo-bot", else: "ana"
+
+    Req.Test.json(conn, %{
+      "room" => %{
+        "_id" => "dm-" <> username,
+        "t" => "d",
+        "usernames" => Enum.uniq([sender, username])
+      },
+      "success" => true
+    })
+  end
 
   defp chat(conn, "POST", "/api/v1/chat.postMessage"),
     do:

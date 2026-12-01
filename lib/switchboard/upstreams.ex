@@ -354,6 +354,15 @@ defmodule Switchboard.Upstreams do
       :not_found ->
         "#{name}: not found, or you don't have access."
 
+      :no_user when system == :rocketchat ->
+        "Rocket.Chat has no user with that username."
+
+      :unverified_dm when system == :rocketchat ->
+        "Rocket.Chat returned a direct message room that couldn't be verified. No message was sent."
+
+      :unconfirmed_post when system == :rocketchat ->
+        "Rocket.Chat did not confirm the message destination. Check Rocket.Chat before retrying."
+
       :rate_limited when system == :plane ->
         "Plane refused the request: your Plane key's rate limit is used up (about 60 requests a minute, shared with your other tools). Try again in a minute."
 

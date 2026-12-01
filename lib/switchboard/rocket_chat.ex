@@ -3,7 +3,7 @@ defmodule Switchboard.RocketChat do
   Rocket.Chat (8.x) client.
 
     * **As the person** (`post_as/3`): their own personal access token and user id, for messages
-      they approve. Before posting to a channel it checks they are a member.
+      they approve. It checks channel membership and verifies the recipient and room for DMs.
     * **Reading as the person** (`subscriptions/2`, `rooms/2`, `history/5`...): GET only, and
       never an endpoint that changes read state (`subscriptions.read`, `chat.readThread`...).
     * **As the bot user** (`notify/2`): an existing bot user's token (`ROCKETCHAT_BOT_USER_ID`,
@@ -24,9 +24,10 @@ defmodule Switchboard.RocketChat do
 
   def max_message, do: @max_message
 
-  defp request(credential, opts) do
+  defp request(credential, opts), do: request_raw(credential, opts) |> Upstreams.body()
+
+  defp request_raw(credential, opts) do
     Upstreams.request_as(:rocketchat, credential, opts, fn -> budget(credential, opts[:url]) end)
-    |> Upstreams.body()
   end
 
   # The bot user bypasses Rocket.Chat's limiter; everyone else shares it.
@@ -87,31 +88,69 @@ defmodule Switchboard.RocketChat do
   """
   def post_as(cred, target, text) do
     with {:ok, room} <- resolve_target(cred, String.trim(target)),
-         {:ok, %{"message" => msg}} <-
-           request(cred,
-             method: :post,
-             url: "/api/v1/chat.postMessage",
-             json: %{roomId: room.id, text: text}
-           ) do
-      {:ok, %{"room" => room.label, "permalink" => permalink(room, msg["_id"])}}
+         {:ok, message_id} <- post(cred, room.id, text) do
+      {:ok, %{"room" => room.label, "permalink" => permalink(room, message_id)}}
     end
   end
 
   defp resolve_target(cred, "@" <> username) do
-    with :ok <- valid_name(username),
-         {:ok, %{"room" => room}} <-
-           request(cred, method: :post, url: "/api/v1/im.create", json: %{username: username}) do
-      {:ok,
-       %{
-         id: room["_id"] || room["rid"],
-         label: "@" <> username,
-         path: "direct/#{room["_id"] || room["rid"]}"
-       }}
+    with {:ok, room_id} <- direct_room(cred, username) do
+      {:ok, %{id: room_id, label: "@" <> username, path: "direct/#{room_id}"}}
     end
   end
 
   defp resolve_target(cred, "#" <> name), do: channel(cred, name)
   defp resolve_target(cred, name), do: channel(cred, name)
+
+  defp direct_room(cred, username) do
+    with :ok <- valid_name(username),
+         sender_id when is_binary(sender_id) and sender_id != "" <- user_id(cred),
+         {:ok, %{"_id" => recipient_id}} when is_binary(recipient_id) and recipient_id != "" <-
+           user_info(cred, username),
+         {:ok, %{"room" => %{"t" => "d"} = room}} <-
+           request(cred, method: :post, url: "/api/v1/im.create", json: %{username: username}),
+         true <- dm_members?(room, username, Enum.uniq([sender_id, recipient_id])),
+         room_id when is_binary(room_id) and room_id != "" <- room["_id"] || room["rid"] do
+      {:ok, room_id}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :unverified_dm}
+    end
+  end
+
+  # The 8.x create response includes usernames and can omit uids. A one-member
+  # room is valid only when the lookup resolved to the authenticated sender.
+  defp dm_members?(room, username, expected_ids) do
+    usernames = room["usernames"]
+
+    is_list(usernames) and length(usernames) == length(expected_ids) and
+      username in usernames and Enum.uniq(usernames) == usernames and
+      Enum.all?(usernames, &(is_binary(&1) and &1 != "")) and
+      dm_user_ids?(room, expected_ids)
+  end
+
+  defp dm_user_ids?(%{"uids" => ids}, expected),
+    do: is_list(ids) and Enum.sort(ids) == Enum.sort(expected)
+
+  defp dm_user_ids?(_, _), do: true
+
+  defp post(cred, room_id, text) do
+    case request(cred,
+           method: :post,
+           url: "/api/v1/chat.postMessage",
+           json: %{roomId: room_id, text: text}
+         ) do
+      {:ok, %{"message" => %{"rid" => ^room_id, "_id" => message_id}}}
+      when is_binary(message_id) and message_id != "" ->
+        {:ok, message_id}
+
+      {:ok, _} ->
+        {:error, :unconfirmed_post}
+
+      error ->
+        error
+    end
+  end
 
   defp channel(cred, name) do
     with :ok <- valid_name(name),
@@ -154,10 +193,25 @@ defmodule Switchboard.RocketChat do
   @doc "A Rocket.Chat user by username, as the bot sees it (`username`, `name`, `active`)."
   def user_info(username) do
     with {:ok, cred} <- bot(),
-         :ok <- valid_name(username),
-         {:ok, %{"user" => user}} <-
-           request(cred, url: "/api/v1/users.info", params: [username: username]) do
-      {:ok, user}
+         :ok <- valid_name(username) do
+      user_info(cred, username)
+    end
+  end
+
+  defp user_info(cred, username) do
+    case request_raw(cred, url: "/api/v1/users.info", params: [username: username]) do
+      {:ok, %Req.Response{status: 400, body: %{"error" => error}}}
+      when error in ["User not found.", "User not found"] ->
+        {:error, :no_user}
+
+      response ->
+        case Upstreams.body(response) do
+          {:ok, %{"user" => %{"username" => ^username} = user}} -> {:ok, user}
+          {:ok, %{"user" => %{"username" => other}}} when is_binary(other) -> {:error, :no_user}
+          {:ok, _} -> {:error, :unexpected_response}
+          {:error, :not_found} -> {:error, :no_user}
+          error -> error
+        end
     end
   end
 
@@ -172,36 +226,30 @@ defmodule Switchboard.RocketChat do
   @doc """
   Like `notify/2`, but says whether a failure may have posted anyway:
   `{:error, {:not_sent, reason}}` (safe to retry: the post was refused or never attempted) or
-  `{:error, {:unsure, reason}}` (the post timed out or the connection broke; retrying could send
-  it twice). Watch notices use it so a retry never duplicates a DM.
+  `{:error, {:unsure, reason}}` (the post outcome could not be confirmed). Watch notices use it
+  to avoid repeating a message that may have been sent.
   """
   def deliver(username, text) do
     with {:ok, cred} <- bot() |> stage(:not_sent),
-         :ok <- valid_name(username) |> stage(:not_sent),
-         {:ok, room} <-
-           request(cred, method: :post, url: "/api/v1/im.create", json: %{username: username})
-           |> room_or_error() do
-      request(cred,
-        method: :post,
-        url: "/api/v1/chat.postMessage",
-        json: %{roomId: room["_id"] || room["rid"], text: text}
-      )
-      |> case do
-        {:ok, %{"message" => _}} -> :ok
-        {:ok, _} -> {:error, {:unsure, :unexpected_response}}
-        {:error, reason} when reason in [:timeout, :too_large] -> {:error, {:unsure, reason}}
-        {:error, {:transport, _} = reason} -> {:error, {:unsure, reason}}
-        {:error, reason} -> {:error, {:not_sent, reason}}
+         {:ok, room_id} <- direct_room(cred, username) |> stage(:not_sent) do
+      case post(cred, room_id, text) do
+        {:ok, _message_id} ->
+          :ok
+
+        {:error, reason} when reason in [:timeout, :too_large, :unconfirmed_post] ->
+          {:error, {:unsure, reason}}
+
+        {:error, {:transport, _} = reason} ->
+          {:error, {:unsure, reason}}
+
+        {:error, reason} ->
+          {:error, {:not_sent, reason}}
       end
     end
   end
 
   defp stage({:error, reason}, stage), do: {:error, {stage, reason}}
   defp stage(ok, _stage), do: ok
-
-  defp room_or_error({:ok, %{"room" => room}}) when is_map(room), do: {:ok, room}
-  defp room_or_error({:ok, _}), do: {:error, {:not_sent, :unexpected_response}}
-  defp room_or_error({:error, reason}), do: {:error, {:not_sent, reason}}
 
   ## Reading as the person (GET only; nothing here changes read state)
 

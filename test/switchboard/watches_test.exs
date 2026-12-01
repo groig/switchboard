@@ -154,6 +154,36 @@ defmodule Switchboard.WatchesTest do
     end
   end
 
+  test "a watch job refuses a bot self-DM fallback and releases its delivery claim", %{
+    scope: scope
+  } do
+    stub(%{
+      {"chat.test", "/api/v1/im.create"} => fn conn ->
+        Req.Test.json(conn, %{room: %{_id: "dm-demo-bot", t: "d", usernames: ["demo-bot"]}})
+      end
+    })
+
+    assert {:ok, watch} =
+             Watches.create(scope, %{
+               kind: "release",
+               subject: "demo/app",
+               target: %{"repo" => "app"}
+             })
+
+    assert :notified =
+             Watches.notify(watch, %{"repo" => "app", "name" => "r1", "status" => "success"})
+
+    assert {:error, :unverified_dm} =
+             perform_job(Deliver, %{watch_id: watch.id, notice: "result"})
+
+    assert Repo.get!(Watch, watch.id).deliveries == %{}
+
+    assert_received {:upstream_write, "chat.test", "POST", "/api/v1/im.create", _,
+                     %{"username" => "ana"}}
+
+    assert dms() == []
+  end
+
   describe "watch_ci" do
     test "creates a watch after checking the repo with the person's own token, polls, and DMs the failure once",
          %{scope: scope, user: user, ci: ci} do

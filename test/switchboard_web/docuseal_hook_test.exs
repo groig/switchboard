@@ -273,20 +273,30 @@ defmodule SwitchboardWeb.DocusealHookTest do
     assert status =~ "Create it in Plane to enable labelling for future outcomes."
   end
 
+  test "a sign-off notice refuses a bot self-DM fallback", %{scope: scope} do
+    signoff = request(scope)
+
+    stub_submission(docuseal_submission(signoff.scope_hash, "Approved"), %{
+      {"chat.test", "/api/v1/im.create"} => fn conn ->
+        Req.Test.json(conn, %{room: %{_id: "dm-demo-bot", t: "d", usernames: ["demo-bot"]}})
+      end
+    })
+
+    assert {:ok, %Signoff{status: "signed"}} = perform_job(Refresh, %{signoff_id: signoff.id})
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "signed"})
+    assert Repo.get!(Signoff, signoff.id).deliveries["signed_dm"] == "failed:unverified_dm"
+
+    assert_received {:upstream_write, "chat.test", "POST", "/api/v1/im.create", _,
+                     %{"username" => "request-owner"}}
+
+    refute_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage", _, _}
+  end
+
   test "an uncertain bot post is recorded and never repeated", %{scope: scope} do
     signoff = request(scope)
 
-    stub(%{
-      "sign.example.test" => fn conn ->
-        Req.Test.json(conn, docuseal_submission(signoff.scope_hash, "Approved"))
-      end,
-      "chat.test" => fn
-        %{request_path: "/api/v1/im.create"} = conn ->
-          Req.Test.json(conn, %{"room" => %{"_id" => "dm-request-owner"}})
-
-        %{request_path: "/api/v1/chat.postMessage"} = conn ->
-          Req.Test.transport_error(conn, :timeout)
-      end
+    stub_submission(docuseal_submission(signoff.scope_hash, "Approved"), %{
+      {"chat.test", "/api/v1/chat.postMessage"} => &Req.Test.transport_error(&1, :timeout)
     })
 
     assert {:ok, %Signoff{status: "signed"}} = perform_job(Refresh, %{signoff_id: signoff.id})
@@ -482,13 +492,13 @@ defmodule SwitchboardWeb.DocusealHookTest do
     signoff
   end
 
-  defp stub_submission(payload) do
-    stub(%{
-      "sign.example.test" => fn conn ->
+  defp stub_submission(payload, overrides \\ %{}) do
+    stub(
+      Map.put(overrides, "sign.example.test", fn conn ->
         assert conn.request_path == "/api/submissions/#{payload["id"]}"
         Req.Test.json(conn, payload)
-      end
-    })
+      end)
+    )
   end
 
   defp hook(conn, payload, secret \\ @secret) do

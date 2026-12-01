@@ -3,7 +3,7 @@ defmodule Switchboard.WriteToolsTest do
   use Switchboard.DataCase, async: true
 
   import Switchboard.OAuthFixtures
-  import Switchboard.UpstreamStubs, only: [stub: 0, link_all: 1]
+  import Switchboard.UpstreamStubs, only: [stub: 0, stub: 1, link_all: 1]
 
   alias Switchboard.{Controls, Scope, Tools}
   alias Switchboard.Connections.Connection
@@ -302,14 +302,111 @@ defmodule Switchboard.WriteToolsTest do
   end
 
   describe "send_message" do
-    test "posts to a channel the person belongs to, or a person", %{scope: scope} do
+    test "posts to a channel the person belongs to", %{scope: scope} do
       stub()
 
       assert {:ok, "Sent to #demo-dev as you: http://chat.test/channel/demo-dev?msg=m-1"} =
                Tools.run(scope, "send_message", %{"to" => "#demo-dev", "text" => "hi"})
+    end
 
-      assert {:ok, msg} = Tools.run(scope, "send_message", %{"to" => "@bruno", "text" => "hi"})
-      assert msg =~ "Sent to @bruno"
+    test "posts to a verified recipient with the person's own credential", %{
+      scope: scope,
+      user: user
+    } do
+      token = "rc-personal-#{user.id}"
+
+      stub(%{
+        {"chat.test", "/api/v1/users.info"} => fn conn ->
+          assert conn.method == "GET"
+          assert URI.decode_query(conn.query_string) == %{"username" => "bruno"}
+          assert Plug.Conn.get_req_header(conn, "x-auth-token") == [token]
+          Req.Test.json(conn, %{user: %{_id: "rc-uid-bruno", username: "bruno"}})
+        end
+      })
+
+      assert {:ok, "Sent to @bruno as you: http://chat.test/direct/dm-bruno?msg=m-1"} =
+               Tools.run(scope, "send_message", %{"to" => "@bruno", "text" => "hi"})
+
+      assert_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage",
+                       %{"x-auth-token" => ^token}, %{"roomId" => "dm-bruno", "text" => "hi"}}
+    end
+
+    test "rejects an unknown username before opening or posting to a room", %{scope: scope} do
+      stub()
+
+      assert {:error, "Rocket.Chat has no user @missing-demo-user."} =
+               Tools.run(scope, "send_message", %{"to" => "@missing-demo-user", "text" => "hi"})
+
+      refute_received {:upstream_write, "chat.test", _, _, _, _}
+    end
+
+    test "rejects a lookup that returns a different username", %{scope: scope} do
+      stub(%{
+        {"chat.test", "/api/v1/users.info"} => fn conn ->
+          Req.Test.json(conn, %{user: %{_id: "rc-uid-ana", username: "ana"}})
+        end
+      })
+
+      assert {:error, "Rocket.Chat has no user @rc-uid-ana."} =
+               Tools.run(scope, "send_message", %{"to" => "@rc-uid-ana", "text" => "hi"})
+
+      refute_received {:upstream_write, "chat.test", _, _, _, _}
+    end
+
+    test "rejects a self-DM fallback and any room with unverified participants", %{scope: scope} do
+      for room <- [
+            %{"_id" => "dm-ana", "t" => "d", "usernames" => ["ana"]},
+            %{"_id" => "dm-bruno", "t" => "d", "usernames" => ["bruno"]},
+            %{"_id" => "dm-bruno", "t" => "d"},
+            %{"_id" => "dm-group", "t" => "d", "usernames" => ["ana", "bruno", "demo-third"]},
+            %{
+              "_id" => "dm-ana",
+              "t" => "d",
+              "usernames" => ["ana", "bruno"],
+              "uids" => ["rc-uid-ana"]
+            }
+          ] do
+        stub(%{
+          {"chat.test", "/api/v1/im.create"} => &Req.Test.json(&1, %{"room" => room})
+        })
+
+        assert {:error, message} =
+                 Tools.run(scope, "send_message", %{"to" => "@bruno", "text" => "hi"})
+
+        assert message =~ "No message was sent."
+
+        assert_received {:upstream_write, "chat.test", "POST", "/api/v1/im.create", _,
+                         %{"username" => "bruno"}}
+
+        refute_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage", _, _}
+      end
+    end
+
+    test "posts to an explicitly requested self-DM", %{scope: scope} do
+      stub()
+
+      assert {:ok, "Sent to @ana as you: http://chat.test/direct/dm-ana?msg=m-1"} =
+               Tools.run(scope, "send_message", %{"to" => "@ana", "text" => "note to self"})
+
+      assert_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage", _,
+                       %{"roomId" => "dm-ana", "text" => "note to self"}}
+    end
+
+    test "reports an unconfirmed delivery when the post response identifies a different room", %{
+      scope: scope
+    } do
+      stub(%{
+        {"chat.test", "/api/v1/chat.postMessage"} => fn conn ->
+          Req.Test.json(conn, %{message: %{_id: "m-1", rid: "dm-ana"}})
+        end
+      })
+
+      assert {:error,
+              "Rocket.Chat did not confirm the message destination. Check Rocket.Chat before retrying."} =
+               Tools.run(scope, "send_message", %{"to" => "@bruno", "text" => "hi"})
+
+      assert_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage", _,
+                       %{"roomId" => "dm-bruno"}}
     end
 
     test "refuses @all/@here/@everyone, channels the person isn't in, unknown channels and long texts",

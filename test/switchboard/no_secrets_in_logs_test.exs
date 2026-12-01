@@ -73,8 +73,10 @@ defmodule Switchboard.NoSecretsInLogsTest do
           })
 
         {"chat.test", "/api/v1/users.info"} ->
+          username = URI.decode_query(conn.query_string)["username"]
+
           Req.Test.json(conn, %{
-            "user" => %{"username" => user.username, "name" => user.name, "active" => true}
+            "user" => %{"_id" => "demo-chat-user", "username" => username, "active" => true}
           })
 
         {"chat.test", "/api/v1/rooms.info"} ->
@@ -84,10 +86,27 @@ defmodule Switchboard.NoSecretsInLogsTest do
           Req.Test.json(conn, %{"subscription" => %{"rid" => "r1"}})
 
         {"chat.test", "/api/v1/im.create"} ->
-          Req.Test.json(conn, %{"room" => %{"_id" => "dm1"}})
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+
+          sender =
+            if get_req_header(conn, "x-user-id") == ["bot-id"],
+              do: "demo-bot",
+              else: user.username
+
+          Req.Test.json(conn, %{
+            "room" => %{
+              "_id" => "dm1",
+              "t" => "d",
+              "usernames" => [sender, Jason.decode!(body)["username"]]
+            }
+          })
 
         {"chat.test", "/api/v1/chat.postMessage"} ->
-          Req.Test.json(conn, %{"message" => %{"_id" => "m1"}})
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+
+          Req.Test.json(conn, %{
+            "message" => %{"_id" => "m1", "rid" => Jason.decode!(body)["roomId"]}
+          })
 
         _ ->
           Req.Test.json(conn, %{
@@ -496,6 +515,13 @@ defmodule Switchboard.NoSecretsInLogsTest do
           })
 
         {:ok, _} = Tools.run(scope, "send_message", %{"to" => "#general", "text" => "hello"})
+
+        {:ok, _} =
+          Tools.run(scope, "send_message", %{
+            "to" => "@demo-recipient",
+            "text" => "private words #{@m}"
+          })
+
         {:ok, _} = Tools.run(scope, "notify_me", %{"text" => "done"})
         Logger.flush()
       end)
@@ -673,7 +699,12 @@ defmodule Switchboard.NoSecretsInLogsTest do
 
         "/api/v1/users.info" ->
           Req.Test.json(conn, %{
-            "user" => %{"username" => user.username, "name" => user.name, "type" => "user"}
+            "user" => %{
+              "_id" => "uLogCheck0000001",
+              "username" => user.username,
+              "name" => user.name,
+              "type" => "user"
+            }
           })
 
         "/api/v1/subscriptions.getOne" ->
@@ -683,10 +714,12 @@ defmodule Switchboard.NoSecretsInLogsTest do
           Req.Test.json(conn, %{"messages" => [message]})
 
         "/api/v1/im.create" ->
-          Req.Test.json(conn, %{"room" => %{"_id" => "dm1"}})
+          Req.Test.json(conn, %{
+            "room" => %{"_id" => "dm1", "t" => "d", "usernames" => ["demo-bot", user.username]}
+          })
 
         "/api/v1/chat.postMessage" ->
-          Req.Test.json(conn, %{"message" => %{"_id" => "m1"}})
+          Req.Test.json(conn, %{"message" => %{"_id" => "m1", "rid" => "dm1"}})
       end
     end)
 

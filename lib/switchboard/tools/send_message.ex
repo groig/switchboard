@@ -67,6 +67,9 @@ defmodule Switchboard.Tools.SendMessage do
         {:error, :no_channel} ->
           {:error, "Rocket.Chat has no channel #{to} you can see."}
 
+        {:error, :no_user} ->
+          {:error, "Rocket.Chat has no user #{String.trim(to)}."}
+
         {:error, :invalid_target} ->
           {:error, "to must be #channel or @username."}
 
