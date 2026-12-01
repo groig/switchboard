@@ -1020,7 +1020,7 @@ Sent to #demo-dev as you: https://chat.example.com/channel/demo-dev?msg=abc123
 
 ## task_status
 
-**Task status across systems.** The whole story of a work item (e.g. PROJ-123): its Plane state, the pull requests (Forgejo, and GitHub when you connected it) and commits that mention it with their CI status, the production release that shipped it (or "not in production yet"), and the Argus errors after that release. Systems that are not connected or not answering are skipped with a note.
+**Task status across systems.** The whole story of a work item (e.g. PROJ-123): its Plane state, sign-off history and scope freshness when configured, the pull requests (Forgejo, and GitHub when you connected it) and commits that mention it with their CI status, the production release that shipped it (or "not in production yet"), and the Argus errors after that release. Systems that are not connected or not answering are skipped with a note.
 
 - Connections: plane, forgejo, github
 - Annotations: `readOnlyHint: true`, `openWorldHint: true`

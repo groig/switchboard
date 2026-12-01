@@ -5,7 +5,8 @@ defmodule Switchboard.Tools.TaskStatus do
   """
   use Switchboard.Tools.Support
 
-  alias Switchboard.{FanOut, Plane, Releases, Repos}
+  alias Switchboard.{FanOut, Plane, Releases, Repos, Signoffs}
+  alias Switchboard.Signoffs.ScopeText
   alias Switchboard.Tools.{ForgejoRender, ReleaseRender}
 
   @max_prs 4
@@ -17,7 +18,8 @@ defmodule Switchboard.Tools.TaskStatus do
   @impl true
   def description,
     do:
-      "The whole story of a work item (e.g. PROJ-123): its Plane state, the pull requests " <>
+      "The whole story of a work item (e.g. PROJ-123): its Plane state, sign-off history and " <>
+        "scope freshness when configured, the pull requests " <>
         "(Forgejo, and GitHub when you connected it) and commits that mention it with their CI " <>
         "status, the production release that shipped " <>
         "it (or \"not in production yet\"), and the Argus errors after that release. Systems " <>
@@ -79,25 +81,27 @@ defmodule Switchboard.Tools.TaskStatus do
     id = id |> String.trim() |> String.upcase()
 
     if Plane.identifier?(id) do
+      tracked? = Signoffs.tracked?(id)
+
       results =
         FanOut.run(
           [
-            {:plane, :plane, fn -> plane(scope, id) end},
+            {:plane, :plane, fn -> plane(scope, id, tracked?) end},
             {:prs, Repos.systems(scope), fn -> prs(scope, id) end},
             {:releases, :releases, fn -> Releases.list(limit: 200) end}
           ],
           timeout: 9_000
         )
 
-      {:ok, render(scope, id, results) |> Markdown.cap()}
+      {:ok, render(scope, id, results, tracked?) |> Markdown.cap()}
     else
       {:error, "id must look like PROJECT-123"}
     end
   end
 
-  defp plane(scope, id) do
+  defp plane(scope, id, tracked?) do
     with {:ok, cred} <- Switchboard.Upstreams.credential(scope, :plane) do
-      Plane.item(cred, id)
+      if tracked?, do: Plane.fresh_item(cred, id), else: Plane.item(cred, id)
     end
   end
 
@@ -162,13 +166,15 @@ defmodule Switchboard.Tools.TaskStatus do
     end
   end
 
-  defp render(scope, id, results) do
+  defp render(scope, id, results, tracked?) do
     {head, notes} = plane_section(id, results.plane)
+    signoffs = signoff_section(scope, id, results.plane, tracked?)
     {pr_md, pr_notes} = pr_section(results.prs)
     {prod_md, errors_md, rel_notes} = release_section(scope, id, results.releases)
 
     """
     #{head}
+    #{signoffs}\
 
     ### Pull requests
 
@@ -195,6 +201,64 @@ defmodule Switchboard.Tools.TaskStatus do
     do: {"## #{id}", ["Plane has no work item #{id}, or you can't see it."]}
 
   defp plane_section(id, {:error, reason}), do: {"## #{id}", [problem(:plane, reason)]}
+
+  defp signoff_section(scope, id, {:ok, item}, true) do
+    case Signoffs.history(id, item) do
+      [] ->
+        ""
+
+      history ->
+        hash = item |> ScopeText.canonical() |> ScopeText.hash()
+
+        rows =
+          Enum.map(history, fn signoff ->
+            [
+              version(signoff),
+              cell(signoff.signer_name || signoff.signer_email, 120),
+              if(signoff.signed_at, do: "Signed", else: signoff_status(signoff)),
+              cell(signoff.decision),
+              time(signoff.signed_at || signoff.resolved_at || signoff.inserted_at, scope),
+              freshness(signoff, hash),
+              cell(signoff.decision_comment, 240)
+            ]
+          end)
+
+        history_table =
+          table(["Version", "Signer", "Signature", "Decision", "Date", "Scope", "Comment"], rows)
+
+        latest = Enum.find(history, & &1.signed_at)
+
+        reminder =
+          if latest && freshness(latest, hash) == "Stale",
+            do: "\n\nScope changed after signing: request a new signature.",
+            else: ""
+
+        "\n### Sign-off\n\n" <> untrusted(history_table, "docuseal", item: id) <> reminder <> "\n"
+    end
+  end
+
+  defp signoff_section(_scope, _id, {:ok, _item}, false) do
+    if Signoffs.enabled?(), do: "\n### Sign-off\n\nNo sign-off requested.\n", else: ""
+  end
+
+  defp signoff_section(_scope, _id, _plane_result, _tracked?), do: ""
+
+  defp version(%{scope_version: version, document_version: version}), do: "v#{version}"
+  defp version(%{scope_version: version, document_version: nil}), do: "v#{version}"
+
+  defp version(%{scope_version: version, document_version: document}),
+    do: "v#{version} (PDF v#{document})"
+
+  defp signoff_status(%{status: "sent", submission_id: nil}), do: "Awaiting send confirmation"
+  defp signoff_status(%{status: "sent"}), do: "Pending"
+  defp signoff_status(%{status: "rejected"}), do: "Declined"
+  defp signoff_status(%{status: "expired"}), do: "Expired"
+  defp signoff_status(%{status: "cancelled"}), do: "Cancelled"
+
+  defp freshness(%{signed_at: nil}, _hash), do: "–"
+  defp freshness(%{scope_hash: nil}, _hash), do: "Unknown"
+  defp freshness(%{scope_hash: hash}, hash), do: "Current"
+  defp freshness(_signoff, _hash), do: "Stale"
 
   defp pr_section({:ok, [], notes}), do: {"No pull request mentions it.", notes}
 

@@ -64,6 +64,23 @@ defmodule Switchboard.Signoffs do
     end
   end
 
+  @doc "Whether a task status read needs a fresh copy of its scope."
+  def tracked?(task_id) do
+    enabled?() and Repo.exists?(from(s in Signoff, where: s.task_id == ^task_id))
+  end
+
+  @doc "Recent sign-off versions after the caller has read the task through Plane."
+  def history(task_id, %{"id" => item_id}) when is_binary(item_id) do
+    from(s in Signoff,
+      where: s.task_id == ^task_id and (s.plane_item_id == ^item_id or is_nil(s.plane_item_id)),
+      order_by: [desc: s.scope_version],
+      limit: 20
+    )
+    |> Repo.all()
+  end
+
+  def history(_task_id, _item), do: []
+
   defp web_policy(scope) do
     cond do
       not Controls.tool_enabled?(RequestSignoff.name()) ->
