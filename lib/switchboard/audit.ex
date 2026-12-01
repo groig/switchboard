@@ -58,24 +58,38 @@ defmodule Switchboard.Audit do
         ip: scope.ip
       })
 
-    if user, do: broadcast(user.id, event)
+    broadcast(event)
     event
   end
 
-  @doc """
-  Subscribes the caller to the user's new audit rows, delivered as
-  `{:audit_event, %{kind:, action:, outcome:}}` (the Get started checklist ticks off live).
-  """
+  @topic "audit:admin"
+
+  @doc "Subscribes to new rows for this user as `{:audit_event, event}`."
   def subscribe_user(user_id), do: Phoenix.PubSub.subscribe(Switchboard.PubSub, topic(user_id))
+
+  @doc "Subscribes to all new audit rows. Use only in the authenticated admin session."
+  def subscribe_admin, do: Phoenix.PubSub.subscribe(Switchboard.PubSub, @topic)
 
   defp topic(user_id), do: "audit:user:" <> user_id
 
-  defp broadcast(user_id, %Event{} = e) do
-    Phoenix.PubSub.broadcast(
-      Switchboard.PubSub,
-      topic(user_id),
-      {:audit_event, %{kind: e.kind, action: e.action, outcome: e.outcome}}
-    )
+  defp broadcast(%Event{} = event) do
+    message = {:audit_event, event}
+
+    if event.user_id,
+      do: Phoenix.PubSub.broadcast(Switchboard.PubSub, topic(event.user_id), message)
+
+    Phoenix.PubSub.broadcast(Switchboard.PubSub, @topic, message)
+  end
+
+  @doc "Checks the display filters for a newly arrived audit event."
+  def matches?(%Event{} = event, filters) do
+    Enum.all?(filters, fn
+      {_key, value} when value in [nil, ""] -> true
+      {"username", value} -> event.username == value
+      {"kind", value} -> event.kind == value
+      {"action", value} -> event.action == value
+      {"outcome", value} -> event.outcome == value
+    end)
   end
 
   @doc """

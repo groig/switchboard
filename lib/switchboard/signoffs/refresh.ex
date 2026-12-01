@@ -71,6 +71,7 @@ defmodule Switchboard.Signoffs.Refresh do
           import_manual(submission, signer, fields, event_id, expiry_days, now)
       end
     end)
+    |> Signoffs.broadcast_result()
   end
 
   defp find_signoff(submission_id, signer) do
@@ -228,6 +229,7 @@ defmodule Switchboard.Signoffs.Refresh do
           {:ok, :ignored}
       end
     end)
+    |> Signoffs.broadcast_result()
   end
 
   defp enqueue(signoff, event), do: Oban.insert!(Deliver.new_for(signoff, event))

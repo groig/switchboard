@@ -40,6 +40,17 @@ defmodule Switchboard.Watches do
   @doc "The scope background checks run with: the owner, through no client."
   def scope_for(%User{} = user), do: Scope.for_user(user, client_name: "watch")
 
+  def subscribe(user_id), do: Phoenix.PubSub.subscribe(Switchboard.PubSub, topic(user_id))
+  def subscribe_admin, do: Phoenix.PubSub.subscribe(Switchboard.PubSub, "watches:admin")
+  defp topic(user_id), do: "watches:user:" <> user_id
+
+  defp changed(user_id, count_changed?) do
+    Phoenix.PubSub.broadcast(Switchboard.PubSub, topic(user_id), :watches_changed)
+
+    if count_changed?,
+      do: Phoenix.PubSub.broadcast(Switchboard.PubSub, "watches:admin", :watches_changed)
+  end
+
   ## Creating
 
   @doc """
@@ -63,22 +74,26 @@ defmodule Switchboard.Watches do
         {:error, :limit}
 
       true ->
-        Repo.transact(fn ->
-          watch =
-            Repo.insert!(%Watch{
-              user_id: user.id,
-              kind: attrs.kind,
-              target: attrs.target,
-              subject: attrs.subject,
-              options: Map.get(attrs, :options, %{}),
-              last_state: Map.get(attrs, :state, %{}),
-              expires_at: DateTime.add(now, hours * 3600),
-              last_checked_at: now
-            })
+        result =
+          Repo.transact(fn ->
+            watch =
+              Repo.insert!(%Watch{
+                user_id: user.id,
+                kind: attrs.kind,
+                target: attrs.target,
+                subject: attrs.subject,
+                options: Map.get(attrs, :options, %{}),
+                last_state: Map.get(attrs, :state, %{}),
+                expires_at: DateTime.add(now, hours * 3600),
+                last_checked_at: now
+              })
 
-          if watch.kind == "ci", do: Oban.insert!(CiPoll.new_for(watch, 60))
-          {:ok, watch}
-        end)
+            if watch.kind == "ci", do: Oban.insert!(CiPoll.new_for(watch, 60))
+            {:ok, watch}
+          end)
+
+        if match?({:ok, _}, result), do: changed(user.id, true)
+        result
     end
   end
 
@@ -157,6 +172,8 @@ defmodule Switchboard.Watches do
         )
 
       if n == 1 do
+        changed(user.id, true)
+
         if opts[:via] == :web,
           do: Audit.log_web(scope, "watch.cancelled", %{kind: watch.kind, target: watch.target})
 
@@ -174,8 +191,12 @@ defmodule Switchboard.Watches do
     now = DateTime.utc_now(:second)
     set = [last_checked_at: now, updated_at: now] ++ if(state, do: [last_state: state], else: [])
 
-    from(w in Watch, where: w.id == ^watch.id and w.status == "active")
-    |> Repo.update_all(set: set, inc: [checks: 1])
+    {n, _} =
+      from(w in Watch, where: w.id == ^watch.id and w.status == "active")
+      |> Repo.update_all(set: set, inc: [checks: 1])
+
+    if (n == 1 and state) && state["phase"] != watch.last_state["phase"],
+      do: changed(watch.user_id, false)
 
     :ok
   end
@@ -240,6 +261,7 @@ defmodule Switchboard.Watches do
         end
       end)
 
+    if result == :notified, do: changed(watch.user_id, true)
     result
   end
 
@@ -247,18 +269,20 @@ defmodule Switchboard.Watches do
   def finish_quietly(%Watch{} = watch, state, reason) do
     now = DateTime.utc_now(:second)
 
-    from(w in Watch, where: w.id == ^watch.id and w.status == "active")
-    |> Repo.update_all(
-      set: [
-        last_state: state,
-        status: "fired",
-        end_reason: reason,
-        ended_at: now,
-        last_checked_at: now,
-        updated_at: now
-      ]
-    )
+    {n, _} =
+      from(w in Watch, where: w.id == ^watch.id and w.status == "active")
+      |> Repo.update_all(
+        set: [
+          last_state: state,
+          status: "fired",
+          end_reason: reason,
+          ended_at: now,
+          last_checked_at: now,
+          updated_at: now
+        ]
+      )
 
+    if n == 1, do: changed(watch.user_id, true)
     :ok
   end
 
@@ -273,9 +297,11 @@ defmodule Switchboard.Watches do
     base = [status: "expired", end_reason: reason, ended_at: now, updated_at: now]
 
     if watch.notified_at do
-      from(w in Watch, where: w.id == ^watch.id and w.status == "active")
-      |> Repo.update_all(set: base)
+      {n, _} =
+        from(w in Watch, where: w.id == ^watch.id and w.status == "active")
+        |> Repo.update_all(set: base)
 
+      if n == 1, do: changed(watch.user_id, true)
       :already
     else
       decide(watch, base ++ [notified_at: now], "result")
@@ -300,6 +326,7 @@ defmodule Switchboard.Watches do
         end
       end)
 
+    if result == :notified, do: changed(watch.user_id, set[:status] in ["fired", "expired"])
     result
   end
 
@@ -316,6 +343,7 @@ defmodule Switchboard.Watches do
         set: [status: "expired", end_reason: "timed_out", ended_at: now, updated_at: now]
       )
 
+    if n == 1, do: changed(watch.user_id, true)
     n
   end
 

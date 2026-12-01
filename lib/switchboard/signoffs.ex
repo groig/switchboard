@@ -13,6 +13,17 @@ defmodule Switchboard.Signoffs do
 
   def enabled?, do: DocuSeal.enabled?()
 
+  def subscribe(user_id), do: Phoenix.PubSub.subscribe(Switchboard.PubSub, topic(user_id))
+  defp topic(user_id), do: "signoffs:user:" <> user_id
+
+  @doc false
+  def broadcast_result({:ok, %Signoff{requested_by_id: id}} = result) when is_binary(id) do
+    Phoenix.PubSub.broadcast(Switchboard.PubSub, topic(id), :signoffs_changed)
+    result
+  end
+
+  def broadcast_result(result), do: result
+
   def preview(%Scope{} = scope, id) do
     with {:ok, _settings} <- DocuSeal.settings(),
          {:ok, preview, _cred, _item} <- load(scope, id) do
@@ -44,7 +55,9 @@ defmodule Switchboard.Signoffs do
         nil ->
           with {:ok, role} <- docuseal(DocuSeal.signer_role(settings)),
                {:ok, signoff, :new} <- reserve(user.id, signer, preview, item, settings) do
-            send_request(signoff, settings, role, signer, values, cred, item)
+            result = send_request(signoff, settings, role, signer, values, cred, item)
+            if match?({:ok, _, _}, result), do: broadcast_result({:ok, signoff})
+            result
           end
 
         signoff ->

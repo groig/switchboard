@@ -19,9 +19,18 @@ defmodule Switchboard.Connections do
   # Refresh the Forgejo token when it has less than this left.
   @refresh_margin 120
 
-  @doc "The person's connections, as a map of system => `%Connection{}`."
+  @metadata ~w(system status identity identity_matches last_error last_tested_at)a
+
+  def subscribe(user_id), do: Phoenix.PubSub.subscribe(Switchboard.PubSub, topic(user_id))
+  defp topic(user_id), do: "connections:user:" <> user_id
+
+  defp changed(user_id, system) do
+    Phoenix.PubSub.broadcast(Switchboard.PubSub, topic(user_id), {:connection_changed, system})
+  end
+
+  @doc "The person's connection metadata by system."
   def list(%Scope{user: user}) do
-    from(c in Connection, where: c.user_id == ^user.id)
+    from(c in Connection, where: c.user_id == ^user.id, select: map(c, ^@metadata))
     |> Repo.all()
     |> Map.new(&{&1.system, &1})
   end
@@ -154,6 +163,7 @@ defmodule Switchboard.Connections do
       # Re-read: the Forgejo token may have been refreshed (and the row updated) above.
       updated = get(user, system) |> Ecto.Changeset.change(Map.put(attrs, :last_tested_at, now))
       result = Repo.update(updated)
+      if match?({:ok, _}, result), do: changed(user.id, system)
       Audit.log_web(scope, "connection.tested", %{system: system, status: attrs.status})
       result
     end
@@ -207,7 +217,11 @@ defmodule Switchboard.Connections do
       from(c in Connection, where: c.user_id == ^user.id and c.system == ^system)
       |> Repo.delete_all()
 
-    if count > 0, do: Audit.log_web(scope, "connection.unlinked", %{system: system})
+    if count > 0 do
+      changed(user.id, system)
+      Audit.log_web(scope, "connection.unlinked", %{system: system})
+    end
+
     :ok
   end
 
@@ -270,16 +284,20 @@ defmodule Switchboard.Connections do
 
   @doc "Stores the Forgejo token from sign-in."
   def store_forgejo(%User{} = user, %{access_token: _} = token, profile) do
-    store(user, "forgejo", forgejo_secret(token), %{
-      status: "ok",
-      identity: %{
-        "username" => profile.identity.username,
-        "email" => profile.identity.email,
-        "name" => profile.identity.name
-      },
-      identity_matches: true,
-      expires_at: token.expires_at
-    })
+    result =
+      store(user, "forgejo", forgejo_secret(token), %{
+        status: "ok",
+        identity: %{
+          "username" => profile.identity.username,
+          "email" => profile.identity.email,
+          "name" => profile.identity.name
+        },
+        identity_matches: true,
+        expires_at: token.expires_at
+      })
+
+    if match?({:ok, _}, result), do: changed(user.id, "forgejo")
+    result
   end
 
   defp forgejo_secret(token) do
@@ -374,6 +392,7 @@ defmodule Switchboard.Connections do
   end
 
   defp audited({:ok, conn} = result, scope, action, system) do
+    changed(conn.user_id, system)
     Audit.log_web(scope, action, %{system: system, status: conn.status})
     result
   end
