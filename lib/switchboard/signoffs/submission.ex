@@ -102,12 +102,28 @@ defmodule Switchboard.Signoffs.Submission do
   end
 
   defp decision(value) when is_binary(value) do
-    case value |> String.trim() |> String.downcase() do
-      "approved" -> {"signed", "Approved"}
-      "approved with changes" -> {"changes_requested", "Approved with changes"}
-      "changes requested" -> {"changes_requested", "Changes requested"}
-      "rejected" -> {"rejected", "Rejected"}
-      _ -> nil
+    normalized =
+      value
+      |> String.trim()
+      |> String.downcase()
+      |> String.normalize(:nfd)
+      |> String.replace(~r/\p{M}/u, "")
+
+    case normalized do
+      label when label in ["approved", "aprobado"] ->
+        {"signed", "Approved"}
+
+      label when label in ["approved with changes", "aprobado con cambios"] ->
+        {"changes_requested", "Approved with changes"}
+
+      label when label in ["changes requested", "cambios solicitados"] ->
+        {"changes_requested", "Changes requested"}
+
+      label when label in ["rejected", "rechazado"] ->
+        {"rejected", "Rejected"}
+
+      _ ->
+        nil
     end
   end
 

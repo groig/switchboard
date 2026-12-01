@@ -153,9 +153,11 @@ The PDF names the task, its scope version and the SHA-256 of the frozen title an
 Leave the DocuSeal variables unset to keep the pilot off. On the template, give one role a
 required signature field and the mapped PDF text fields below. Make the hash field wide enough
 for all 64 hex characters. Switchboard fills the nine scope fields as read-only. Add a required
-decision choice with `Approved`, `Approved with changes` and `Rejected`, plus a comment field
-that is required for the last two decisions. The last two mappings default to `Decision` and
-`Decision comment` if omitted.
+decision choice. Switchboard accepts `Approved`, `Approved with changes`, `Changes requested`
+and `Rejected` in English, and `Aprobado`, `Aprobado con cambios`, `Cambios solicitados` and
+`Rechazado` in Spanish. Matching ignores case, accents and surrounding whitespace. Add a
+comment field required when the signer requests changes or rejects the scope. The last two
+mappings default to `Decision` and `Decision comment` if omitted.
 
 ```json
 {

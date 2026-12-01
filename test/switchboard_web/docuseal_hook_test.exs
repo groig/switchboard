@@ -130,14 +130,22 @@ defmodule SwitchboardWeb.DocusealHookTest do
     assert length(all_enqueued(worker: Deliver, args: %{event: "signed"})) == 1
   end
 
-  for {decision, status, label} <- [
-        {"Approved with changes", "changes_requested", "changes-label"},
-        {"Rejected", "rejected", "rejected-label"}
+  for {decision, canonical, status, label} <- [
+        {"Approved with changes", "Approved with changes", "changes_requested", "changes-label"},
+        {"Changes requested", "Changes requested", "changes_requested", "changes-label"},
+        {"Rejected", "Rejected", "rejected", "rejected-label"},
+        {"Aprobado", "Approved", "signed", "signed-label"},
+        {"Aprobado con cambios", "Approved with changes", "changes_requested", "changes-label"},
+        {"Cambios solicitados", "Changes requested", "changes_requested", "changes-label"},
+        {"Rechazado", "Rejected", "rejected", "rejected-label"},
+        {" \tAPROBÁDO CON CA\u0301MBIOS\n", "Approved with changes", "changes_requested",
+         "changes-label"}
       ] do
-    test "a completed #{decision} has a signature date and its own label", %{
-      conn: conn,
-      scope: scope
-    } do
+    test "a completed #{inspect(decision)} records the canonical decision and applies its label",
+         %{
+           conn: conn,
+           scope: scope
+         } do
       signoff = request(scope)
       stub_submission(docuseal_submission(signoff.scope_hash, unquote(decision)))
 
@@ -145,13 +153,32 @@ defmodule SwitchboardWeb.DocusealHookTest do
       [job] = all_enqueued(worker: Refresh)
       assert {:ok, updated} = perform_job(Refresh, job.args)
       assert updated.status == unquote(status)
-      assert updated.decision == unquote(decision)
+      assert updated.decision == unquote(canonical)
       assert updated.signed_at
       assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: updated.status})
 
       assert_received {:upstream_write, "plane.test", "PATCH", @plane_item, _,
                        %{"labels" => ["existing-label", unquote(label)]}}
     end
+  end
+
+  test "an unknown completed decision leaves the request pending without a resolution notice", %{
+    conn: conn,
+    scope: scope
+  } do
+    signoff = request(scope)
+    notices = all_enqueued(worker: Deliver)
+    stub_submission(docuseal_submission(signoff.scope_hash, "Pendiente"))
+
+    assert response(hook(conn, event("form.completed", 801)), 202)
+    [job] = all_enqueued(worker: Refresh)
+    assert {:error, :invalid_completed_submission} = perform_job(Refresh, job.args)
+
+    assert %Signoff{status: "sent", decision: nil, signed_at: nil} =
+             Repo.get!(Signoff, signoff.id)
+
+    assert all_enqueued(worker: Deliver) == notices
+    refute_received {:upstream_write, _, _, _, _, _}
   end
 
   test "native decline records the API reason and skips writes when both keys are gone", %{
