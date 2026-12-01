@@ -1106,11 +1106,11 @@ defmodule Switchboard.UpstreamStubs do
       "submitters" => [%{"name" => "Requester", "uuid" => "requester-role"}],
       "fields" =>
         for name <-
-              ~w(task_id title summary criteria out_of_scope risks link hash version decision decision_comment) do
+              ~w(task_id title summary criteria out_of_scope risks link hash version decision decision_comment signature) do
           %{
             "name" => name,
             "submitter_uuid" => "requester-role",
-            "type" => "text",
+            "type" => if(name == "signature", do: "signature", else: "text"),
             "areas" => [%{"page" => 0}]
           }
         end

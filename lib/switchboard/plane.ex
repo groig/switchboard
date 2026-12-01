@@ -359,8 +359,8 @@ defmodule Switchboard.Plane do
 
   ## Writes (the person's own key only)
 
-  @doc "Adds a comment (plain text, escaped and turned into paragraphs) to a work item."
-  def comment(cred, item, text) do
+  @doc "Adds an escaped plain-text comment and optional, validated HTTP links to a work item."
+  def comment(cred, item, text, links \\ []) do
     html =
       text
       |> String.split(~r/\n{2,}/)
@@ -369,9 +369,16 @@ defmodule Switchboard.Plane do
         "<p>" <> String.replace(escaped, "\n", "<br>") <> "</p>"
       end)
 
+    link_html =
+      Enum.map_join(links, fn {label, url} ->
+        attrs = Phoenix.HTML.attributes_escape(href: url) |> Phoenix.HTML.safe_to_string()
+        label = label |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+        "<p><a#{attrs}>#{label}</a></p>"
+      end)
+
     cred
     |> write(:post, ws_path("/projects/#{item["project"]}/work-items/#{item["id"]}/comments/"), %{
-      "comment_html" => html
+      "comment_html" => html <> link_html
     })
     |> tap(fn _ -> forget_item(cred, identifier(item), item) end)
   end

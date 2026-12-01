@@ -135,6 +135,58 @@ system webhook (Site administration → Integrations → System webhooks) or one
 `/hooks/forgejo` must be reachable from Forgejo. It isn't under `/admin` or `/dev`, so the usual
 proxy rules already let it through.
 
+### DocuSeal sign-off pilot (optional)
+
+`request_signoff` and `/signoffs/new?task=PROJ-123` email a single signer about a Plane task.
+The PDF names the task, its scope version and the SHA-256 of the frozen title and description.
+`task_status` compares each completed signature to the current Plane scope and shows the decision history.
+
+| Variable | Value |
+|---|---|
+| `DOCUSEAL_URL` | Instance base URL, for example `https://sign.example.com` |
+| `DOCUSEAL_API_KEY`, `DOCUSEAL_TEMPLATE_ID` | DocuSeal API key and numeric ID of the existing one-signer template |
+| `DOCUSEAL_WEBHOOK_HEADER`, `DOCUSEAL_WEBHOOK_SECRET` | Shared header name and value, for example `X-Signoff-Secret` and a generated secret |
+| `DOCUSEAL_FIELD_MAP` | JSON object mapping Switchboard keys to exact DocuSeal field names |
+| `DOCUSEAL_EXPIRY_DAYS` | Pending request lifetime in days, default 14 |
+| `DOCUSEAL_LABEL_SIGNED`, `DOCUSEAL_LABEL_CHANGES_REQUESTED`, `DOCUSEAL_LABEL_REJECTED`, `DOCUSEAL_LABEL_EXPIRED` | Plane label names. Defaults are `Signed by requester`, `Changes requested`, `Signature rejected`, `Signature not answered`. Create these as project labels where wanted. A missing label is skipped |
+
+Leave the DocuSeal variables unset to keep the pilot off. On the template, give one role a
+required signature field and the mapped PDF text fields below. Make the hash field wide enough
+for all 64 hex characters. Switchboard fills the nine scope fields as read-only. Add a required
+decision choice with `Approved`, `Approved with changes` and `Rejected`, plus a comment field
+that is required for the last two decisions. The last two mappings default to `Decision` and
+`Decision comment` if omitted.
+
+```json
+{
+  "task_id": "Task ID",
+  "title": "Task title",
+  "summary": "Summary",
+  "criteria": "Acceptance criteria",
+  "out_of_scope": "Out of scope",
+  "risks": "Risks",
+  "link": "Task link",
+  "hash": "Scope SHA-256",
+  "version": "Scope version",
+  "decision": "Decision",
+  "decision_comment": "Decision comment"
+}
+```
+
+In DocuSeal, set a JSON webhook to `https://switchboard.example.com/hooks/docuseal` (POST) and
+configure the header named by `DOCUSEAL_WEBHOOK_HEADER` with the value of `DOCUSEAL_WEBHOOK_SECRET`.
+Select `submission.completed`, `form.completed`, and `form.declined` if offered. Enable
+`submission.created`, `submission.expired` and `submission.archived` if offered to pick up pending
+manual submissions and terminal events sooner. Keep the template and field mapping stable while
+requests are pending. [DocuSeal API reference](https://www.docuseal.com/docs/api)
+
+Switchboard re-reads the submission on every supported webhook and checks pending submissions
+every five minutes. It posts the decision and document links to Plane using the requester's
+linked key, and sends a Rocket.Chat self-DM using their linked chat key. Rocket.Chat must allow
+direct messages to oneself. Manual submissions from this template are tracked when the task ID
+is filled in. For scope freshness, enter the corresponding hash and version on the document
+before sending it. Manual submissions have no Switchboard requester to perform the follow-up writes.
+
 ## Publication checks
 
 Install Python 3 and Gitleaks v8 with the `git` subcommand. Configure each clone with paths to the private denylist (one case-insensitive regular expression per line) and the development environment file (literal shell assignments). Keep both files outside the checkout.

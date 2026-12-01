@@ -115,7 +115,7 @@ msgstr "Token de acceso"
 msgid "Actions"
 msgstr "Acciones"
 
-#: lib/switchboard_web/components/layouts.ex:325
+#: lib/switchboard_web/components/layouts.ex:333
 #: lib/switchboard_web/live/admin/audit_live.ex:58
 #: lib/switchboard_web/live/admin/controls_live.ex:31
 #: lib/switchboard_web/live/admin/health_live.ex:30
@@ -126,7 +126,7 @@ msgstr "Acciones"
 msgid "Admin"
 msgstr "Administración"
 
-#: lib/switchboard_web/components/layouts.ex:509
+#: lib/switchboard_web/components/layouts.ex:517
 #, elixir-autogen, elixir-format
 msgid "Admin controls"
 msgstr "Controles de administración"
@@ -167,7 +167,7 @@ msgstr "Se aplica a la siguiente llamada, para todo el mundo. Cada cambio queda 
 msgid "Approved a client"
 msgstr "Aprobó un cliente"
 
-#: lib/switchboard_web/components/layouts.ex:340
+#: lib/switchboard_web/components/layouts.ex:348
 #: lib/switchboard_web/live/admin/audit_live.ex:17
 #: lib/switchboard_web/live/admin/audit_live.ex:59
 #: lib/switchboard_web/live/admin/audit_live.ex:61
@@ -211,12 +211,12 @@ msgstr "Llamadas por persona y minuto"
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: lib/switchboard_web/audit_labels.ex:25
+#: lib/switchboard_web/audit_labels.ex:26
 #, elixir-autogen, elixir-format
 msgid "Changed a tool's controls"
 msgstr "Cambió los controles de una herramienta"
 
-#: lib/switchboard_web/audit_labels.ex:24
+#: lib/switchboard_web/audit_labels.ex:25
 #, elixir-autogen, elixir-format
 msgid "Changed global controls"
 msgstr "Cambió los controles globales"
@@ -255,7 +255,7 @@ msgid "Clients"
 msgstr "Clientes"
 
 #: lib/switchboard_web/components/layouts.ex:296
-#: lib/switchboard_web/components/layouts.ex:505
+#: lib/switchboard_web/components/layouts.ex:513
 #: lib/switchboard_web/live/clients_live.ex:14
 #: lib/switchboard_web/live/clients_live.ex:37
 #: lib/switchboard_web/live/clients_live.ex:40
@@ -295,13 +295,13 @@ msgstr "Conectado"
 msgid "Connected clients"
 msgstr "Clientes conectados"
 
-#: lib/switchboard_web/components/layouts.ex:648
+#: lib/switchboard_web/components/layouts.ex:656
 #, elixir-autogen, elixir-format
 msgid "Connection lost"
 msgstr "Conexión perdida"
 
 #: lib/switchboard_web/components/layouts.ex:288
-#: lib/switchboard_web/components/layouts.ex:504
+#: lib/switchboard_web/components/layouts.ex:512
 #: lib/switchboard_web/live/connections_live.ex:16
 #: lib/switchboard_web/live/connections_live.ex:31
 #: lib/switchboard_web/live/connections_live.ex:34
@@ -309,7 +309,7 @@ msgstr "Conexión perdida"
 msgid "Connections"
 msgstr "Conexiones"
 
-#: lib/switchboard_web/components/layouts.ex:333
+#: lib/switchboard_web/components/layouts.ex:341
 #: lib/switchboard_web/live/admin/controls_live.ex:12
 #: lib/switchboard_web/live/admin/controls_live.ex:32
 #: lib/switchboard_web/live/admin/controls_live.ex:34
@@ -389,12 +389,12 @@ msgstr "Una pasarela para agentes de IA: Plane, Forgejo, Argus, Outline y Rocket
 msgid "Dark"
 msgstr "Oscuro"
 
-#: lib/switchboard_web/components/layouts.ex:538
+#: lib/switchboard_web/components/layouts.ex:546
 #, elixir-autogen, elixir-format
 msgid "Dark theme"
 msgstr "Tema oscuro"
 
-#: lib/switchboard_web/audit_labels.ex:32
+#: lib/switchboard_web/audit_labels.ex:33
 #, elixir-autogen, elixir-format
 msgid "Denied"
 msgstr "Denegado"
@@ -409,7 +409,7 @@ msgstr "Denegó un cliente"
 msgid "Deny"
 msgstr "Denegar"
 
-#: lib/switchboard_web/audit_labels.ex:34
+#: lib/switchboard_web/audit_labels.ex:35
 #, elixir-autogen, elixir-format
 msgid "Disabled"
 msgstr "Desactivado"
@@ -448,7 +448,7 @@ msgstr "Caído"
 msgid "Enabled"
 msgstr "Activada"
 
-#: lib/switchboard_web/audit_labels.ex:31
+#: lib/switchboard_web/audit_labels.ex:32
 #: lib/switchboard_web/live/admin/stats_live.ex:142
 #, elixir-autogen, elixir-format
 msgid "Error"
@@ -506,7 +506,7 @@ msgstr "Forgejo no ha devuelto ningún código."
 msgid "Forgejo sign-in was cancelled."
 msgstr "Se canceló el inicio de sesión con Forgejo."
 
-#: lib/switchboard_web/components/layouts.ex:497
+#: lib/switchboard_web/components/layouts.ex:505
 #, elixir-autogen, elixir-format
 msgid "General"
 msgstr "General"
@@ -526,7 +526,7 @@ msgstr "Global"
 msgid "Go back to Switchboard and sign in again."
 msgstr "Vuelve a Switchboard e inicia sesión de nuevo."
 
-#: lib/switchboard_web/components/layouts.ex:502
+#: lib/switchboard_web/components/layouts.ex:510
 #, elixir-autogen, elixir-format
 msgid "Go to"
 msgstr "Ir a"
@@ -542,7 +542,7 @@ msgid "Key removed."
 msgstr "Clave eliminada."
 
 #: lib/switchboard_web/components/layouts.ex:257
-#: lib/switchboard_web/components/layouts.ex:469
+#: lib/switchboard_web/components/layouts.ex:477
 #, elixir-autogen, elixir-format
 msgid "Keyboard shortcuts"
 msgstr "Atajos de teclado"
@@ -568,7 +568,7 @@ msgstr "Último uso"
 msgid "Light"
 msgstr "Claro"
 
-#: lib/switchboard_web/components/layouts.ex:537
+#: lib/switchboard_web/components/layouts.ex:545
 #, elixir-autogen, elixir-format
 msgid "Light theme"
 msgstr "Tema claro"
@@ -627,7 +627,7 @@ msgid "Maintenance message"
 msgstr "Mensaje de mantenimiento"
 
 #: lib/switchboard_web/components/layouts.ex:304
-#: lib/switchboard_web/components/layouts.ex:506
+#: lib/switchboard_web/components/layouts.ex:514
 #: lib/switchboard_web/live/activity_live.ex:15
 #: lib/switchboard_web/live/activity_live.ex:46
 #: lib/switchboard_web/live/activity_live.ex:48
@@ -684,14 +684,14 @@ msgstr "Sin probar"
 msgid "Nothing here yet"
 msgstr "Aún no hay nada"
 
-#: lib/switchboard_web/audit_labels.ex:30
+#: lib/switchboard_web/audit_labels.ex:31
 #: lib/switchboard_web/live/admin/stats_live.ex:142
 #: lib/switchboard_web/live/admin/stats_live.ex:165
 #, elixir-autogen, elixir-format
 msgid "OK"
 msgstr "OK"
 
-#: lib/switchboard_web/components/layouts.ex:347
+#: lib/switchboard_web/components/layouts.ex:355
 #: lib/switchboard_web/live/admin/people_live.ex:16
 #: lib/switchboard_web/live/admin/people_live.ex:51
 #: lib/switchboard_web/live/admin/people_live.ex:53
@@ -718,8 +718,8 @@ msgid "Preferences"
 msgstr "Preferencias"
 
 #: lib/switchboard_web/components/layouts.ex:254
-#: lib/switchboard_web/components/layouts.ex:320
-#: lib/switchboard_web/components/layouts.ex:508
+#: lib/switchboard_web/components/layouts.ex:328
+#: lib/switchboard_web/components/layouts.ex:516
 #: lib/switchboard_web/live/profile_live.ex:15
 #: lib/switchboard_web/live/profile_live.ex:23
 #: lib/switchboard_web/live/profile_live.ex:24
@@ -732,7 +732,7 @@ msgstr "Perfil"
 msgid "Profile saved."
 msgstr "Perfil guardado."
 
-#: lib/switchboard_web/audit_labels.ex:33
+#: lib/switchboard_web/audit_labels.ex:34
 #, elixir-autogen, elixir-format
 msgid "Rate limited"
 msgstr "Límite alcanzado"
@@ -742,8 +742,8 @@ msgstr "Límite alcanzado"
 msgid "Read-only mode"
 msgstr "Modo solo lectura"
 
-#: lib/switchboard_web/components/layouts.ex:657
-#: lib/switchboard_web/components/layouts.ex:672
+#: lib/switchboard_web/components/layouts.ex:665
+#: lib/switchboard_web/components/layouts.ex:680
 #, elixir-autogen, elixir-format
 msgid "Reconnecting…"
 msgstr "Reconectando…"
@@ -778,7 +778,7 @@ msgstr "Sustituir"
 msgid "Reset"
 msgstr "Restablecer"
 
-#: lib/switchboard_web/audit_labels.ex:26
+#: lib/switchboard_web/audit_labels.ex:27
 #, elixir-autogen, elixir-format
 msgid "Reset a tool's controls"
 msgstr "Restableció los controles de una herramienta"
@@ -824,7 +824,7 @@ msgstr "Revocó un token personal"
 msgid "Revoked everything for %{name}."
 msgstr "Revocado todo para %{name}."
 
-#: lib/switchboard_web/audit_labels.ex:27
+#: lib/switchboard_web/audit_labels.ex:28
 #, elixir-autogen, elixir-format
 msgid "Revoked everything for a person"
 msgstr "Revocó todo a una persona"
@@ -845,7 +845,7 @@ msgstr "Buscar"
 msgid "Set"
 msgstr "Aplicar"
 
-#: lib/switchboard_web/components/layouts.ex:499
+#: lib/switchboard_web/components/layouts.ex:507
 #, elixir-autogen, elixir-format
 msgid "Show keyboard shortcuts"
 msgstr "Mostrar atajos de teclado"
@@ -895,7 +895,7 @@ msgstr "Cerró sesión"
 msgid "Signing in with Forgejo failed. Try again."
 msgstr "No se ha podido iniciar sesión con Forgejo. Inténtalo de nuevo."
 
-#: lib/switchboard_web/components/layouts.ex:663
+#: lib/switchboard_web/components/layouts.ex:671
 #, elixir-autogen, elixir-format
 msgid "Something went wrong"
 msgstr "Algo ha fallado"
@@ -916,7 +916,7 @@ msgstr "Switchboard llama a cada sistema como tú, con tus propias claves, guard
 msgid "System"
 msgstr "Sistema"
 
-#: lib/switchboard_web/components/layouts.ex:536
+#: lib/switchboard_web/components/layouts.ex:544
 #, elixir-autogen, elixir-format
 msgid "System theme"
 msgstr "Tema del sistema"
@@ -961,7 +961,7 @@ msgstr "La clave funciona."
 msgid "The sign-in request expired or did not come from this browser. Try again."
 msgstr "La solicitud de inicio de sesión ha caducado o no viene de este navegador. Inténtalo de nuevo."
 
-#: lib/switchboard_web/components/layouts.ex:527
+#: lib/switchboard_web/components/layouts.ex:535
 #: lib/switchboard_web/live/profile_live.ex:51
 #, elixir-autogen, elixir-format
 msgid "Theme"
@@ -982,8 +982,8 @@ msgstr "Esta clave pertenece a otra persona, no a %{you}. Conecta tu propia clav
 msgid "Time zone"
 msgstr "Zona horaria"
 
+#: lib/switchboard_web/components/layouts.ex:508
 #: lib/switchboard_web/components/layouts.ex:74
-#: lib/switchboard_web/components/layouts.ex:500
 #, elixir-autogen, elixir-format
 msgid "Toggle sidebar"
 msgstr "Mostrar u ocultar la barra lateral"
@@ -1005,7 +1005,7 @@ msgstr "Tokens"
 msgid "Tool"
 msgstr "Herramienta"
 
-#: lib/switchboard_web/audit_labels.ex:37
+#: lib/switchboard_web/audit_labels.ex:38
 #, elixir-autogen, elixir-format
 msgid "Tool call"
 msgstr "Llamada a herramienta"
@@ -1033,10 +1033,10 @@ msgstr "Cliente sin nombre"
 msgid "Up"
 msgstr "Disponible"
 
-#: lib/switchboard_web/components/layouts.ex:368
-#: lib/switchboard_web/live/admin/health_live.ex:9
+#: lib/switchboard_web/components/layouts.ex:376
 #: lib/switchboard_web/live/admin/health_live.ex:31
 #: lib/switchboard_web/live/admin/health_live.ex:44
+#: lib/switchboard_web/live/admin/health_live.ex:9
 #, elixir-autogen, elixir-format
 msgid "Upstream health"
 msgstr "Estado de los sistemas"
@@ -1056,7 +1056,7 @@ msgstr "Se usa aquí y en los mensajes que te envía Switchboard."
 msgid "User id"
 msgstr "Id de usuario"
 
-#: lib/switchboard_web/audit_labels.ex:38
+#: lib/switchboard_web/audit_labels.ex:39
 #: lib/switchboard_web/live/activity_live.ex:69
 #: lib/switchboard_web/live/admin/audit_live.ex:84
 #, elixir-autogen, elixir-format
@@ -1124,7 +1124,7 @@ msgstr "nunca"
 msgid "tested"
 msgstr "probada"
 
-#: lib/switchboard_web/components/layouts.ex:482
+#: lib/switchboard_web/components/layouts.ex:490
 #, elixir-autogen, elixir-format
 msgid "then"
 msgstr "después"
@@ -1229,6 +1229,7 @@ msgstr "Que termine la CI"
 msgid "Cancel this watch? No notice will be sent."
 msgstr "¿Cancelar este aviso? No se enviará ningún mensaje."
 
+#: lib/switchboard_web/live/signoffs_live.ex:302
 #: lib/switchboard_web/live/watches_live.ex:128
 #, elixir-autogen, elixir-format
 msgid "Cancelled"
@@ -1249,6 +1250,7 @@ msgstr "Terminado"
 msgid "Errors it introduced:"
 msgstr "Errores que introdujo:"
 
+#: lib/switchboard_web/live/signoffs_live.ex:301
 #: lib/switchboard_web/live/watches_live.ex:134
 #, elixir-autogen, elixir-format
 msgid "Expired"
@@ -1270,7 +1272,7 @@ msgid "Job %{job}, step \"%{step}\""
 msgstr "Trabajo %{job}, paso \"%{step}\""
 
 #: lib/switchboard_web/components/layouts.ex:312
-#: lib/switchboard_web/components/layouts.ex:507
+#: lib/switchboard_web/components/layouts.ex:515
 #: lib/switchboard_web/live/watches_live.ex:11
 #: lib/switchboard_web/live/watches_live.ex:32
 #: lib/switchboard_web/live/watches_live.ex:34
@@ -1328,6 +1330,7 @@ msgstr "Versión"
 msgid "Released"
 msgstr "Publicada"
 
+#: lib/switchboard_web/live/signoffs_live.ex:161
 #: lib/switchboard_web/live/watches_live.ex:64
 #, elixir-autogen, elixir-format
 msgid "Status"
@@ -1348,6 +1351,7 @@ msgstr "Detenido: clave rechazada"
 msgid "Stopped: no access"
 msgstr "Detenido: sin acceso"
 
+#: lib/switchboard_web/live/signoffs_live.ex:150
 #: lib/switchboard_web/live/watches_live.ex:105
 #, elixir-autogen, elixir-format
 msgid "Task"
@@ -1571,9 +1575,9 @@ msgstr "Desde tu inicio de sesión"
 #: lib/switchboard_web/components/layouts.ex:280
 #: lib/switchboard_web/live/activity_live.ex:91
 #: lib/switchboard_web/live/connections_live.ex:54
+#: lib/switchboard_web/live/start_live.ex:102
 #: lib/switchboard_web/live/start_live.ex:23
 #: lib/switchboard_web/live/start_live.ex:99
-#: lib/switchboard_web/live/start_live.ex:102
 #, elixir-autogen, elixir-format
 msgid "Get started"
 msgstr "Primeros pasos"
@@ -1653,7 +1657,7 @@ msgstr "Sin conectar"
 msgid "Nothing linked yet. Get started shows what each system unlocks and where to create its key."
 msgstr "Aún no has conectado nada. En Primeros pasos verás qué permite cada sistema y dónde crear su clave."
 
-#: lib/switchboard_web/components/layouts.ex:354
+#: lib/switchboard_web/components/layouts.ex:362
 #: lib/switchboard_web/live/admin/onboarding_live.ex:16
 #: lib/switchboard_web/live/admin/onboarding_live.ex:25
 #: lib/switchboard_web/live/admin/onboarding_live.ex:27
@@ -2212,7 +2216,7 @@ msgstr "Llamadas a herramientas por día"
 msgid "Top error reasons"
 msgstr "Motivos de error más frecuentes"
 
-#: lib/switchboard_web/components/layouts.ex:361
+#: lib/switchboard_web/components/layouts.ex:369
 #: lib/switchboard_web/live/admin/stats_live.ex:20
 #: lib/switchboard_web/live/admin/stats_live.ex:81
 #: lib/switchboard_web/live/admin/stats_live.ex:84
@@ -2265,3 +2269,267 @@ msgstr "aún no hay claves enlazadas"
 #, elixir-autogen, elixir-format
 msgid "since the first sign-in"
 msgstr "desde el primer inicio de sesión"
+
+#: lib/switchboard/signoffs/deliver.ex:174
+#, elixir-autogen, elixir-format
+msgid "%{task}, scope v%{version}. %{message}\n%{url}"
+msgstr "%{task}, alcance v%{version}. %{message}\n%{url}"
+
+#: lib/switchboard_web/live/signoffs_live.ex:310
+#, elixir-autogen, elixir-format
+msgid "A signature is already pending for scope v%{version}."
+msgstr "Ya hay una firma pendiente para el alcance v%{version}."
+
+#: lib/switchboard_web/live/signoffs_live.ex:267
+#, elixir-autogen, elixir-format
+msgid "Acceptance criteria"
+msgstr "Criterios de aceptación"
+
+#: lib/switchboard_web/live/signoffs_live.ex:145
+#, elixir-autogen, elixir-format
+msgid "An administrator can enable DocuSeal for this Switchboard."
+msgstr "Un administrador puede habilitar DocuSeal en esta instancia de Switchboard."
+
+#: lib/switchboard_web/live/signoffs_live.ex:240
+#: lib/switchboard_web/live/signoffs_live.ex:339
+#, elixir-autogen, elixir-format
+msgid "An administrator has paused new sign-off requests."
+msgstr "Un administrador ha pausado las nuevas solicitudes de firma."
+
+#: lib/switchboard_web/live/signoffs_live.ex:297
+#, elixir-autogen, elixir-format
+msgid "Approved"
+msgstr "Aprobado"
+
+#: lib/switchboard_web/live/signoffs_live.ex:295
+#, elixir-autogen, elixir-format
+msgid "Awaiting send confirmation"
+msgstr "Pendiente de confirmar el envío"
+
+#: lib/switchboard_web/live/signoffs_live.ex:298
+#, elixir-autogen, elixir-format
+msgid "Changes requested"
+msgstr "Cambios solicitados"
+
+#: lib/switchboard_web/live/signoffs_live.ex:299
+#, elixir-autogen, elixir-format
+msgid "Declined"
+msgstr "Firma declinada"
+
+#: lib/switchboard_web/live/signoffs_live.ex:352
+#, elixir-autogen, elixir-format
+msgid "DocuSeal could not confirm the request."
+msgstr "DocuSeal no pudo confirmar la solicitud."
+
+#: lib/switchboard_web/live/signoffs_live.ex:271
+#, elixir-autogen, elixir-format
+msgid "DocuSeal emails the signer. Switchboard posts a comment on the task as you."
+msgstr "DocuSeal envía un correo a quien va a firmar. Switchboard comenta en la tarea en tu nombre."
+
+#: lib/switchboard_web/live/signoffs_live.ex:330
+#, elixir-autogen, elixir-format
+msgid "Enter a Plane task ID, such as PROJ-123."
+msgstr "Introduce un identificador de tarea de Plane, como PROJ-123."
+
+#: lib/switchboard_web/live/signoffs_live.ex:331
+#, elixir-autogen, elixir-format
+msgid "Enter a valid signer email and name."
+msgstr "Introduce un correo válido y, si indicas un nombre, comprueba que sea válido."
+
+#: lib/switchboard_web/live/signoffs_live.ex:231
+#, elixir-autogen, elixir-format
+msgid "Exact text used for the hash"
+msgstr "Texto exacto usado para calcular el hash"
+
+#: lib/switchboard_web/live/signoffs_live.ex:344
+#, elixir-autogen, elixir-format
+msgid "Link your Plane account to read the task."
+msgstr "Vincula tu cuenta de Plane para leer la tarea."
+
+#: lib/switchboard_web/live/signoffs_live.ex:189
+#, elixir-autogen, elixir-format
+msgid "Load task"
+msgstr "Cargar tarea"
+
+#: lib/switchboard_web/live/signoffs_live.ex:209
+#, elixir-autogen, elixir-format
+msgid "Loading task scope…"
+msgstr "Cargando el alcance de la tarea…"
+
+#: lib/switchboard_web/live/signoffs_live.ex:26
+#: lib/switchboard_web/live/signoffs_live.ex:122
+#, elixir-autogen, elixir-format
+msgid "My sign-offs"
+msgstr "Mis firmas de alcance"
+
+#: lib/switchboard_web/live/signoffs_live.ex:170
+#, elixir-autogen, elixir-format
+msgid "No sign-offs yet"
+msgstr "Aún no hay firmas de alcance"
+
+#: lib/switchboard_web/live/signoffs_live.ex:296
+#, elixir-autogen, elixir-format
+msgid "Pending"
+msgstr "Pendiente"
+
+#: lib/switchboard_web/live/signoffs_live.ex:204
+#, elixir-autogen, elixir-format
+msgid "Plane connection"
+msgstr "Conexión de Plane"
+
+#: lib/switchboard_web/live/signoffs_live.ex:183
+#, elixir-autogen, elixir-format
+msgid "Plane task"
+msgstr "Tarea de Plane"
+
+#: lib/switchboard_web/live/signoffs_live.ex:300
+#, elixir-autogen, elixir-format
+msgid "Rejected"
+msgstr "Rechazado"
+
+#: lib/switchboard_web/live/signoffs_live.ex:35
+#: lib/switchboard_web/live/signoffs_live.ex:133
+#, elixir-autogen, elixir-format
+msgid "Request a sign-off"
+msgstr "Solicitar firma de alcance"
+
+#: lib/switchboard_web/live/signoffs_live.ex:164
+#, elixir-autogen, elixir-format
+msgid "Requested"
+msgstr "Fecha de solicitud"
+
+#: lib/switchboard_web/audit_labels.ex:24
+#, elixir-autogen, elixir-format
+msgid "Requested a scope sign-off"
+msgstr "Solicitó una firma de alcance"
+
+#: lib/switchboard_web/live/signoffs_live.ex:325
+#, elixir-autogen, elixir-format
+msgid "Requested a signature for scope v%{version}."
+msgstr "Se solicitó una firma para el alcance v%{version}."
+
+#: lib/switchboard_web/live/signoffs_live.ex:320
+#, elixir-autogen, elixir-format
+msgid "Requested a signature for scope v%{version}. The Plane comment is unconfirmed."
+msgstr "Se solicitó una firma para el alcance v%{version}. Aún no se ha confirmado el comentario en Plane."
+
+#: lib/switchboard_web/live/signoffs_live.ex:224
+#, elixir-autogen, elixir-format
+msgid "Scope SHA-256"
+msgstr "SHA-256 del alcance"
+
+#: lib/switchboard_web/live/signoffs_live.ex:155
+#, elixir-autogen, elixir-format
+msgid "Scope version"
+msgstr "Versión del alcance"
+
+#: lib/switchboard_web/live/signoffs_live.ex:284
+#, elixir-autogen, elixir-format
+msgid "Send signature request"
+msgstr "Enviar solicitud de firma"
+
+#: lib/switchboard_web/live/signoffs_live.ex:282
+#, elixir-autogen, elixir-format
+msgid "Sending…"
+msgstr "Enviando…"
+
+#: lib/switchboard_web/components/layouts.ex:320
+#, elixir-autogen, elixir-format
+msgid "Sign-offs"
+msgstr "Firmas de alcance"
+
+#: lib/switchboard_web/live/signoffs_live.ex:143
+#: lib/switchboard_web/live/signoffs_live.ex:341
+#, elixir-autogen, elixir-format
+msgid "Sign-offs are unavailable"
+msgstr "Las firmas de alcance no están disponibles"
+
+#: lib/switchboard_web/live/signoffs_live.ex:238
+#, elixir-autogen, elixir-format
+msgid "Signature request"
+msgstr "Solicitud de firma"
+
+#: lib/switchboard_web/live/signoffs_live.ex:158
+#, elixir-autogen, elixir-format
+msgid "Signer"
+msgstr "Firmante"
+
+#: lib/switchboard_web/live/signoffs_live.ex:246
+#, elixir-autogen, elixir-format
+msgid "Signer email"
+msgstr "Correo del firmante"
+
+#: lib/switchboard_web/live/signoffs_live.ex:254
+#, elixir-autogen, elixir-format
+msgid "Signer name (optional)"
+msgstr "Nombre del firmante (opcional)"
+
+#: lib/switchboard_web/live/signoffs_live.ex:261
+#, elixir-autogen, elixir-format
+msgid "Summary"
+msgstr "Resumen"
+
+#: lib/switchboard_web/live/signoffs_live.ex:314
+#, elixir-autogen, elixir-format
+msgid "Switchboard is checking whether DocuSeal sent the request for scope v%{version}."
+msgstr "Switchboard está comprobando si DocuSeal envió la solicitud para el alcance v%{version}."
+
+#: lib/switchboard_web/live/signoffs_live.ex:214
+#, elixir-autogen, elixir-format
+msgid "Task scope"
+msgstr "Alcance de la tarea"
+
+#: lib/switchboard_web/live/signoffs_live.ex:350
+#, elixir-autogen, elixir-format
+msgid "The DocuSeal template is missing a required field or signer role."
+msgstr "A la plantilla de DocuSeal le falta un campo obligatorio o el rol de firmante."
+
+#: lib/switchboard/signoffs/deliver.ex:159
+#, elixir-autogen, elixir-format
+msgid "The requester approved the scope."
+msgstr "La persona que solicitó el cambio aprobó el alcance."
+
+#: lib/switchboard/signoffs/deliver.ex:171
+#, elixir-autogen, elixir-format
+msgid "The signature request was cancelled."
+msgstr "Se canceló la solicitud de firma."
+
+#: lib/switchboard/signoffs/deliver.ex:165
+#, elixir-autogen, elixir-format
+msgid "The signer declined to sign the scope."
+msgstr "La persona firmante declinó firmar el alcance."
+
+#: lib/switchboard/signoffs/deliver.ex:168
+#, elixir-autogen, elixir-format
+msgid "The signer rejected the scope."
+msgstr "La persona firmante rechazó el alcance."
+
+#: lib/switchboard/signoffs/deliver.ex:162
+#, elixir-autogen, elixir-format
+msgid "The signer requested changes to the scope."
+msgstr "La persona firmante solicitó cambios en el alcance."
+
+#: lib/switchboard_web/live/signoffs_live.ex:347
+#, elixir-autogen, elixir-format
+msgid "The task could not be found with your Plane account."
+msgstr "No se encontró la tarea con tu cuenta de Plane."
+
+#: lib/switchboard_web/live/signoffs_live.ex:328
+#, elixir-autogen, elixir-format
+msgid "The task scope changed. Review it before sending again."
+msgstr "El alcance de la tarea cambió. Revísalo antes de volver a enviar la solicitud."
+
+#: lib/switchboard_web/live/signoffs_live.ex:355
+#, elixir-autogen, elixir-format
+msgid "The task scope could not be loaded. Try again shortly."
+msgstr "No se pudo cargar el alcance de la tarea. Vuelve a intentarlo en breve."
+
+#: lib/switchboard_web/live/signoffs_live.ex:336
+#, elixir-autogen, elixir-format
+msgid "Too many requests. Try again shortly."
+msgstr "Demasiadas solicitudes. Vuelve a intentarlo en breve."
+
+#: lib/switchboard_web/live/signoffs_live.ex:334
+#, elixir-autogen, elixir-format
+msgid "Use up to 5,000 characters per document field."
+msgstr "Usa hasta 5000 caracteres por campo del documento."

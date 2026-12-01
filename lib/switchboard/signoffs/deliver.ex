@@ -68,10 +68,21 @@ defmodule Switchboard.Signoffs.Deliver do
   defp requested_comment(signoff, {:error, reason}, _item),
     do: Signoffs.deliver_once(signoff, "request_comment", fn -> {:skip, reason} end)
 
+  defp resolution(%{status: "expired"} = signoff, _scope, item, plane, labels),
+    do: [apply_label(signoff, plane, item, labels)]
+
   defp resolution(signoff, scope, item, plane, labels) do
     comment =
       Signoffs.deliver_once(signoff, signoff.status <> "_comment", fn ->
-        with_credential(plane, &Plane.comment(&1, item, plane_message(signoff)))
+        with_credential(plane, fn cred ->
+          links =
+            Enum.reject(
+              [{"Signed PDF", signoff.document_url}, {"Audit log", signoff.audit_log_url}],
+              fn {_label, url} -> is_nil(url) end
+            )
+
+          Plane.comment(cred, item, plane_message(signoff), links)
+        end)
       end)
 
     label = apply_label(signoff, plane, item, labels)
@@ -96,17 +107,20 @@ defmodule Switchboard.Signoffs.Deliver do
           Repo.transact(fn ->
             Signoffs.lock_task("labels:" <> signoff.task_id)
 
-            latest? =
-              not Repo.exists?(
+            latest =
+              Repo.one(
                 from(s in Signoff,
                   where:
-                    s.task_id == ^signoff.task_id and s.scope_version > ^signoff.scope_version and
-                      s.status in ["signed", "changes_requested", "rejected", "expired"]
+                    s.task_id == ^signoff.task_id and
+                      s.status in ["signed", "changes_requested", "rejected", "expired"],
+                  order_by: [desc: s.scope_version],
+                  limit: 1,
+                  select: {s.id, s.status}
                 )
               )
 
             result =
-              with true <- latest? || {:skip, :newer_outcome},
+              with true <- latest == {signoff.id, signoff.status} || {:skip, :newer_outcome},
                    {:ok, current} <- Plane.fresh_item(cred, signoff.task_id),
                    true <- current["id"] == item["id"] || {:skip, :task_changed} do
                 Plane.set_outcome_label(cred, current, name, Map.values(labels))
@@ -132,16 +146,10 @@ defmodule Switchboard.Signoffs.Deliver do
     headline =
       "Sign-off for scope v#{signoff.scope_version}: #{signoff.decision || signoff.status}."
 
-    [
-      headline,
-      if(signoff.decision_comment,
-        do: "Signer comment: " <> Markdown.truncate(signoff.decision_comment, 4_000)
-      ),
-      if(signoff.document_url, do: "Signed PDF: " <> signoff.document_url),
-      if(signoff.audit_log_url, do: "Audit log: " <> signoff.audit_log_url)
-    ]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join("\n\n")
+    if signoff.decision_comment,
+      do:
+        headline <> "\n\nSigner comment: " <> Markdown.truncate(signoff.decision_comment, 4_000),
+      else: headline
   end
 
   defp dm_message(signoff) do
@@ -158,9 +166,6 @@ defmodule Switchboard.Signoffs.Deliver do
 
         %{status: "rejected"} ->
           gettext("The signer rejected the scope.")
-
-        %{status: "expired"} ->
-          gettext("The signature request expired.")
 
         %{status: "cancelled"} ->
           gettext("The signature request was cancelled.")

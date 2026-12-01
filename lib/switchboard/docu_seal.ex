@@ -35,7 +35,7 @@ defmodule Switchboard.DocuSeal do
          {:ok, _key} <- Connections.docuseal_credential(),
          true <- Connections.docuseal_webhook_configured?(),
          header when is_binary(header) <- config[:webhook_header],
-         true <- header =~ ~r/^[A-Za-z0-9][A-Za-z0-9-]*$/,
+         true <- header =~ ~r/\A[A-Za-z0-9][A-Za-z0-9-]*\z/,
          {:ok, template_id} <- positive_id(config[:template_id]),
          {:ok, field_map} <- field_map(config[:field_map]),
          {:ok, expiry_days} <- positive_id(expiry_days(config[:expiry_days])) do
@@ -78,7 +78,11 @@ defmodule Switchboard.DocuSeal do
             )
           end)
 
+        signature? =
+          Enum.any?(own_fields, &(&1["type"] == "signature" and match?([_ | _], &1["areas"])))
+
         if is_nil(template["archived_at"]) and not is_nil(nonempty(role)) and prefill? and
+             signature? and
              Enum.all?(~w(decision decision_comment), fn key ->
                Enum.any?(own_fields, &(&1["name"] == settings.field_map[key]))
              end) do

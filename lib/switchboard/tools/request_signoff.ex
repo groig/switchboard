@@ -109,7 +109,8 @@ defmodule Switchboard.Tools.RequestSignoff do
     do: "Document details must be at most 5,000 characters per field."
 
   defp message({:docuseal, :invalid_template}),
-    do: "DocuSeal's configured template must have one signer and all mapped fields."
+    do:
+      "DocuSeal's configured template must have one signer, a signature field and all mapped fields."
 
   defp message({:docuseal, reason}), do: problem(:docuseal, reason)
   defp message({:plane, reason}), do: problem(:plane, reason)

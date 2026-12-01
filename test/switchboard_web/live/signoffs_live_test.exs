@@ -1,0 +1,131 @@
+defmodule SwitchboardWeb.SignoffsLiveTest do
+  use SwitchboardWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+  import Switchboard.UpstreamStubs
+
+  alias Switchboard.{Audit, Controls, DocuSeal, Repo, Scope}
+  alias Switchboard.Signoffs.{ScopeText, Signoff}
+
+  defp task_path, do: ~p"/signoffs/new?task=PROJ-123"
+
+  setup do
+    user = user_fixture() |> Ecto.Changeset.change(locale: "en") |> Repo.update!() |> link_all()
+    stub()
+    %{user: user}
+  end
+
+  test "sign-in is required for the list and the request page", %{conn: conn} do
+    for path <- [~p"/signoffs", task_path()] do
+      assert {:error, {:redirect, %{to: "/"}}} = live(conn, path)
+    end
+  end
+
+  test "the request page presents scope, sends edited details and lists only the user's sign-offs",
+       %{conn: conn, user: user} do
+    conn = log_in_user(conn, user)
+    other = user_fixture()
+
+    theirs =
+      Repo.insert!(%Signoff{
+        task_id: "PROJ-123",
+        task_project: "PROJ",
+        task_url: "https://plane.example.com/example/browse/PROJ-123/",
+        requested_by_id: other.id,
+        signer_email: "another@example.com",
+        scope_version: 1,
+        scope_hash: String.duplicate("a", 64),
+        expires_at: DateTime.add(DateTime.utc_now(), 2, :day)
+      })
+
+    assert {:ok, view, _} = live(conn, task_path())
+    render_async(view)
+
+    assert has_element?(view, "#signoff-scope", "Add CSV export.")
+
+    assert has_element?(
+             view,
+             "#signoff-hash",
+             signoff_item() |> ScopeText.canonical() |> ScopeText.hash()
+           )
+
+    assert has_element?(
+             view,
+             "#signoff-request-form textarea[name='signoff[summary]']",
+             "Add CSV export."
+           )
+
+    assert has_element?(
+             view,
+             "#signoff-request-form input[name='signoff[signer_email]']:not([value])"
+           )
+
+    assert {:ok, list, _} =
+             view
+             |> form("#signoff-request-form",
+               signoff: %{
+                 signer_email: "requester@example.com",
+                 signer_name: "Requester",
+                 summary: "Export invoice rows.",
+                 criteria: "Include one row per invoice."
+               }
+             )
+             |> render_submit()
+             |> follow_redirect(conn, ~p"/signoffs")
+
+    mine = Repo.get_by!(Signoff, requested_by_id: user.id)
+    assert has_element?(list, "#signoffs-#{mine.id}")
+    refute has_element?(list, "#signoffs-#{theirs.id}")
+
+    assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _,
+                     %{"submitters" => [signer]}}
+
+    fields = Map.new(signer["fields"], &{&1["name"], &1["default_value"]})
+    assert fields["summary"] == "Export invoice rows."
+    assert fields["criteria"] == "Include one row per invoice."
+
+    assert [%{action: "signoff.requested", args: %{"task_id" => "PROJ-123"}}] =
+             Audit.list(%{user_id: user.id, action: "signoff.requested"})
+  end
+
+  test "a scope edit during review refreshes the preview without sending", %{
+    conn: conn,
+    user: user
+  } do
+    assert {:ok, view, _} = live(log_in_user(conn, user), task_path())
+    render_async(view)
+    changed = Map.put(signoff_item(), "description_html", "<p>Updated scope.</p>")
+    stub(%{"plane.test" => fn conn -> Req.Test.json(conn, changed) end})
+
+    view
+    |> form("#signoff-request-form", signoff: %{signer_email: "requester@example.com"})
+    |> render_submit()
+
+    render_async(view)
+    assert has_element?(view, "#signoff-error", "The task scope changed")
+    assert has_element?(view, "#signoff-scope", "Updated scope.")
+    assert Repo.all(Signoff) == []
+    refute_received {:upstream_write, _, _, _, _, _}
+  end
+
+  test "read-only mode blocks even a forged request event", %{conn: conn, user: user} do
+    admin = %{user_fixture() | admin: true} |> Scope.for_user()
+    assert {:ok, _} = Controls.update_global(admin, %{read_only: true})
+    assert {:ok, view, _} = live(log_in_user(conn, user), task_path())
+    render_async(view)
+    assert has_element?(view, "#signoff-send[disabled]")
+    render_submit(view, "request", %{"signoff" => %{"signer_email" => "requester@example.com"}})
+    assert Repo.all(Signoff) == []
+    refute_received {:upstream_write, _, _, _, _, _}
+  end
+
+  test "unconfigured sign-offs offer no submit action", %{conn: conn, user: user} do
+    config = Application.fetch_env!(:switchboard, DocuSeal)
+    Application.delete_env(:switchboard, DocuSeal)
+    on_exit(fn -> Application.put_env(:switchboard, DocuSeal, config) end)
+
+    assert {:ok, view, _} = live(log_in_user(conn, user), task_path())
+    assert has_element?(view, "#signoffs-unavailable")
+    refute has_element?(view, "#signoff-request-form")
+  end
+end

@@ -81,6 +81,8 @@ defmodule SwitchboardWeb.Router do
       live "/clients", ClientsLive, :index
       live "/activity", ActivityLive, :index
       live "/watches", WatchesLive, :index
+      live "/signoffs", SignoffsLive, :index
+      live "/signoffs/new", SignoffsLive, :new
       live "/profile", ProfileLive, :index
     end
   end

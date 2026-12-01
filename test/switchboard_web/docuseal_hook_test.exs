@@ -16,7 +16,7 @@ defmodule SwitchboardWeb.DocusealHookTest do
   @plane_item "/api/v1/workspaces/acme/projects/p-proj/work-items/i-123/"
 
   setup do
-    user = user_fixture(%{locale: "en"}) |> link_all()
+    user = user_fixture() |> link_all()
 
     Repo.insert!(%Connection{
       user_id: user.id,
@@ -92,8 +92,8 @@ defmodule SwitchboardWeb.DocusealHookTest do
     assert credentials["x-api-key"] == "plane-key-#{scope.user.id}"
     assert html =~ "Approved"
     assert html =~ "Review complete."
-    assert html =~ "https://sign.example.com/file/signed.pdf"
-    assert html =~ "https://sign.example.com/file/audit.pdf"
+    assert html =~ ~s(href="https://sign.example.com/file/signed.pdf")
+    assert html =~ ~s(href="https://sign.example.com/file/audit.pdf")
 
     assert_received {:upstream_write, "plane.test", "PATCH", @plane_item, ^credentials,
                      %{"labels" => ["existing-label", "signed-label"]}}
@@ -105,7 +105,7 @@ defmodule SwitchboardWeb.DocusealHookTest do
                      %{"x-auth-token" => "requester-chat-key"},
                      %{"roomId" => "dm-requester", "text" => message}}
 
-    assert message =~ "approved the scope"
+    assert message =~ "aprobó el alcance"
     refute_received {:upstream_write, _, _, _, _, _}
 
     stub(%{

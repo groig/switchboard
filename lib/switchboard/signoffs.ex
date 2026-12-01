@@ -149,8 +149,7 @@ defmodule Switchboard.Signoffs do
   defp values(preview, args) do
     details =
       Map.new(preview.defaults, fn {key, fallback} ->
-        value = trim(args[key])
-        {key, if(value == "", do: fallback, else: value)}
+        {key, if(Map.has_key?(args, key), do: trim(args[key]), else: fallback)}
       end)
 
     if Enum.all?(details, fn {_key, text} -> String.length(text) <= @max_detail_length end) do

@@ -312,6 +312,14 @@ defmodule SwitchboardWeb.Layouts do
           {gettext("My watches")}
         </.nav_item>
         <.nav_item
+          :if={Switchboard.Signoffs.enabled?()}
+          navigate={~p"/signoffs"}
+          icon="hero-clipboard-document-check"
+          active={@active == :signoffs}
+        >
+          {gettext("Sign-offs")}
+        </.nav_item>
+        <.nav_item
           navigate={~p"/profile"}
           icon="hero-cog-6-tooth"
           active={@active == :profile}

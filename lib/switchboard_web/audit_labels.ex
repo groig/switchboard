@@ -21,6 +21,7 @@ defmodule SwitchboardWeb.AuditLabels do
   def action("oauth.token_failed"), do: gettext("A client's token request failed")
   def action("client.removed_stale"), do: gettext("Removed stale clients")
   def action("watch.cancelled"), do: gettext("Cancelled a watch")
+  def action("signoff.requested"), do: gettext("Requested a scope sign-off")
   def action("admin.controls_updated"), do: gettext("Changed global controls")
   def action("admin.tool_updated"), do: gettext("Changed a tool's controls")
   def action("admin.tool_reset"), do: gettext("Reset a tool's controls")

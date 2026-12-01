@@ -97,7 +97,7 @@ defmodule Switchboard.Signoffs.Refresh do
            signoff.submission_id in [nil, submission["id"]] ||
              {:error, :unexpected_submission_id},
          {:ok, outcome} <- Submission.outcome(submission, signer, fields, signoff.expires_at, now),
-         :ok <- check_binding(signoff, fields, outcome) do
+         :ok <- check_binding(signoff, signer, fields, outcome) do
       changes =
         if transition?(signoff, outcome),
           do: outcome,
@@ -160,10 +160,11 @@ defmodule Switchboard.Signoffs.Refresh do
     end
   end
 
-  defp check_binding(%{scope_text: nil}, _fields, _outcome), do: :ok
+  defp check_binding(%{scope_text: nil}, _signer, _fields, _outcome), do: :ok
 
-  defp check_binding(signoff, fields, %{signed_at: %DateTime{}}) do
+  defp check_binding(signoff, signer, fields, %{signed_at: %DateTime{}}) do
     if Signoffs.task_id(fields["task_id"]) == {:ok, signoff.task_id} and
+         String.downcase(signer["email"]) == String.downcase(signoff.signer_email) and
          Submission.scope_hash(fields["hash"]) == signoff.scope_hash and
          Submission.document_version(fields["version"]) == signoff.scope_version do
       :ok
@@ -172,7 +173,7 @@ defmodule Switchboard.Signoffs.Refresh do
     end
   end
 
-  defp check_binding(_signoff, _fields, _outcome), do: :ok
+  defp check_binding(_signoff, _signer, _fields, _outcome), do: :ok
 
   defp manual_binding(%{signed_at: %DateTime{}} = changes, %{scope_text: nil}, fields) do
     Map.merge(changes, %{
@@ -193,8 +194,12 @@ defmodule Switchboard.Signoffs.Refresh do
   defp transition?(_signoff, _outcome), do: false
 
   defp manual_expiry(submission, days, now) do
-    Submission.timestamp(submission["expire_at"]) ||
-      DateTime.add(Submission.timestamp(submission["created_at"]) || now, days, :day)
+    deadline = DateTime.add(Submission.timestamp(submission["created_at"]) || now, days, :day)
+
+    case Submission.timestamp(submission["expire_at"]) do
+      %DateTime{} = earlier -> Enum.min([earlier, deadline], DateTime)
+      nil -> deadline
+    end
   end
 
   defp put_event(changes, nil), do: changes
