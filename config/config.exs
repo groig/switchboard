@@ -44,7 +44,7 @@ config :switchboard, Switchboard.Watches, max_active: 20
 config :switchboard, Oban,
   engine: Oban.Engines.Basic,
   repo: Switchboard.Repo,
-  queues: [default: 5, watches: 5],
+  queues: [default: 5, watches: 5, signoffs: 3],
   plugins: [
     {Oban.Plugins.Pruner, max_age: 7 * 24 * 60 * 60},
     {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(30)},
@@ -52,7 +52,8 @@ config :switchboard, Oban,
      crontab: [
        {"23 3 * * *", Switchboard.Audit.Prune},
        # Watches: expiry, recovery, the shared releases feed, Plane task polls.
-       {"* * * * *", Switchboard.Watches.Sweep}
+       {"* * * * *", Switchboard.Watches.Sweep},
+       {"*/5 * * * *", Switchboard.Signoffs.Reconcile}
      ]}
   ]
 

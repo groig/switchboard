@@ -38,7 +38,7 @@ defmodule Switchboard.DocuSeal do
          true <- header =~ ~r/^[A-Za-z0-9][A-Za-z0-9-]*$/,
          {:ok, template_id} <- positive_id(config[:template_id]),
          {:ok, field_map} <- field_map(config[:field_map]),
-         {:ok, expiry_days} <- positive_id(config[:expiry_days] || 14) do
+         {:ok, expiry_days} <- positive_id(expiry_days(config[:expiry_days])) do
       overrides = config[:labels] || %{}
 
       labels =
@@ -62,10 +62,12 @@ defmodule Switchboard.DocuSeal do
   @doc "Checks the configured template and returns its sole signer role."
   def signer_role(settings) do
     case request(url: "/api/templates/#{settings.template_id}") do
-      {:ok, %{"id" => id, "submitters" => [role], "fields" => fields} = template}
-      when id == settings.template_id and is_list(fields) ->
+      {:ok,
+       %{"id" => id, "submitters" => [%{"uuid" => role_id, "name" => role}], "fields" => fields} =
+           template}
+      when id == settings.template_id and is_binary(role_id) and is_list(fields) ->
         own_fields =
-          for %{"submitter_uuid" => uuid} = field <- fields, uuid == role["uuid"], do: field
+          for %{"submitter_uuid" => ^role_id} = field <- fields, do: field
 
         prefill? =
           Enum.all?(@prefill_keys, fn key ->
@@ -76,11 +78,11 @@ defmodule Switchboard.DocuSeal do
             )
           end)
 
-        if ((is_nil(template["archived_at"]) and nonempty(role["name"])) && prefill?) and
+        if is_nil(template["archived_at"]) and not is_nil(nonempty(role)) and prefill? and
              Enum.all?(~w(decision decision_comment), fn key ->
                Enum.any?(own_fields, &(&1["name"] == settings.field_map[key]))
              end) do
-          {:ok, role["name"]}
+          {:ok, role}
         else
           {:error, :invalid_template}
         end
@@ -198,7 +200,10 @@ defmodule Switchboard.DocuSeal do
   end
 
   defp field_map(map) when is_map(map) do
-    fields = Map.take(map, @field_keys)
+    fields =
+      %{"decision" => "Decision", "decision_comment" => "Decision comment"}
+      |> Map.merge(Map.take(map, @field_keys))
+
     values = Map.values(fields)
 
     if map_size(fields) == length(@field_keys) and Enum.all?(values, &nonempty/1) and
@@ -210,6 +215,9 @@ defmodule Switchboard.DocuSeal do
   end
 
   defp field_map(_), do: {:error, :not_configured}
+
+  defp expiry_days(value) when value in [nil, ""], do: 14
+  defp expiry_days(value), do: value
 
   defp nonempty(value) when is_binary(value), do: value |> String.trim() |> reject_empty()
   defp nonempty(_), do: nil

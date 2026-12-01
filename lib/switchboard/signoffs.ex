@@ -4,7 +4,7 @@ defmodule Switchboard.Signoffs do
   import Ecto.Query
 
   alias Switchboard.{Audit, Controls, DocuSeal, Plane, RateLimit, Repo, Scope, Upstreams}
-  alias Switchboard.Signoffs.{ScopeText, Signoff}
+  alias Switchboard.Signoffs.{Deliver, ScopeText, Signoff}
   alias Switchboard.Tools.RequestSignoff
 
   @request_action "signoff.requested"
@@ -250,11 +250,23 @@ defmodule Switchboard.Signoffs do
   defp refused?({:status, status}) when status in [400, 405, 415, 422], do: true
   defp refused?(_), do: false
 
-  def attach(signoff, submission_id) do
-    from(s in Signoff, where: s.id == ^signoff.id and is_nil(s.submission_id))
-    |> Repo.update_all(set: [submission_id: submission_id, updated_at: DateTime.utc_now()])
+  defp attach(signoff, submission_id) do
+    {:ok, updated} =
+      Repo.transact(fn ->
+        current = Repo.one!(from(s in Signoff, where: s.id == ^signoff.id, lock: "FOR UPDATE"))
 
-    Repo.get!(Signoff, signoff.id)
+        updated =
+          if is_nil(current.submission_id) do
+            current |> Ecto.Changeset.change(submission_id: submission_id) |> Repo.update!()
+          else
+            current
+          end
+
+        Oban.insert!(Deliver.new_for(updated, "requested"))
+        {:ok, updated}
+      end)
+
+    updated
   end
 
   def request_comment(%Signoff{} = signoff, cred, item) do
@@ -277,7 +289,9 @@ defmodule Switchboard.Signoffs do
     query = from(s in Signoff, where: s.id == ^id)
 
     {n, _} =
-      from(s in query, where: is_nil(fragment("? ->> ?", s.deliveries, ^key)))
+      from(s in query,
+        where: fragment("coalesce(? ->> ?, 'retry') = 'retry'", s.deliveries, ^key)
+      )
       |> set_delivery(key, "sending")
 
     if n == 1 do
@@ -289,6 +303,18 @@ defmodule Switchboard.Signoffs do
         {:skip, reason} ->
           set_delivery(query, key, "skipped:#{reason}")
           :ok
+
+        {:error, reason} when reason in [:unauthorized, :forbidden, :not_found] ->
+          set_delivery(query, key, "skipped:#{reason}")
+          {:error, reason}
+
+        {:error, reason} when reason in [:rate_limited, :busy, :circuit_open] ->
+          set_delivery(query, key, "retry")
+          {:retry, reason}
+
+        {:error, {:rate_limited, _} = reason} ->
+          set_delivery(query, key, "retry")
+          {:retry, reason}
 
         {:error, reason} ->
           set_delivery(query, key, "failed:#{delivery_reason(reason)}")

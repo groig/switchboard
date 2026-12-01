@@ -385,6 +385,42 @@ defmodule Switchboard.Plane do
     |> tap(fn _ -> forget_item(cred, identifier(item), item) end)
   end
 
+  @doc "Replaces the named outcome labels while preserving the item's other Plane labels."
+  def set_outcome_label(cred, item, name, outcome_names) do
+    with {:ok, %{"results" => labels}} when is_list(labels) <-
+           get(cred, ws_path("/projects/#{item["project"]}/labels/"), per_page: 100),
+         %{"id" => label_id} when is_binary(label_id) <- Enum.find(labels, &(&1["name"] == name)),
+         existing when is_list(existing) <- item["labels"],
+         {:ok, existing_ids} <- label_ids(existing) do
+      other_ids = for label <- labels, label["name"] in outcome_names, do: label["id"]
+      desired = Enum.uniq((existing_ids -- other_ids) ++ [label_id])
+
+      if Enum.sort(desired) == Enum.sort(existing_ids) do
+        {:ok, :unchanged}
+      else
+        cred
+        |> write(:patch, ws_path("/projects/#{item["project"]}/work-items/#{item["id"]}/"), %{
+          "labels" => desired
+        })
+        |> tap(fn _ -> forget_item(cred, identifier(item), item) end)
+      end
+    else
+      nil -> {:skip, :label_unavailable}
+      {:error, _} = error -> error
+      _ -> {:skip, :label_unavailable}
+    end
+  end
+
+  defp label_ids(labels) do
+    ids =
+      Enum.map(labels, fn
+        %{"id" => id} -> id
+        id -> id
+      end)
+
+    if Enum.all?(ids, &is_binary/1), do: {:ok, ids}, else: {:skip, :label_unavailable}
+  end
+
   # fresh_item/2 stores the identifier it was asked for.
   defp identifier(item), do: item["_identifier"] || ""
 

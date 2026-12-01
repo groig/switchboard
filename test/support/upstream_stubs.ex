@@ -185,6 +185,17 @@ defmodule Switchboard.UpstreamStubs do
 
   defp plane(conn, @ws <> "/work-items/PROJ-123/"), do: Req.Test.json(conn, signoff_item())
 
+  defp plane(conn, @ws <> "/projects/p-proj/labels/") do
+    Req.Test.json(conn, %{
+      "results" => [
+        %{"id" => "signed-label", "name" => "Signed by requester"},
+        %{"id" => "changes-label", "name" => "Changes requested"},
+        %{"id" => "rejected-label", "name" => "Signature rejected"},
+        %{"id" => "expired-label", "name" => "Signature not answered"}
+      ]
+    })
+  end
+
   # DEMO-20 has screenshots; each asset id below answers differently (see plane_asset/2).
   defp plane(conn, @ws <> "/work-items/DEMO-20/") do
     Req.Test.json(conn, %{
@@ -936,6 +947,9 @@ defmodule Switchboard.UpstreamStubs do
   defp plane_write(conn, @ws <> "/projects/p-proj/work-items/i-123/comments/"),
     do: conn |> put_status(201) |> Req.Test.json(%{"id" => "c-signoff"})
 
+  defp plane_write(conn, @ws <> "/projects/p-proj/work-items/i-123/"),
+    do: Req.Test.json(conn, %{"id" => "i-123", "labels" => conn.private.json_body["labels"]})
+
   # Argus writes.
   defp argus_write(conn, "/api/v1/projects/demo-api/issues/7/" <> action)
        when action in ["resolve", "ignore"],
@@ -987,10 +1001,19 @@ defmodule Switchboard.UpstreamStubs do
     end
   end
 
+  defp chat(conn, "GET", "/api/v1/me") do
+    [id] = get_req_header(conn, "x-user-id")
+    Req.Test.json(conn, %{"_id" => id, "username" => "requester"})
+  end
+
   defp chat(conn, "POST", "/api/v1/im.create"),
     do:
       Req.Test.json(conn, %{
-        "room" => %{"_id" => "dm-" <> conn.private.json_body["username"]},
+        "room" => %{
+          "_id" => "dm-" <> conn.private.json_body["username"],
+          "t" => "d",
+          "usernames" => [conn.private.json_body["username"]]
+        },
         "success" => true
       })
 
@@ -1099,4 +1122,34 @@ defmodule Switchboard.UpstreamStubs do
 
   defp docuseal(%{method: "POST", request_path: "/api/submissions"} = conn),
     do: Req.Test.json(conn, [%{"id" => 19, "submission_id" => 801}])
+
+  def docuseal_submission(scope_hash, decision, attrs \\ %{}) do
+    %{
+      "id" => 801,
+      "template" => %{"id" => 42},
+      "status" => "completed",
+      "completed_at" => "2026-12-01T10:00:00Z",
+      "documents" => [
+        %{"name" => "Sign-off.pdf", "url" => "https://sign.example.com/file/signed.pdf"}
+      ],
+      "audit_log_url" => "https://sign.example.com/file/audit.pdf",
+      "submitters" => [
+        %{
+          "email" => "requester@example.com",
+          "name" => "Requester",
+          "values" =>
+            for {field, value} <- [
+                  {"task_id", "PROJ-123"},
+                  {"hash", scope_hash},
+                  {"version", "1"},
+                  {"decision", decision},
+                  {"decision_comment", "Review complete."}
+                ] do
+              %{"field" => field, "value" => value}
+            end
+        }
+      ]
+    }
+    |> Map.merge(attrs)
+  end
 end

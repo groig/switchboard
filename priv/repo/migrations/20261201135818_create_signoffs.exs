@@ -21,6 +21,7 @@ defmodule Switchboard.Repo.Migrations.CreateSignoffs do
       add :decision, :string
       add :decision_comment, :text
       add :signed_at, :utc_datetime_usec
+      add :resolved_at, :utc_datetime_usec
       add :document_url, :text
       add :audit_log_url, :text
       add :last_webhook_event_id, :string

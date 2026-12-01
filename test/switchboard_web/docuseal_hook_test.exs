@@ -1,0 +1,314 @@
+defmodule SwitchboardWeb.DocusealHookTest do
+  use SwitchboardWeb.ConnCase, async: false
+  use Oban.Testing, repo: Switchboard.Repo
+
+  import Ecto.Query
+  import Switchboard.OAuthFixtures
+  import Switchboard.UpstreamStubs
+
+  alias Switchboard.{DocuSeal, Repo, Scope, Signoffs}
+  alias Switchboard.Connections.Connection
+  alias Switchboard.Signoffs.{Deliver, Reconcile, Refresh, Signoff}
+
+  @args %{"id" => "PROJ-123", "signer_email" => "requester@example.com"}
+  @secret "docuseal-hook-secret"
+  @plane_comment "/api/v1/workspaces/acme/projects/p-proj/work-items/i-123/comments/"
+  @plane_item "/api/v1/workspaces/acme/projects/p-proj/work-items/i-123/"
+
+  setup do
+    user = user_fixture(%{locale: "en"}) |> link_all()
+
+    Repo.insert!(%Connection{
+      user_id: user.id,
+      system: "rocketchat",
+      secret: %{"token" => "requester-chat-key", "user_id" => "requester-chat-id"},
+      status: "ok"
+    })
+
+    stub()
+    %{scope: Scope.for_user(user)}
+  end
+
+  test "rejects missing, wrong, and repeated secret headers before parsing", %{conn: conn} do
+    assert response(hook(conn, "{invalid json", nil), 401)
+    assert response(hook(conn, "{invalid json", "wrong"), 401)
+
+    duplicate = %{
+      conn
+      | req_headers: [
+          {"x-signoff-secret", @secret},
+          {"x-signoff-secret", @secret} | conn.req_headers
+        ]
+    }
+
+    assert response(hook(duplicate, "{invalid json", nil), 401)
+    assert response(hook(conn, "{invalid json"), 400)
+    refute_enqueued(worker: Refresh)
+  end
+
+  test "the unconfigured endpoint and sweep do no work", %{conn: conn, scope: scope} do
+    _signoff = request(scope)
+    config = Application.fetch_env!(:switchboard, DocuSeal)
+    Application.delete_env(:switchboard, DocuSeal)
+    on_exit(fn -> Application.put_env(:switchboard, DocuSeal, config) end)
+
+    assert response(hook(conn, event("submission.completed", 801)), 503)
+    assert :ok = perform_job(Reconcile, %{})
+    refute_enqueued(worker: Refresh)
+  end
+
+  test "completed before form, a repeated event and a stale API response don't duplicate effects",
+       %{
+         conn: conn,
+         scope: scope
+       } do
+    signoff = request(scope)
+    test = self()
+
+    stub(%{
+      "sign.example.test" => fn conn ->
+        assert conn.request_path == "/api/submissions/801"
+        send(test, :refetched)
+        Req.Test.json(conn, docuseal_submission(signoff.scope_hash, "Approved"))
+      end
+    })
+
+    payload = event("submission.completed", 801, "completed-event")
+    assert response(hook(conn, payload), 202)
+    assert response(hook(conn, payload), 202)
+
+    for job <- all_enqueued(worker: Refresh) do
+      assert {:ok, %Signoff{status: "signed"}} = perform_job(Refresh, job.args)
+      assert_received :refetched
+    end
+
+    assert_enqueued(worker: Deliver, args: %{signoff_id: signoff.id, event: "signed"})
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "signed"})
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "signed"})
+
+    assert_received {:upstream_write, "plane.test", "POST", @plane_comment, credentials,
+                     %{"comment_html" => html}}
+
+    assert credentials["x-api-key"] == "plane-key-#{scope.user.id}"
+    assert html =~ "Approved"
+    assert html =~ "Review complete."
+    assert html =~ "https://sign.example.com/file/signed.pdf"
+    assert html =~ "https://sign.example.com/file/audit.pdf"
+
+    assert_received {:upstream_write, "plane.test", "PATCH", @plane_item, ^credentials,
+                     %{"labels" => ["existing-label", "signed-label"]}}
+
+    assert_received {:upstream_write, "chat.test", "POST", "/api/v1/im.create",
+                     %{"x-auth-token" => "requester-chat-key"}, %{"username" => "requester"}}
+
+    assert_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage",
+                     %{"x-auth-token" => "requester-chat-key"},
+                     %{"roomId" => "dm-requester", "text" => message}}
+
+    assert message =~ "approved the scope"
+    refute_received {:upstream_write, _, _, _, _, _}
+
+    stub(%{
+      "sign.example.test" => fn conn ->
+        assert conn.request_path == "/api/submissions/801"
+
+        Req.Test.json(
+          conn,
+          docuseal_submission(signoff.scope_hash, nil, %{"status" => "pending"})
+        )
+      end
+    })
+
+    form = event("form.completed", 801, "form-event")
+    assert response(hook(conn, form), 202)
+    [job] = all_enqueued(worker: Refresh, args: %{event_id: "form-event"})
+
+    assert {:ok, %Signoff{status: "signed", last_webhook_event_id: "form-event"}} =
+             perform_job(Refresh, job.args)
+
+    assert Repo.get!(Signoff, signoff.id).decision == "Approved"
+    assert length(all_enqueued(worker: Deliver, args: %{event: "signed"})) == 1
+  end
+
+  for {decision, status, label} <- [
+        {"Approved with changes", "changes_requested", "changes-label"},
+        {"Rejected", "rejected", "rejected-label"}
+      ] do
+    test "a completed #{decision} has a signature date and its own label", %{
+      conn: conn,
+      scope: scope
+    } do
+      signoff = request(scope)
+      stub_submission(docuseal_submission(signoff.scope_hash, unquote(decision)))
+
+      assert response(hook(conn, event("form.completed", 801)), 202)
+      [job] = all_enqueued(worker: Refresh)
+      assert {:ok, updated} = perform_job(Refresh, job.args)
+      assert updated.status == unquote(status)
+      assert updated.decision == unquote(decision)
+      assert updated.signed_at
+      assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: updated.status})
+
+      assert_received {:upstream_write, "plane.test", "PATCH", @plane_item, _,
+                       %{"labels" => ["existing-label", unquote(label)]}}
+    end
+  end
+
+  test "native decline records the API reason and skips writes when both keys are gone", %{
+    conn: conn,
+    scope: scope
+  } do
+    signoff = request(scope)
+
+    Repo.delete_all(
+      from(c in Connection,
+        where: c.user_id == ^scope.user.id and c.system in ["plane", "rocketchat"]
+      )
+    )
+
+    stub_submission(
+      docuseal_submission(signoff.scope_hash, nil, %{
+        "status" => "declined",
+        "submission_events" => [
+          %{"event_type" => "decline_form", "data" => %{"reason" => "Unavailable."}}
+        ]
+      })
+    )
+
+    assert response(hook(conn, event("form.declined", 801)), 202)
+    [job] = all_enqueued(worker: Refresh)
+    assert {:ok, updated} = perform_job(Refresh, job.args)
+    assert updated.decision == "Declined"
+    assert updated.decision_comment == "Unavailable."
+    assert is_nil(updated.signed_at)
+
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "rejected"})
+
+    assert Repo.get!(Signoff, signoff.id).deliveries == %{
+             "request_comment" => "sent",
+             "rejected_comment" => "skipped:not_connected",
+             "rejected_label" => "skipped:not_connected",
+             "rejected_dm" => "skipped:not_connected"
+           }
+
+    refute_received {:upstream_write, _, _, _, _, _}
+  end
+
+  test "imports a manual submission without sourcing credentials or an invented scope snapshot",
+       %{conn: conn} do
+    stub_submission(docuseal_submission(nil, "Rejected", %{"id" => 802}))
+    assert response(hook(conn, event("submission.completed", 802)), 202)
+    [job] = all_enqueued(worker: Refresh)
+    assert {:ok, manual} = perform_job(Refresh, job.args)
+    assert manual.task_id == "PROJ-123"
+    assert manual.submission_id == 802
+    assert manual.scope_version == 1
+    assert manual.status == "rejected"
+    assert manual.signed_at
+    assert is_nil(manual.scope_hash)
+    assert is_nil(manual.scope_text)
+    assert is_nil(manual.requested_by_id)
+    assert {:ok, %{id: same_id}} = perform_job(Refresh, job.args)
+    assert same_id == manual.id
+    refute_enqueued(worker: Deliver)
+    refute_received {:upstream_write, _, _, _, _, _}
+  end
+
+  test "reconciliation recovers a lost webhook", %{scope: scope} do
+    signoff = request(scope)
+    stub_submission(docuseal_submission(signoff.scope_hash, "Approved"))
+    assert :ok = perform_job(Reconcile, %{})
+    [job] = all_enqueued(worker: Refresh)
+    assert job.args == %{"signoff_id" => signoff.id}
+    assert {:ok, %Signoff{status: "signed"}} = perform_job(Refresh, job.args)
+    assert_enqueued(worker: Deliver, args: %{event: "signed"})
+  end
+
+  test "reconciliation expires unanswered requests and labels the task", %{scope: scope} do
+    signoff = request(scope)
+
+    signoff
+    |> Ecto.Changeset.change(expires_at: DateTime.add(DateTime.utc_now(), -1, :day))
+    |> Repo.update!()
+
+    stub_submission(docuseal_submission(signoff.scope_hash, nil, %{"status" => "pending"}))
+    assert :ok = perform_job(Reconcile, %{})
+    [job] = all_enqueued(worker: Refresh)
+    assert {:ok, %Signoff{status: "expired", signed_at: nil}} = perform_job(Refresh, job.args)
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "expired"})
+
+    assert_received {:upstream_write, "plane.test", "PATCH", @plane_item, _,
+                     %{"labels" => ["existing-label", "expired-label"]}}
+  end
+
+  test "recovers an ambiguous create by its external id without sending a second email", %{
+    scope: scope
+  } do
+    stub(%{
+      "sign.example.test" => fn
+        %{method: "POST"} = conn -> Req.Test.transport_error(conn, :timeout)
+        conn -> Req.Test.json(conn, docuseal_template())
+      end
+    })
+
+    assert {:ok, signoff, :send_unconfirmed} = Signoffs.request(scope, @args)
+    assert is_nil(signoff.submission_id)
+    assert {:ok, _, :pending} = Signoffs.request(scope, @args)
+    assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _, _}
+    refute_received {:upstream_write, _, _, _, _, _}
+
+    external = Signoffs.external_id(signoff)
+    response = docuseal_submission(signoff.scope_hash, "Approved")
+    [submitter] = response["submitters"]
+    response = Map.put(response, "submitters", [Map.put(submitter, "external_id", external)])
+
+    stub(%{
+      "sign.example.test" => fn
+        %{request_path: "/api/submitters"} = conn ->
+          assert URI.decode_query(conn.query_string)["external_id"] == external
+          Req.Test.json(conn, %{"data" => [%{"external_id" => external, "submission_id" => 801}]})
+
+        %{request_path: "/api/submissions/801"} = conn ->
+          Req.Test.json(conn, response)
+      end
+    })
+
+    assert {:ok, found} = perform_job(Refresh, %{signoff_id: signoff.id})
+    assert found.id == signoff.id
+    assert found.submission_id == 801
+    assert found.status == "signed"
+  end
+
+  defp request(scope) do
+    assert {:ok, signoff, :sent} = Signoffs.request(scope, @args)
+    assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _, _}
+    assert_received {:upstream_write, "plane.test", "POST", @plane_comment, _, _}
+    signoff
+  end
+
+  defp stub_submission(payload) do
+    stub(%{
+      "sign.example.test" => fn conn ->
+        assert conn.request_path == "/api/submissions/#{payload["id"]}"
+        Req.Test.json(conn, payload)
+      end
+    })
+  end
+
+  defp hook(conn, payload, secret \\ @secret) do
+    conn
+    |> put_req_header("content-type", "application/json")
+    |> then(fn conn ->
+      if secret, do: put_req_header(conn, "x-signoff-secret", secret), else: conn
+    end)
+    |> post("/hooks/docuseal", payload)
+  end
+
+  defp event(type, id, event_id \\ nil) do
+    # Form events carry a submitter id and a different submission id.
+    data =
+      if String.starts_with?(type, "form."), do: %{id: 19, submission_id: id}, else: %{id: id}
+
+    Jason.encode!(%{event_type: type, event_id: event_id, data: Map.put(data, :status, "bogus")})
+  end
+end

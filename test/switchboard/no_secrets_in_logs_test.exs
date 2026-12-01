@@ -13,6 +13,7 @@ defmodule Switchboard.NoSecretsInLogsTest do
     * Rocket.Chat writes as the person and as the bot user;
     * Rocket.Chat reads (`chat_inbox`, `chat_read`: message text is private too), watch
       notices, and the Forgejo webhook (its secret and signature);
+    * DocuSeal sign-off requests and webhook authentication;
     * team workflows, which read with every linked key (and a DM's text) in one run.
   """
   use SwitchboardWeb.ConnCase, async: false
@@ -422,6 +423,53 @@ defmodule Switchboard.NoSecretsInLogsTest do
 
     assert_clean(log)
     refute log =~ "bot-token"
+  end
+
+  test "DocuSeal keys, webhook secrets, and private signer arguments stay out of logs and audit",
+       %{conn: conn} do
+    config = Application.fetch_env!(:switchboard, Switchboard.DocuSeal)
+    api_key = secret("docuseal-api")
+    webhook_secret = secret("docuseal-hook")
+
+    Application.put_env(
+      :switchboard,
+      Switchboard.DocuSeal,
+      Keyword.merge(config, api_key: api_key, webhook_secret: webhook_secret)
+    )
+
+    on_exit(fn -> Application.put_env(:switchboard, Switchboard.DocuSeal, config) end)
+
+    scope = user_fixture() |> Switchboard.UpstreamStubs.link_all() |> Scope.for_user()
+    Switchboard.UpstreamStubs.stub()
+
+    log =
+      capture_log([level: :debug], fn ->
+        assert {:ok, _} =
+                 Tools.run(scope, "request_signoff", %{
+                   "id" => "PROJ-123",
+                   "signer_email" => secret("signer") <> "@example.com",
+                   "summary" => secret("summary")
+                 })
+
+        payload = Jason.encode!(%{event_type: "submission.completed", data: %{id: 801}})
+        conn = conn |> put_req_header("content-type", "application/json")
+
+        assert response(
+                 conn
+                 |> put_req_header("x-signoff-secret", webhook_secret)
+                 |> post("/hooks/docuseal", payload),
+                 202
+               )
+
+        assert response(
+                 conn
+                 |> put_req_header("x-signoff-secret", secret("bad-secret"))
+                 |> post("/hooks/docuseal", payload),
+                 401
+               )
+      end)
+
+    assert_clean(log)
   end
 
   test "workflows keep every key and the DMs they prefetch out" do

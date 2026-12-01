@@ -23,6 +23,7 @@ defmodule Switchboard.Signoffs.Signoff do
     field :decision, :string
     field :decision_comment, :string, redact: true
     field :signed_at, :utc_datetime_usec
+    field :resolved_at, :utc_datetime_usec
     field :document_url, :string, redact: true
     field :audit_log_url, :string, redact: true
     field :last_webhook_event_id, :string

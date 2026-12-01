@@ -91,6 +91,38 @@ defmodule Switchboard.RocketChat do
     end
   end
 
+  @doc "Posts to the authenticated person's own direct-message room, using their key."
+  def post_to_self(%{"user_id" => uid} = cred, text) do
+    headers = personal(cred)
+
+    with {:ok, %{"_id" => ^uid, "username" => username}} when is_binary(username) <-
+           request(headers, url: "/api/v1/me"),
+         :ok <- valid_name(username),
+         {:ok, %{"room" => %{"t" => "d"} = room}} <-
+           request(headers, method: :post, url: "/api/v1/im.create", json: %{username: username}),
+         true <- self_room?(room, uid, username),
+         room_id when is_binary(room_id) <- room["_id"] || room["rid"],
+         {:ok, %{"message" => _}} <-
+           request(headers,
+             method: :post,
+             url: "/api/v1/chat.postMessage",
+             json: %{roomId: room_id, text: text}
+           ) do
+      {:ok, :sent}
+    else
+      {:error, _} = error -> error
+      _ -> {:skip, :self_room_unavailable}
+    end
+  end
+
+  defp self_room?(%{"uids" => ids}, uid, _username) when is_list(ids),
+    do: Enum.uniq(ids) == [uid]
+
+  defp self_room?(%{"usernames" => names}, _uid, username) when is_list(names),
+    do: Enum.uniq(names) == [username]
+
+  defp self_room?(_room, _uid, _username), do: false
+
   defp resolve_target(headers, _cred, "@" <> username) do
     with :ok <- valid_name(username),
          {:ok, %{"room" => room}} <-

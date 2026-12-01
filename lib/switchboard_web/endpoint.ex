@@ -50,6 +50,7 @@ defmodule SwitchboardWeb.Endpoint do
 
   # Forgejo's webhook reads its raw body (HMAC), so it runs before the parsers.
   plug SwitchboardWeb.Plugs.ForgejoHook
+  plug SwitchboardWeb.Plugs.DocusealHook
 
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
