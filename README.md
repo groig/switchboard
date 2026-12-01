@@ -77,7 +77,7 @@ Production boot reports missing required settings together.
 | `ALLOWED_FORGEJO_ORGS` or `ALLOWED_FORGEJO_TEAMS` | At least one sign-in allowlist. Use comma-separated orgs or `Org/team` names |
 | `ADMIN_USERNAMES` | Comma-separated Forgejo usernames for administrators |
 | `PLANE_URL`, `PLANE_WORKSPACE`, `ARGUS_URL`, `OUTLINE_URL`, `ROCKETCHAT_URL` | Upstream base URLs and Plane workspace slug |
-| `ROCKETCHAT_BOT_USER_ID`, `ROCKETCHAT_BOT_TOKEN` | Bot identity and personal access token for `notify_me` and watch notices |
+| `ROCKETCHAT_BOT_USER_ID`, `ROCKETCHAT_BOT_TOKEN` | Bot identity and personal access token for `notify_me`, watch and sign-off notices |
 | `RELEASES_URL`, `RELEASES_TOKEN` | Releases feed endpoint and access token |
 
 | Optional for the app | Purpose |
@@ -138,14 +138,23 @@ proxy rules already let it through.
 ### DocuSeal sign-off pilot (optional)
 
 `request_signoff` and `/signoffs/new?task=PROJ-123` email a single signer about a Plane task.
-Add a line such as `Solicitante: Ana Pérez <ana@example.com>` to the task description to set the
-default signer. The label also accepts `Requester:`, and the value can be a bare email or a
+Add `Solicitante: Example Requester <ana@example.com>` to the task description to set the default
+signer. The label also accepts `Requester:`, and the value can be a bare email or a
 `mailto:` link. When different requester emails are listed, choose a signer explicitly.
 The web form prefills the requester and lets you edit both fields. In the tool, pass `signer_email`
 to choose a different signer. The Plane request comment records how the signer was chosen.
 The PDF names the task, its scope version and the SHA-256 of the frozen title and description.
 `task_status` shows the current requester, flags signers with a different email and compares each
-completed signature to the current Plane scope.
+completed signature to the current Plane scope. It also reports when an outcome label was
+unavailable in the task's project.
+
+By default, the PDF summary uses the description before the first section, excluding the
+requester line. Start each section with a label followed by a colon. Use `Criterios de aceptación`
+or `Acceptance criteria`, `Fuera de alcance` or `Out of scope`, and `Riesgos`,
+`Riesgos y efectos conocidos` or `Risks`. The 8 pt PDF fields have character budgets of 120 for
+title, 600 for summary, 900 for criteria, and 450 each for exclusions and risks. These limits
+also apply to supplied text. Shortened fields include a note in the section language that points
+readers to the full task. The hash covers the complete title and description.
 
 | Variable | Value |
 |---|---|
@@ -189,10 +198,10 @@ manual submissions and terminal events sooner. Keep the template and field mappi
 requests are pending. [DocuSeal API reference](https://www.docuseal.com/docs/api)
 
 Switchboard re-reads the submission on every supported webhook and checks pending submissions
-every five minutes. It posts the decision and document links to Plane using the requester's
-linked key, and sends a Rocket.Chat self-DM using their linked chat key. Rocket.Chat must allow
-direct messages to oneself. Manual submissions from this template are tracked when the task ID
-is filled in. For scope freshness, enter the corresponding hash and version on the document
+every five minutes. It posts the request and decision comments to Plane in the Switchboard
+requester's language using their linked Plane key. The Rocket.Chat bot sends the requester a
+direct message using the same recipient check as watch notices. Switchboard tracks manual
+submissions when the task ID is filled in. For scope freshness, enter the hash and version on the document
 before sending it. Manual submissions have no Switchboard requester to perform the follow-up writes.
 
 ## Publication checks

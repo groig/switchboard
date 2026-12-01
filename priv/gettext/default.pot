@@ -121,7 +121,7 @@ msgstr ""
 #: lib/switchboard_web/live/admin/health_live.ex:30
 #: lib/switchboard_web/live/admin/onboarding_live.ex:24
 #: lib/switchboard_web/live/admin/people_live.ex:50
-#: lib/switchboard_web/live/admin/stats_live.ex:80
+#: lib/switchboard_web/live/admin/stats_live.ex:83
 #, elixir-autogen, elixir-format
 msgid "Admin"
 msgstr ""
@@ -167,6 +167,7 @@ msgstr ""
 msgid "Approved a client"
 msgstr ""
 
+#: lib/switchboard/signoffs/deliver.ex:84
 #: lib/switchboard_web/components/layouts.ex:348
 #: lib/switchboard_web/live/admin/audit_live.ex:17
 #: lib/switchboard_web/live/admin/audit_live.ex:59
@@ -177,7 +178,7 @@ msgstr ""
 
 #: lib/switchboard_web/controllers/oauth_controller.ex:99
 #: lib/switchboard_web/controllers/oauth_controller.ex:119
-#: lib/switchboard_web/controllers/oauth_controller.ex:147
+#: lib/switchboard_web/controllers/oauth_controller.ex:148
 #: lib/switchboard_web/controllers/oauth_html/error.html.heex:4
 #, elixir-autogen, elixir-format
 msgid "Authorization error"
@@ -231,25 +232,25 @@ msgstr ""
 msgid "Check again"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:309
+#: lib/switchboard_web/live/clients_live.ex:314
 #, elixir-autogen, elixir-format
 msgid "Choose an expiry from the list."
 msgstr ""
 
 #: lib/switchboard_web/controllers/oauth_html/consent.html.heex:40
-#: lib/switchboard_web/live/admin/stats_live.ex:204
+#: lib/switchboard_web/live/admin/stats_live.ex:209
 #: lib/switchboard_web/live/clients_live.ex:66
 #, elixir-autogen, elixir-format
 msgid "Client"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:249
+#: lib/switchboard_web/live/clients_live.ex:250
 #, elixir-autogen, elixir-format
 msgid "Client disconnected."
 msgstr ""
 
 #: lib/switchboard_web/live/admin/people_live.ex:74
-#: lib/switchboard_web/live/admin/stats_live.ex:202
+#: lib/switchboard_web/live/admin/stats_live.ex:207
 #, elixir-autogen, elixir-format
 msgid "Clients"
 msgstr ""
@@ -449,7 +450,7 @@ msgid "Enabled"
 msgstr ""
 
 #: lib/switchboard_web/audit_labels.ex:32
-#: lib/switchboard_web/live/admin/stats_live.ex:142
+#: lib/switchboard_web/live/admin/stats_live.ex:147
 #, elixir-autogen, elixir-format
 msgid "Error"
 msgstr ""
@@ -511,7 +512,7 @@ msgstr ""
 msgid "General"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:307
+#: lib/switchboard_web/live/clients_live.ex:312
 #, elixir-autogen, elixir-format
 msgid "Give the token a name."
 msgstr ""
@@ -685,8 +686,8 @@ msgid "Nothing here yet"
 msgstr ""
 
 #: lib/switchboard_web/audit_labels.ex:31
-#: lib/switchboard_web/live/admin/stats_live.ex:142
-#: lib/switchboard_web/live/admin/stats_live.ex:165
+#: lib/switchboard_web/live/admin/stats_live.ex:147
+#: lib/switchboard_web/live/admin/stats_live.ex:170
 #, elixir-autogen, elixir-format
 msgid "OK"
 msgstr ""
@@ -695,14 +696,14 @@ msgstr ""
 #: lib/switchboard_web/live/admin/people_live.ex:16
 #: lib/switchboard_web/live/admin/people_live.ex:51
 #: lib/switchboard_web/live/admin/people_live.ex:53
-#: lib/switchboard_web/live/admin/stats_live.ex:204
+#: lib/switchboard_web/live/admin/stats_live.ex:209
 #, elixir-autogen, elixir-format
 msgid "People"
 msgstr ""
 
 #: lib/switchboard_web/live/admin/onboarding_live.ex:36
 #: lib/switchboard_web/live/admin/people_live.ex:62
-#: lib/switchboard_web/live/admin/stats_live.ex:182
+#: lib/switchboard_web/live/admin/stats_live.ex:187
 #, elixir-autogen, elixir-format
 msgid "Person"
 msgstr ""
@@ -910,7 +911,7 @@ msgstr ""
 msgid "Switchboard calls each system as you, with your own keys, stored encrypted on the server. Your agent never sees them."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:215
+#: lib/switchboard_web/live/admin/stats_live.ex:220
 #: lib/switchboard_web/live/profile_live.ex:53
 #, elixir-autogen, elixir-format
 msgid "System"
@@ -982,13 +983,13 @@ msgstr ""
 msgid "Time zone"
 msgstr ""
 
-#: lib/switchboard_web/components/layouts.ex:508
 #: lib/switchboard_web/components/layouts.ex:74
+#: lib/switchboard_web/components/layouts.ex:508
 #, elixir-autogen, elixir-format
 msgid "Toggle sidebar"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:274
+#: lib/switchboard_web/live/clients_live.ex:279
 #, elixir-autogen, elixir-format
 msgid "Token revoked."
 msgstr ""
@@ -999,8 +1000,8 @@ msgid "Tokens"
 msgstr ""
 
 #: lib/switchboard_web/live/admin/controls_live.ex:77
-#: lib/switchboard_web/live/admin/stats_live.ex:165
-#: lib/switchboard_web/live/admin/stats_live.ex:238
+#: lib/switchboard_web/live/admin/stats_live.ex:170
+#: lib/switchboard_web/live/admin/stats_live.ex:241
 #, elixir-autogen, elixir-format
 msgid "Tool"
 msgstr ""
@@ -1012,7 +1013,7 @@ msgstr ""
 
 #: lib/switchboard_web/live/activity_live.ex:68
 #: lib/switchboard_web/live/admin/audit_live.ex:83
-#: lib/switchboard_web/live/admin/stats_live.ex:321
+#: lib/switchboard_web/live/admin/stats_live.ex:324
 #, elixir-autogen, elixir-format
 msgid "Tool calls"
 msgstr ""
@@ -1034,9 +1035,9 @@ msgid "Up"
 msgstr ""
 
 #: lib/switchboard_web/components/layouts.ex:376
+#: lib/switchboard_web/live/admin/health_live.ex:9
 #: lib/switchboard_web/live/admin/health_live.ex:31
 #: lib/switchboard_web/live/admin/health_live.ex:44
-#: lib/switchboard_web/live/admin/health_live.ex:9
 #, elixir-autogen, elixir-format
 msgid "Upstream health"
 msgstr ""
@@ -1063,7 +1064,7 @@ msgstr ""
 msgid "Web"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:308
+#: lib/switchboard_web/live/clients_live.ex:313
 #, elixir-autogen, elixir-format
 msgid "You have too many tokens. Revoke one first."
 msgstr ""
@@ -1229,6 +1230,7 @@ msgstr ""
 msgid "Cancel this watch? No notice will be sent."
 msgstr ""
 
+#: lib/switchboard/signoffs/deliver.ex:189
 #: lib/switchboard_web/live/signoffs_live.ex:332
 #: lib/switchboard_web/live/watches_live.ex:128
 #, elixir-autogen, elixir-format
@@ -1575,9 +1577,9 @@ msgstr ""
 #: lib/switchboard_web/components/layouts.ex:280
 #: lib/switchboard_web/live/activity_live.ex:91
 #: lib/switchboard_web/live/connections_live.ex:54
-#: lib/switchboard_web/live/start_live.ex:102
 #: lib/switchboard_web/live/start_live.ex:23
 #: lib/switchboard_web/live/start_live.ex:99
+#: lib/switchboard_web/live/start_live.ex:102
 #, elixir-autogen, elixir-format
 msgid "Get started"
 msgstr ""
@@ -1607,7 +1609,7 @@ msgstr ""
 msgid "Last active"
 msgstr ""
 
-#: lib/switchboard/workflows/pickup.ex:51
+#: lib/switchboard/workflows/pickup.ex:56
 #, elixir-autogen, elixir-format
 msgid "Let's pick up DEMO-12"
 msgstr ""
@@ -1706,7 +1708,7 @@ msgstr ""
 msgid "Sign out and in again"
 msgstr ""
 
-#: lib/switchboard/workflows/pickup.ex:25
+#: lib/switchboard/workflows/pickup.ex:27
 #, elixir-autogen, elixir-format
 msgid "Start a task: what's asked, where the code goes, a branch name"
 msgstr ""
@@ -1782,7 +1784,7 @@ msgstr ""
 msgid "What to do now: at most 5 things, each with a reason"
 msgstr ""
 
-#: lib/switchboard/workflows/inbox.ex:47
+#: lib/switchboard/workflows/inbox.ex:48
 #, elixir-autogen, elixir-format
 msgid "What's waiting for me?"
 msgstr ""
@@ -1949,24 +1951,24 @@ msgid_plural "%{count} connections"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:554
+#: lib/switchboard_web/live/admin/stats_live.ex:575
 #, elixir-autogen, elixir-format
 msgid "%{count} person"
 msgid_plural "%{count} people"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:324
+#: lib/switchboard_web/live/admin/stats_live.ex:328
 #, elixir-autogen, elixir-format
 msgid "%{n} a day on average"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:224
+#: lib/switchboard_web/live/admin/stats_live.ex:228
 #, elixir-autogen, elixir-format
 msgid "%{share} of all calls"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:309
+#: lib/switchboard_web/live/admin/stats_live.ex:312
 #, elixir-autogen, elixir-format
 msgid "%{total} in total"
 msgstr ""
@@ -1996,52 +1998,52 @@ msgstr ""
 msgid "A client's token request failed"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:342
+#: lib/switchboard_web/live/admin/stats_live.ex:348
 #, elixir-autogen, elixir-format
 msgid "Actions taken"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:150
-#: lib/switchboard_web/live/admin/stats_live.ex:535
+#: lib/switchboard_web/live/admin/stats_live.ex:155
+#: lib/switchboard_web/live/admin/stats_live.ex:555
 #, elixir-autogen, elixir-format
 msgid "Active people per day"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:129
+#: lib/switchboard_web/live/admin/stats_live.ex:134
 #, elixir-autogen, elixir-format
 msgid "Anonymize"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:165
-#: lib/switchboard_web/live/admin/stats_live.ex:183
-#: lib/switchboard_web/live/admin/stats_live.ex:204
-#: lib/switchboard_web/live/admin/stats_live.ex:215
-#: lib/switchboard_web/live/admin/stats_live.ex:226
+#: lib/switchboard_web/live/admin/stats_live.ex:170
+#: lib/switchboard_web/live/admin/stats_live.ex:188
+#: lib/switchboard_web/live/admin/stats_live.ex:209
+#: lib/switchboard_web/live/admin/stats_live.ex:220
+#: lib/switchboard_web/live/admin/stats_live.ex:229
 #, elixir-autogen, elixir-format
 msgid "Calls"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:368
+#: lib/switchboard_web/live/admin/stats_live.ex:374
 #, elixir-autogen, elixir-format
 msgid "Compared with the previous period of the same length"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:238
+#: lib/switchboard_web/live/admin/stats_live.ex:241
 #, elixir-autogen, elixir-format
 msgid "Count"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:221
+#: lib/switchboard_web/live/admin/stats_live.ex:226
 #, elixir-autogen, elixir-format
 msgid "Cross-system calls"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:87
+#: lib/switchboard_web/live/admin/stats_live.ex:90
 #, elixir-autogen, elixir-format
 msgid "Data as of %{when}"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:184
+#: lib/switchboard_web/live/admin/stats_live.ex:189
 #, elixir-autogen, elixir-format
 msgid "Days"
 msgstr ""
@@ -2053,85 +2055,85 @@ msgid_plural "Disconnect the %{count} older connections of this client? The most
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:118
-#: lib/switchboard_web/live/admin/stats_live.ex:254
+#: lib/switchboard_web/live/admin/stats_live.ex:123
+#: lib/switchboard_web/live/admin/stats_live.ex:257
 #, elixir-autogen, elixir-format
 msgid "Exclude people"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:120
+#: lib/switchboard_web/live/admin/stats_live.ex:125
 #, elixir-autogen, elixir-format
 msgid "Excluding %{count} person"
 msgid_plural "Excluding %{count} people"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:226
+#: lib/switchboard_web/live/admin/stats_live.ex:229
 #, elixir-autogen, elixir-format
 msgid "Join or workflow"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:103
+#: lib/switchboard_web/live/admin/stats_live.ex:108
 #, elixir-autogen, elixir-format
 msgid "Last 30 days"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:108
+#: lib/switchboard_web/live/admin/stats_live.ex:113
 #, elixir-autogen, elixir-format
 msgid "Last 7 days"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:185
+#: lib/switchboard_web/live/admin/stats_live.ex:190
 #, elixir-autogen, elixir-format
 msgid "Last seen"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:256
+#: lib/switchboard_web/live/admin/stats_live.ex:259
 #, elixir-autogen, elixir-format
 msgid "Leave people out of every number on the page, e.g. whoever builds or tests Switchboard."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:186
+#: lib/switchboard_web/live/admin/stats_live.ex:191
 #, elixir-autogen, elixir-format
 msgid "Main client"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:165
+#: lib/switchboard_web/live/admin/stats_live.ex:170
 #, elixir-autogen, elixir-format
 msgid "Median"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:179
+#: lib/switchboard_web/live/admin/stats_live.ex:184
 #, elixir-autogen, elixir-format
 msgid "Most active people"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:163
+#: lib/switchboard_web/live/admin/stats_live.ex:168
 #, elixir-autogen, elixir-format
 msgid "Most used tools"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:246
+#: lib/switchboard_web/live/admin/stats_live.ex:249
 #, elixir-autogen, elixir-format
 msgid "No activity yet"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:653
+#: lib/switchboard_web/live/admin/stats_live.ex:678
 #, elixir-autogen, elixir-format
 msgid "Nothing yet"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:314
+#: lib/switchboard_web/live/admin/stats_live.ex:317
 #, elixir-autogen, elixir-format
 msgid "People active"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:303
+#: lib/switchboard_web/live/admin/stats_live.ex:306
 #, elixir-autogen, elixir-format
 msgid "People signed up"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:151
+#: lib/switchboard_web/live/admin/stats_live.ex:156
 #, elixir-autogen, elixir-format
 msgid "People with at least one call"
 msgstr ""
@@ -2141,12 +2143,12 @@ msgstr ""
 msgid "Read all my open tasks in one go and tell me where each one stands."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:238
+#: lib/switchboard_web/live/admin/stats_live.ex:241
 #, elixir-autogen, elixir-format
 msgid "Reason"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:686
+#: lib/switchboard_web/live/admin/stats_live.ex:711
 #, elixir-autogen, elixir-format
 msgid "Releases feed"
 msgstr ""
@@ -2158,7 +2160,7 @@ msgid_plural "Remove %{count} older"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/switchboard_web/live/clients_live.ex:263
+#: lib/switchboard_web/live/clients_live.ex:264
 #, elixir-autogen, elixir-format
 msgid "Removed %{count} older connection."
 msgid_plural "Removed %{count} older connections."
@@ -2170,27 +2172,27 @@ msgstr[1] ""
 msgid "Removed stale clients"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:226
+#: lib/switchboard_web/live/admin/stats_live.ex:229
 #, elixir-autogen, elixir-format
 msgid "Share"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:98
+#: lib/switchboard_web/live/admin/stats_live.ex:103
 #, elixir-autogen, elixir-format
 msgid "Since launch"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:328
+#: lib/switchboard_web/live/admin/stats_live.ex:334
 #, elixir-autogen, elixir-format
 msgid "Success rate"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:335
+#: lib/switchboard_web/live/admin/stats_live.ex:341
 #, elixir-autogen, elixir-format
 msgid "Systems connected"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:213
+#: lib/switchboard_web/live/admin/stats_live.ex:218
 #, elixir-autogen, elixir-format
 msgid "Systems touched"
 msgstr ""
@@ -2200,77 +2202,77 @@ msgstr ""
 msgid "The client registered itself again on each sign-in. Only the most recently used connection is likely still in use."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:247
+#: lib/switchboard_web/live/admin/stats_live.ex:250
 #, elixir-autogen, elixir-format
 msgid "The numbers appear once someone makes a tool call."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:141
-#: lib/switchboard_web/live/admin/stats_live.ex:489
+#: lib/switchboard_web/live/admin/stats_live.ex:146
+#: lib/switchboard_web/live/admin/stats_live.ex:497
 #, elixir-autogen, elixir-format
 msgid "Tool calls per day"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:235
+#: lib/switchboard_web/live/admin/stats_live.ex:238
 #, elixir-autogen, elixir-format
 msgid "Top error reasons"
 msgstr ""
 
 #: lib/switchboard_web/components/layouts.ex:369
 #: lib/switchboard_web/live/admin/stats_live.ex:20
-#: lib/switchboard_web/live/admin/stats_live.ex:81
 #: lib/switchboard_web/live/admin/stats_live.ex:84
+#: lib/switchboard_web/live/admin/stats_live.ex:87
 #, elixir-autogen, elixir-format
 msgid "Usage"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:44
+#: lib/switchboard_web/live/admin/stats_live.ex:47
 #, elixir-autogen, elixir-format
 msgid "User %{n}"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:317
+#: lib/switchboard_web/live/admin/stats_live.ex:320
 #, elixir-autogen, elixir-format
 msgid "at least one tool call"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:331
+#: lib/switchboard_web/live/admin/stats_live.ex:337
 #, elixir-autogen, elixir-format
 msgid "calls that answered OK"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:345
+#: lib/switchboard_web/live/admin/stats_live.ex:351
 #, elixir-autogen, elixir-format
 msgid "comments, state changes, messages"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:475
+#: lib/switchboard_web/live/admin/stats_live.ex:483
 #, elixir-autogen, elixir-format
 msgid "errors"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:90
+#: lib/switchboard_web/live/admin/stats_live.ex:95
 #, elixir-autogen, elixir-format
 msgid "from %{date}"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:337
-#: lib/switchboard_web/live/admin/stats_live.ex:391
+#: lib/switchboard_web/live/admin/stats_live.ex:343
+#: lib/switchboard_web/live/admin/stats_live.ex:399
 #, elixir-autogen, elixir-format
 msgid "new"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:338
+#: lib/switchboard_web/live/admin/stats_live.ex:344
 #, elixir-autogen, elixir-format
 msgid "no keys linked yet"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/stats_live.ex:308
+#: lib/switchboard_web/live/admin/stats_live.ex:311
 #, elixir-autogen, elixir-format
 msgid "since the first sign-in"
 msgstr ""
 
-#: lib/switchboard/signoffs/deliver.ex:174
+#: lib/switchboard/signoffs/deliver.ex:210
 #, elixir-autogen, elixir-format
 msgid "%{task}, scope v%{version}. %{message}\n%{url}"
 msgstr ""
@@ -2296,6 +2298,7 @@ msgstr ""
 msgid "An administrator has paused new sign-off requests."
 msgstr ""
 
+#: lib/switchboard/signoffs/deliver.ex:181
 #: lib/switchboard_web/live/signoffs_live.ex:327
 #, elixir-autogen, elixir-format
 msgid "Approved"
@@ -2306,11 +2309,13 @@ msgstr ""
 msgid "Awaiting send confirmation"
 msgstr ""
 
+#: lib/switchboard/signoffs/deliver.ex:186
 #: lib/switchboard_web/live/signoffs_live.ex:328
 #, elixir-autogen, elixir-format
 msgid "Changes requested"
 msgstr ""
 
+#: lib/switchboard/signoffs/deliver.ex:187
 #: lib/switchboard_web/live/signoffs_live.ex:329
 #, elixir-autogen, elixir-format
 msgid "Declined"
@@ -2382,6 +2387,7 @@ msgstr ""
 msgid "Plane task"
 msgstr ""
 
+#: lib/switchboard/signoffs/deliver.ex:188
 #: lib/switchboard_web/live/signoffs_live.ex:330
 #, elixir-autogen, elixir-format
 msgid "Rejected"
@@ -2484,27 +2490,27 @@ msgstr ""
 msgid "The DocuSeal template is missing a required field or signer role."
 msgstr ""
 
-#: lib/switchboard/signoffs/deliver.ex:159
+#: lib/switchboard/signoffs/deliver.ex:195
 #, elixir-autogen, elixir-format
 msgid "The requester approved the scope."
 msgstr ""
 
-#: lib/switchboard/signoffs/deliver.ex:171
+#: lib/switchboard/signoffs/deliver.ex:207
 #, elixir-autogen, elixir-format
 msgid "The signature request was cancelled."
 msgstr ""
 
-#: lib/switchboard/signoffs/deliver.ex:165
+#: lib/switchboard/signoffs/deliver.ex:201
 #, elixir-autogen, elixir-format
 msgid "The signer declined to sign the scope."
 msgstr ""
 
-#: lib/switchboard/signoffs/deliver.ex:168
+#: lib/switchboard/signoffs/deliver.ex:204
 #, elixir-autogen, elixir-format
 msgid "The signer rejected the scope."
 msgstr ""
 
-#: lib/switchboard/signoffs/deliver.ex:162
+#: lib/switchboard/signoffs/deliver.ex:198
 #, elixir-autogen, elixir-format
 msgid "The signer requested changes to the scope."
 msgstr ""
@@ -2547,4 +2553,49 @@ msgstr ""
 #: lib/switchboard_web/live/signoffs_live.ex:261
 #, elixir-autogen, elixir-format
 msgid "The task lists different requester emails. Keep one line like %{line}."
+msgstr ""
+
+#: lib/switchboard/signoffs.ex:358
+#, elixir-autogen, elixir-format
+msgid " (explicitly supplied)"
+msgstr ""
+
+#: lib/switchboard/signoffs.ex:356
+#, elixir-autogen, elixir-format
+msgid " (from the task's Solicitante line)"
+msgstr ""
+
+#: lib/switchboard/signoffs.ex:357
+#, elixir-autogen, elixir-format
+msgid " (signer differs from the task's Solicitante)"
+msgstr ""
+
+#: lib/switchboard/signoffs/deliver.ex:184
+#, elixir-autogen, elixir-format
+msgid "Approved with changes"
+msgstr ""
+
+#: lib/switchboard/signoffs/deliver.ex:166
+#, elixir-autogen, elixir-format
+msgid "Sign-off for scope v%{version} was recorded as %{decision}."
+msgstr ""
+
+#: lib/switchboard/signoffs.ex:344
+#, elixir-autogen, elixir-format
+msgid "Signature requested from %{who}%{source}, scope v%{version}, hash %{hash}."
+msgstr ""
+
+#: lib/switchboard/signoffs/deliver.ex:83
+#, elixir-autogen, elixir-format
+msgid "Signed PDF"
+msgstr ""
+
+#: lib/switchboard/signoffs/deliver.ex:175
+#, elixir-autogen, elixir-format
+msgid "Signer comment"
+msgstr ""
+
+#: lib/switchboard/signoffs/scope_text.ex:67
+#, elixir-autogen, elixir-format
+msgid "… (full text in the task)"
 msgstr ""

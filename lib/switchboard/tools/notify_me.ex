@@ -1,7 +1,7 @@
 defmodule Switchboard.Tools.NotifyMe do
   @moduledoc """
-  A Rocket.Chat direct message to the caller from the bot user. The only write that uses a service
-  credential, and it can only ever message the caller.
+  A Rocket.Chat direct message to the caller from the bot user. Watches and sign-offs reuse
+  its recipient check and notice formatting for their owners.
   """
   use Switchboard.Tools.Support
   use Gettext, backend: SwitchboardWeb.Gettext
@@ -111,7 +111,7 @@ defmodule Switchboard.Tools.NotifyMe do
   @doc "The notice text: the message without mentions, then the automatic-notice line."
   def notice(scope, text) do
     footer =
-      Gettext.with_locale(SwitchboardWeb.Gettext, scope.user.locale, fn ->
+      Gettext.with_locale(SwitchboardWeb.Gettext, scope.user.locale || "es", fn ->
         gettext("Automatic notice from Switchboard. Replies here aren't read.")
       end)
 

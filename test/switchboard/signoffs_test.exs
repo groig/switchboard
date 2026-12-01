@@ -25,6 +25,113 @@ defmodule Switchboard.SignoffsTest do
     assert ScopeText.hash(ScopeText.canonical(item)) =~ ~r/^[a-f0-9]{64}$/
   end
 
+  test "document defaults split Spanish paragraphs and lists and omit the requester" do
+    item = %{
+      "name" => "Export CSV",
+      "description_html" => """
+      <p>Exportar facturas.</p>
+      <ul><li><p>Solicitante: Example Requester &lt;ana@example.com&gt;</p></li></ul>
+      <p><strong>CRITERIOS DE ACEPTACIÓN:</strong> Exportar CSV</p>
+      <ol><li><p>Incluir el número.</p></li><li><p>Incluir la fecha.</p></li></ol>
+      <div>Fuera de alcance:</div><p>Exportar PDF.</p>
+      <p>RIESGOS Y EFECTOS CONOCIDOS: Exportaciones grandes.</p>
+      """
+    }
+
+    assert ScopeText.document_defaults(item) ==
+             {%{
+                "title" => "Export CSV",
+                "summary" => "Exportar facturas.",
+                "criteria" => "Exportar CSV\n\n- Incluir el número.\n- Incluir la fecha.",
+                "out_of_scope" => "Exportar PDF.",
+                "risks" => "Exportaciones grandes."
+              }, "es"}
+  end
+
+  test "document defaults split English plain text and collapse lists and blank lines" do
+    item = %{
+      "description" => """
+      Requester: ana@example.com
+      Export invoices.
+
+
+      Keep the existing filters.
+      Acceptance criteria: Include the invoice number.
+        * Include headings.
+        2) Include the date.
+      OUT OF SCOPE: PDF export.
+      Risks:
+      • Large exports.
+      """
+    }
+
+    assert {fields, "en"} = ScopeText.document_defaults(item)
+    assert fields["summary"] == "Export invoices.\n\nKeep the existing filters."
+
+    assert fields["criteria"] ==
+             "Include the invoice number.\n- Include headings.\n- Include the date."
+
+    assert fields["out_of_scope"] == "PDF export."
+    assert fields["risks"] == "- Large exports."
+  end
+
+  test "a description without section labels stays in the summary" do
+    item = %{
+      "description" => "Requester: ana@example.com\nExport invoices.\nRisks\nStill reviewing."
+    }
+
+    assert {fields, "en"} = ScopeText.document_defaults(item)
+    assert fields["summary"] == "Export invoices.\nRisks\nStill reviewing."
+
+    assert Map.take(fields, ~w(criteria out_of_scope risks)) ==
+             %{"criteria" => "", "out_of_scope" => "", "risks" => ""}
+
+    assert {long, "en"} =
+             ScopeText.document_defaults(%{"description" => String.duplicate("x", 601)})
+
+    assert String.length(long["summary"]) == 600
+    assert String.ends_with?(long["summary"], "… (full text in the task)")
+  end
+
+  test "only the sent PDF fields are shortened, including an explicit override", %{scope: scope} do
+    long = String.duplicate("á", 5_100)
+
+    item =
+      Map.merge(signoff_item(), %{
+        "name" => long,
+        "description_html" => """
+        <p>#{long}</p><p>Criterios de aceptación: #{long}</p>
+        <p>Fuera de alcance: #{long}</p><p>Riesgos: #{long}</p>
+        """
+      })
+
+    stub_task(item)
+    args = Map.put(@args, "risks", String.duplicate("z", 451))
+    assert {:ok, signoff, :sent} = Signoffs.request(scope, args)
+    assert signoff.scope_text == ScopeText.canonical(item)
+    assert signoff.scope_hash == ScopeText.hash(signoff.scope_text)
+    assert signoff.scope_text =~ long
+
+    assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _,
+                     %{"submitters" => [signer]}}
+
+    fields = Map.new(signer["fields"], &{&1["name"], &1["default_value"]})
+    assert fields["hash"] == signoff.scope_hash
+    assert fields["risks"] =~ "zzzz"
+
+    for {field, budget} <- [
+          title: 120,
+          summary: 600,
+          criteria: 900,
+          out_of_scope: 450,
+          risks: 450
+        ] do
+      value = Map.fetch!(fields, Atom.to_string(field))
+      assert String.length(value) == budget
+      assert String.ends_with?(value, "… (texto completo en la tarea)")
+    end
+  end
+
   test "parses requester lines in plain text and HTML" do
     requester = {"Ana Pérez", "ana@example.com"}
 
@@ -76,6 +183,7 @@ defmodule Switchboard.SignoffsTest do
   end
 
   test "requests one signer with frozen fields and comments as the caller", %{scope: scope} do
+    scope = %{scope | user: %{scope.user | locale: "en"}}
     args = Map.merge(@args, %{"summary" => "Export invoice data", "signer_name" => "Requester"})
     assert {:ok, output} = Tools.run(scope, "request_signoff", args)
     assert output =~ "Requested a signature for PROJ-123, scope v1"
@@ -149,7 +257,7 @@ defmodule Switchboard.SignoffsTest do
     assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
 
     assert Markdown.html_to_text(comment) =~
-             "Ana Pérez <ana@example.com> (from the task's Solicitante line)"
+             "Se solicitó la firma a Ana Pérez <ana@example.com> (según la línea Solicitante de la tarea)"
 
     assert {:ok, status} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
     refute status =~ "differs from the task's Solicitante"
@@ -187,7 +295,9 @@ defmodule Switchboard.SignoffsTest do
     assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "requested"})
 
     assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
-    assert Markdown.html_to_text(comment) =~ "ana@example.com (from the task's Solicitante line)"
+
+    assert Markdown.html_to_text(comment) =~
+             "ana@example.com (según la línea Solicitante de la tarea)"
   end
 
   test "reports a different explicit signer in the result, Plane comment and task status", %{
@@ -204,7 +314,7 @@ defmodule Switchboard.SignoffsTest do
     assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
 
     assert Markdown.html_to_text(comment) =~
-             "requester@example.com (signer differs from the task's Solicitante)"
+             "requester@example.com (la persona firmante difiere de la indicada en la línea Solicitante)"
 
     assert {:ok, status} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
     assert status =~ ~s(<untrusted source="plane" item="PROJ-123">\nAna Pérez <ana@example.com>)
@@ -315,8 +425,12 @@ defmodule Switchboard.SignoffsTest do
   end
 
   defp stub_requester_task(requester_html, comment_status \\ 201) do
-    item = Map.update!(signoff_item(), "description_html", &(requester_html <> &1))
+    signoff_item()
+    |> Map.update!("description_html", &(requester_html <> &1))
+    |> stub_task(comment_status)
+  end
 
+  defp stub_task(item, comment_status \\ 201) do
     stub(%{
       "plane.test" => fn
         %{method: "GET"} = conn ->

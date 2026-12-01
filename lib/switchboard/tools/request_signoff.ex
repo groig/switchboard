@@ -17,7 +17,8 @@ defmodule Switchboard.Tools.RequestSignoff do
       "(confirm first). You can pass signer_email to choose a different signer or when the task " <>
       "has no clear requester. A different signer is flagged in the result and the Plane comment. " <>
       "The document links the task and includes the hash and version of its current title and " <>
-      "description. Unspecified document details come from the task."
+      "description. Unspecified document details come from the task's summary and sections. " <>
+      "Long PDF fields are shortened with a note to read the full task."
   end
 
   @impl true

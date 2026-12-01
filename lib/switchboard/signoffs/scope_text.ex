@@ -1,14 +1,30 @@
 defmodule Switchboard.Signoffs.ScopeText do
   @moduledoc false
+  use Gettext, backend: SwitchboardWeb.Gettext
 
   alias Switchboard.Markdown
+  alias Switchboard.Signoffs.Requester
+
+  @list_marker ~r/\A\h*(?:[-*+•]|\d+[.)])\h+/u
 
   @headings %{
-    "summary" => "summary",
-    "criteria" => "criteria",
-    "acceptance criteria" => "criteria",
-    "out of scope" => "out_of_scope",
-    "risks" => "risks"
+    "criteria" => {"criteria", "en"},
+    "acceptance criteria" => {"criteria", "en"},
+    "criterios de aceptacion" => {"criteria", "es"},
+    "out of scope" => {"out_of_scope", "en"},
+    "fuera de alcance" => {"out_of_scope", "es"},
+    "risks" => {"risks", "en"},
+    "riesgos" => {"risks", "es"},
+    "riesgos y efectos conocidos" => {"risks", "es"}
+  }
+
+  # PDF field budgets at 8 pt, in graphemes including the truncation marker.
+  @field_budgets %{
+    "title" => 120,
+    "summary" => 600,
+    "criteria" => 900,
+    "out_of_scope" => 450,
+    "risks" => 450
   }
 
   @doc """
@@ -26,30 +42,103 @@ defmodule Switchboard.Signoffs.ScopeText do
 
   def readable(item), do: normalize(item["name"] || "") <> "\n\n" <> plain_description(item)
 
-  def defaults(item) do
-    {_, sections} =
+  @doc "Fitted document defaults and the language detected from the description's section labels."
+  def document_defaults(item) do
+    {_, sections, locale} =
       item
-      |> plain_description()
+      |> document_description()
       |> String.split("\n")
-      |> Enum.reduce({"summary", %{}}, fn line, {section, sections} ->
-        heading = line |> String.trim() |> String.trim_leading("#") |> String.trim()
+      |> Enum.reject(&Requester.line?(String.replace(&1, @list_marker, "")))
+      |> Enum.reduce({"summary", %{}, "en"}, &collect_line/2)
 
-        {label, content} =
-          case String.split(heading, ":", parts: 2) do
-            [label, content] -> {label, String.trim(content)}
-            [label] -> {label, ""}
-          end
+    fields =
+      Map.new(~w(summary criteria out_of_scope risks), fn key ->
+        {key, sections |> Map.get(key, []) |> section_text()}
+      end)
+      |> Map.put("title", String.trim(item["name"] || ""))
 
-        case @headings[String.downcase(label)] do
-          nil -> {section, Map.update(sections, section, [line], &[line | &1])}
-          key -> {key, Map.update(sections, key, [content], &[content | &1])}
-        end
+    {fit_fields(fields, locale), locale}
+  end
+
+  @doc "Fits the PDF text fields within their budgets, including any caller-supplied values."
+  def fit_fields(fields, locale) do
+    marker =
+      Gettext.with_locale(SwitchboardWeb.Gettext, locale, fn ->
+        gettext("… (full text in the task)")
       end)
 
-    Map.new(Map.values(@headings), fn key ->
-      {key, sections |> Map.get(key, []) |> Enum.reverse() |> Enum.join("\n") |> String.trim()}
+    Map.new(fields, fn {key, text} ->
+      max = Map.fetch!(@field_budgets, key)
+
+      if String.length(text) > max do
+        {key, String.trim_trailing(String.slice(text, 0, max - String.length(marker))) <> marker}
+      else
+        {key, text}
+      end
     end)
   end
+
+  defp collect_line(line, {section, sections, locale}) do
+    line = String.trim(line)
+
+    case section_heading(line) do
+      {key, language, content} ->
+        {key, add_line(sections, key, content), if(language == "es", do: "es", else: locale)}
+
+      nil ->
+        {section, add_line(sections, section, line), locale}
+    end
+  end
+
+  defp section_heading(line) do
+    heading = String.replace(line, ~r/\A\#{1,6}\h+/u, "")
+
+    case String.split(heading, ":", parts: 2) do
+      [label, content] -> heading_details(label, String.trim(content))
+      [label] when heading != line -> heading_details(label, "")
+      [_] -> nil
+    end
+  end
+
+  defp heading_details(label, content) do
+    label =
+      label
+      |> String.trim()
+      |> String.downcase()
+      |> String.normalize(:nfd)
+      |> String.replace(~r/\p{M}/u, "")
+      |> String.replace(~r/\h+/u, " ")
+
+    case @headings[label] do
+      {key, locale} -> {key, locale, content}
+      nil -> nil
+    end
+  end
+
+  defp add_line(sections, key, line) do
+    line = String.replace(line, @list_marker, "- ")
+    Map.update(sections, key, [line], &[line | &1])
+  end
+
+  defp section_text(lines) do
+    lines
+    |> Enum.reverse()
+    |> Enum.join("\n")
+    |> String.trim()
+    |> String.replace(~r/\n{3,}/, "\n\n")
+    |> String.replace(~r/(^- [^\n]*)\n{2,}(?=- )/m, "\\1\n")
+  end
+
+  defp document_description(%{"description_html" => html}) when is_binary(html) do
+    html
+    |> normalize()
+    |> String.replace(~r/(<li\b[^>]*>)\s*<(?:p|div)\b[^>]*>/iu, "\\1")
+    |> String.replace(~r/<h[1-6]\b[^>]*>/iu, "\n# ")
+    |> String.replace(~r/<(?:p|div|li|blockquote|tr)\b[^>]*>/iu, "\n\\0")
+    |> Markdown.html_to_text()
+  end
+
+  defp document_description(item), do: plain_description(item)
 
   defp description(item), do: item["description_html"] || item["description"] || ""
 

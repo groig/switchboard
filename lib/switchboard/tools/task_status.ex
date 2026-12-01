@@ -5,7 +5,7 @@ defmodule Switchboard.Tools.TaskStatus do
   """
   use Switchboard.Tools.Support
 
-  alias Switchboard.{FanOut, Plane, Releases, Repos, Signoffs}
+  alias Switchboard.{DocuSeal, FanOut, Plane, Releases, Repos, Signoffs}
   alias Switchboard.Signoffs.Requester
   alias Switchboard.Tools.{ForgejoRender, ReleaseRender}
 
@@ -255,7 +255,23 @@ defmodule Switchboard.Tools.TaskStatus do
         do: "\n\nScope changed after signing: request a new signature.",
         else: ""
 
-    untrusted(history_table, "docuseal", item: id) <> reminder
+    outcome_label_note(history, id) <> untrusted(history_table, "docuseal", item: id) <> reminder
+  end
+
+  defp outcome_label_note(history, id) do
+    latest_attempt = Enum.find(history, &Map.has_key?(&1.deliveries, &1.status <> "_label"))
+
+    with %{status: status, deliveries: deliveries} <- latest_attempt,
+         "skipped:label_unavailable" <- deliveries[status <> "_label"],
+         {:ok, %{labels: labels}} <- DocuSeal.settings(),
+         label when is_binary(label) <- labels[status] do
+      project = Signoffs.task_project(id)
+
+      "Outcome label «#{cell(label, 255)}» was unavailable in project #{project}. " <>
+        "Create it in Plane to enable labelling for future outcomes.\n\n"
+    else
+      _ -> ""
+    end
   end
 
   defp signer_cell(signoff, requester) do

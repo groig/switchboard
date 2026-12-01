@@ -396,7 +396,8 @@ defmodule Switchboard.Plane do
   def set_outcome_label(cred, item, name, outcome_names) do
     with {:ok, %{"results" => labels}} when is_list(labels) <-
            get(cred, ws_path("/projects/#{item["project"]}/labels/"), per_page: 100),
-         %{"id" => label_id} when is_binary(label_id) <- Enum.find(labels, &(&1["name"] == name)),
+         {:label, %{"id" => label_id}} when is_binary(label_id) <-
+           {:label, Enum.find(labels, &(&1["name"] == name))},
          existing when is_list(existing) <- item["labels"],
          {:ok, existing_ids} <- label_ids(existing) do
       other_ids = for label <- labels, label["name"] in outcome_names, do: label["id"]
@@ -412,9 +413,9 @@ defmodule Switchboard.Plane do
         |> tap(fn _ -> forget_item(cred, identifier(item), item) end)
       end
     else
-      nil -> {:skip, :label_unavailable}
+      {:label, nil} -> {:skip, :label_unavailable}
       {:error, _} = error -> error
-      _ -> {:skip, :label_unavailable}
+      _ -> {:skip, :labels_unavailable}
     end
   end
 

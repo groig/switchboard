@@ -43,8 +43,8 @@ guidance below.
   token has the person's full rights (accepted risk, see SECURITY); never add a write there
   without a decision recorded in `docs/SECURITY.md`.
 - **Writes:** only with the person's own credential, refused when it's missing; never a service
-  credential (the Rocket.Chat bot user is only for `notify_me` and watch notices, always to the caller or the
-  watch owner, never anyone else). Add every new write tool to the
+  credential (the Rocket.Chat bot sends only `notify_me`, watch and sign-off notices to the caller,
+  watch owner or person who requested the sign-off, respectively). Add every new write tool to the
   policy matrix in `test/switchboard/write_tools_test.exs` (a test fails otherwise). Descriptions
   say to show the exact change and get the user's OK ("confirm first"). Declare `sensitive_args`
   for private text (DMs).

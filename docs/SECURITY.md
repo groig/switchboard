@@ -240,10 +240,10 @@ is meant to follow. The risk is that upstream text passes for part of those inst
 
 ### Confused deputy
 
-- A tool acts only with the caller's own credential (`Upstreams.credential/2` takes the scope's
-  user). There are exactly two service credentials: the Rocket.Chat bot user's token, used only by
-  `notify_me` and watch notices for a DM to the caller or the watch owner, and the read-only
-  releases feed.
+- Personal upstream writes use the caller's credential (`Upstreams.credential/2` takes the
+  scope's user). The Rocket.Chat bot token sends only `notify_me`, watch and sign-off notices
+  to the caller, watch owner or person who requested the sign-off, respectively. Sign-off
+  notices resolve that person using the same recipient check as `notify_me`.
 - The policy-matrix test checks every write tool: it refuses without the person's own connection
   (and no request reaches the upstream), it is blocked by read-only mode and by its kill switch, and
   the request carries the person's credential, never the bot's. A test fails when a new write

@@ -6,7 +6,7 @@ defmodule SwitchboardWeb.DocusealHookTest do
   import Switchboard.OAuthFixtures
   import Switchboard.UpstreamStubs
 
-  alias Switchboard.{DocuSeal, Repo, Scope, Signoffs}
+  alias Switchboard.{DocuSeal, Repo, Scope, Signoffs, Tools}
   alias Switchboard.Connections.Connection
   alias Switchboard.Signoffs.{Deliver, Reconcile, Refresh, Signoff}
 
@@ -14,6 +14,8 @@ defmodule SwitchboardWeb.DocusealHookTest do
   @secret "docuseal-hook-secret"
   @plane_comment "/api/v1/workspaces/acme/projects/p-proj/work-items/i-123/comments/"
   @plane_item "/api/v1/workspaces/acme/projects/p-proj/work-items/i-123/"
+  @plane_labels "/api/v1/workspaces/acme/projects/p-proj/labels/"
+  @plane_lookup "/api/v1/workspaces/acme/work-items/PROJ-123/"
 
   setup do
     user = user_fixture() |> link_all()
@@ -22,7 +24,9 @@ defmodule SwitchboardWeb.DocusealHookTest do
       user_id: user.id,
       system: "rocketchat",
       secret: %{"token" => "requester-chat-key", "user_id" => "requester-chat-id"},
-      status: "ok"
+      status: "ok",
+      identity: %{"username" => "request-owner"},
+      identity_matches: true
     })
 
     stub()
@@ -90,22 +94,25 @@ defmodule SwitchboardWeb.DocusealHookTest do
                      %{"comment_html" => html}}
 
     assert credentials["x-api-key"] == "plane-key-#{scope.user.id}"
-    assert html =~ "Approved"
+    assert html =~ "Se registró la firma del alcance v1 con la decisión «Aprobado»."
     assert html =~ "Review complete."
-    assert html =~ ~s(href="https://sign.example.com/file/signed.pdf")
-    assert html =~ ~s(href="https://sign.example.com/file/audit.pdf")
+    assert html =~ ~s(href="https://sign.example.com/file/signed.pdf">PDF firmado</a>)
+    assert html =~ ~s(href="https://sign.example.com/file/audit.pdf">Registro de auditoría</a>)
 
     assert_received {:upstream_write, "plane.test", "PATCH", @plane_item, ^credentials,
                      %{"labels" => ["existing-label", "signed-label"]}}
 
     assert_received {:upstream_write, "chat.test", "POST", "/api/v1/im.create",
-                     %{"x-auth-token" => "requester-chat-key"}, %{"username" => "requester"}}
+                     %{"x-auth-token" => "bot-token", "x-user-id" => "bot-id"},
+                     %{"username" => "request-owner"}}
 
     assert_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage",
-                     %{"x-auth-token" => "requester-chat-key"},
-                     %{"roomId" => "dm-requester", "text" => message}}
+                     %{"x-auth-token" => "bot-token", "x-user-id" => "bot-id"},
+                     %{"roomId" => "dm-request-owner", "text" => message}}
 
     assert message =~ "aprobó el alcance"
+    assert message =~ "Aviso automático de Switchboard."
+    assert Repo.get!(Signoff, signoff.id).deliveries["signed_dm"] == "sent"
     refute_received {:upstream_write, _, _, _, _, _}
 
     stub(%{
@@ -130,16 +137,20 @@ defmodule SwitchboardWeb.DocusealHookTest do
     assert length(all_enqueued(worker: Deliver, args: %{event: "signed"})) == 1
   end
 
-  for {decision, canonical, status, label} <- [
-        {"Approved with changes", "Approved with changes", "changes_requested", "changes-label"},
-        {"Changes requested", "Changes requested", "changes_requested", "changes-label"},
-        {"Rejected", "Rejected", "rejected", "rejected-label"},
-        {"Aprobado", "Approved", "signed", "signed-label"},
-        {"Aprobado con cambios", "Approved with changes", "changes_requested", "changes-label"},
-        {"Cambios solicitados", "Changes requested", "changes_requested", "changes-label"},
-        {"Rechazado", "Rejected", "rejected", "rejected-label"},
+  for {decision, canonical, status, label, localized} <- [
+        {"Approved with changes", "Approved with changes", "changes_requested", "changes-label",
+         "Aprobado con cambios"},
+        {"Changes requested", "Changes requested", "changes_requested", "changes-label",
+         "Cambios solicitados"},
+        {"Rejected", "Rejected", "rejected", "rejected-label", "Rechazado"},
+        {"Aprobado", "Approved", "signed", "signed-label", "Aprobado"},
+        {"Aprobado con cambios", "Approved with changes", "changes_requested", "changes-label",
+         "Aprobado con cambios"},
+        {"Cambios solicitados", "Changes requested", "changes_requested", "changes-label",
+         "Cambios solicitados"},
+        {"Rechazado", "Rejected", "rejected", "rejected-label", "Rechazado"},
         {" \tAPROBÁDO CON CA\u0301MBIOS\n", "Approved with changes", "changes_requested",
-         "changes-label"}
+         "changes-label", "Aprobado con cambios"}
       ] do
     test "a completed #{inspect(decision)} records the canonical decision and applies its label",
          %{
@@ -157,9 +168,82 @@ defmodule SwitchboardWeb.DocusealHookTest do
       assert updated.signed_at
       assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: updated.status})
 
+      assert_received {:upstream_write, "plane.test", "POST", @plane_comment, _,
+                       %{"comment_html" => comment}}
+
+      assert comment =~ "con la decisión «#{unquote(localized)}»."
+
       assert_received {:upstream_write, "plane.test", "PATCH", @plane_item, _,
                        %{"labels" => ["existing-label", unquote(label)]}}
     end
+  end
+
+  test "a missing configured label is skipped and shown in task status", %{scope: scope} do
+    signoff = request(scope)
+    config = Application.fetch_env!(:switchboard, DocuSeal)
+    label = "Example outcome"
+
+    Application.put_env(
+      :switchboard,
+      DocuSeal,
+      Keyword.put(config, :labels, %{"signed" => label})
+    )
+
+    on_exit(fn -> Application.put_env(:switchboard, DocuSeal, config) end)
+
+    stub(%{
+      "sign.example.test" => fn conn ->
+        Req.Test.json(conn, docuseal_submission(signoff.scope_hash, "Approved"))
+      end,
+      "plane.test" => fn
+        %{method: "GET", request_path: @plane_labels} = conn ->
+          Req.Test.json(conn, %{"results" => []})
+
+        %{method: "GET", request_path: @plane_lookup} = conn ->
+          Req.Test.json(conn, signoff_item())
+
+        %{method: "POST", request_path: @plane_comment} = conn ->
+          Req.Test.json(conn, %{"id" => "c-signoff"})
+      end
+    })
+
+    assert {:ok, %Signoff{status: "signed"}} = perform_job(Refresh, %{signoff_id: signoff.id})
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "signed"})
+
+    assert Repo.get!(Signoff, signoff.id).deliveries["signed_label"] ==
+             "skipped:label_unavailable"
+
+    refute_received {:upstream_write, "plane.test", "POST", @plane_labels, _, _}
+    refute_received {:upstream_write, "plane.test", "PATCH", @plane_item, _, _}
+
+    assert {:ok, status} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
+    assert status =~ "Outcome label «#{label}» was unavailable in project PROJ."
+    assert status =~ "Create it in Plane to enable labelling for future outcomes."
+  end
+
+  test "an uncertain bot post is recorded and never repeated", %{scope: scope} do
+    signoff = request(scope)
+
+    stub(%{
+      "sign.example.test" => fn conn ->
+        Req.Test.json(conn, docuseal_submission(signoff.scope_hash, "Approved"))
+      end,
+      "chat.test" => fn
+        %{request_path: "/api/v1/im.create"} = conn ->
+          Req.Test.json(conn, %{"room" => %{"_id" => "dm-request-owner"}})
+
+        %{request_path: "/api/v1/chat.postMessage"} = conn ->
+          Req.Test.transport_error(conn, :timeout)
+      end
+    })
+
+    assert {:ok, %Signoff{status: "signed"}} = perform_job(Refresh, %{signoff_id: signoff.id})
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "signed"})
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "signed"})
+    assert Repo.get!(Signoff, signoff.id).deliveries["signed_dm"] == "failed:unconfirmed"
+    assert_received {:upstream_write, "chat.test", "POST", "/api/v1/im.create", _, _}
+    assert_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage", _, _}
+    refute_received {:upstream_write, "chat.test", _, _, _, _}
   end
 
   test "an unknown completed decision leaves the request pending without a resolution notice", %{
@@ -181,7 +265,7 @@ defmodule SwitchboardWeb.DocusealHookTest do
     refute_received {:upstream_write, _, _, _, _, _}
   end
 
-  test "native decline records the API reason and skips writes when both keys are gone", %{
+  test "native decline records the reason and skips writes without Plane or a chat recipient", %{
     conn: conn,
     scope: scope
   } do
@@ -215,7 +299,7 @@ defmodule SwitchboardWeb.DocusealHookTest do
              "request_comment" => "sent",
              "rejected_comment" => "skipped:not_connected",
              "rejected_label" => "skipped:not_connected",
-             "rejected_dm" => "skipped:not_connected"
+             "rejected_dm" => "skipped:no_recipient"
            }
 
     refute_received {:upstream_write, _, _, _, _, _}

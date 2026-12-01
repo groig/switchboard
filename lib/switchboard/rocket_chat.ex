@@ -7,9 +7,8 @@ defmodule Switchboard.RocketChat do
     * **Reading as the person** (`subscriptions/2`, `rooms/2`, `history/5`...): GET only, and
       never an endpoint that changes read state (`subscriptions.read`, `chat.readThread`...).
     * **As the bot user** (`notify/2`): an existing bot user's token (`ROCKETCHAT_BOT_USER_ID`,
-      `ROCKETCHAT_BOT_TOKEN`), only ever for a direct message to the watch owner or the caller of
-      `notify_me`. Other automation may read that bot's DMs, so every notice ends with a line
-      saying replies aren't read.
+      `ROCKETCHAT_BOT_TOKEN`), only for a direct message to the watch owner, the person who
+      requested a sign-off, or the caller of `notify_me`. Every notice says replies aren't read.
 
   **Rate limits.** Rocket.Chat 8.x limits REST calls to 10 per minute per route *and client IP*
   (`API_Enable_Rate_Limiter_Limit_Calls_Default`), so every person's calls through Switchboard
@@ -90,38 +89,6 @@ defmodule Switchboard.RocketChat do
       {:ok, %{"room" => room.label, "permalink" => permalink(room, msg["_id"])}}
     end
   end
-
-  @doc "Posts to the authenticated person's own direct-message room, using their key."
-  def post_to_self(%{"user_id" => uid} = cred, text) do
-    headers = personal(cred)
-
-    with {:ok, %{"_id" => ^uid, "username" => username}} when is_binary(username) <-
-           request(headers, url: "/api/v1/me"),
-         :ok <- valid_name(username),
-         {:ok, %{"room" => %{"t" => "d"} = room}} <-
-           request(headers, method: :post, url: "/api/v1/im.create", json: %{username: username}),
-         true <- self_room?(room, uid, username),
-         room_id when is_binary(room_id) <- room["_id"] || room["rid"],
-         {:ok, %{"message" => _}} <-
-           request(headers,
-             method: :post,
-             url: "/api/v1/chat.postMessage",
-             json: %{roomId: room_id, text: text}
-           ) do
-      {:ok, :sent}
-    else
-      {:error, _} = error -> error
-      _ -> {:skip, :self_room_unavailable}
-    end
-  end
-
-  defp self_room?(%{"uids" => ids}, uid, _username) when is_list(ids),
-    do: Enum.uniq(ids) == [uid]
-
-  defp self_room?(%{"usernames" => names}, _uid, username) when is_list(names),
-    do: Enum.uniq(names) == [username]
-
-  defp self_room?(_room, _uid, _username), do: false
 
   defp resolve_target(headers, _cred, "@" <> username) do
     with :ok <- valid_name(username),

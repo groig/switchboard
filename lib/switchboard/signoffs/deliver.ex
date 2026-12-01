@@ -1,5 +1,5 @@
 defmodule Switchboard.Signoffs.Deliver do
-  @moduledoc "Delivers each Plane or Rocket.Chat effect once, with the sign-off requester's keys."
+  @moduledoc "Delivers Plane effects as the requester and sends the requester a bot notice."
   use Oban.Worker,
     queue: :signoffs,
     max_attempts: 5,
@@ -22,6 +22,7 @@ defmodule Switchboard.Signoffs.Deliver do
   }
 
   alias Switchboard.Signoffs.Signoff
+  alias Switchboard.Tools.NotifyMe
 
   def new_for(%Signoff{id: id}, event) do
     opts = if event == "requested", do: [schedule_in: 30], else: []
@@ -46,7 +47,7 @@ defmodule Switchboard.Signoffs.Deliver do
         }
 
         plane = Upstreams.credential(scope, :plane)
-        requested = requested_comment(signoff, plane, item)
+        requested = requested_comment(signoff, plane, item, scope.user.locale)
 
         results =
           if event == "requested",
@@ -60,12 +61,12 @@ defmodule Switchboard.Signoffs.Deliver do
     end
   end
 
-  defp requested_comment(%Signoff{submission_id: nil}, _plane, _item), do: :ok
+  defp requested_comment(%Signoff{submission_id: nil}, _plane, _item, _locale), do: :ok
 
-  defp requested_comment(signoff, {:ok, cred}, item),
-    do: Signoffs.request_comment(signoff, cred, item)
+  defp requested_comment(signoff, {:ok, cred}, item, locale),
+    do: Signoffs.request_comment(signoff, cred, item, locale)
 
-  defp requested_comment(signoff, {:error, reason}, _item),
+  defp requested_comment(signoff, {:error, reason}, _item, _locale),
     do: Signoffs.deliver_once(signoff, "request_comment", fn -> {:skip, reason} end)
 
   defp resolution(%{status: "expired"} = signoff, _scope, item, plane, labels),
@@ -75,13 +76,18 @@ defmodule Switchboard.Signoffs.Deliver do
     comment =
       Signoffs.deliver_once(signoff, signoff.status <> "_comment", fn ->
         with_credential(plane, fn cred ->
-          links =
-            Enum.reject(
-              [{"Signed PDF", signoff.document_url}, {"Audit log", signoff.audit_log_url}],
-              fn {_label, url} -> is_nil(url) end
-            )
+          Gettext.with_locale(SwitchboardWeb.Gettext, scope.user.locale || "es", fn ->
+            links =
+              Enum.reject(
+                [
+                  {gettext("Signed PDF"), signoff.document_url},
+                  {gettext("Audit log"), signoff.audit_log_url}
+                ],
+                fn {_label, url} -> is_nil(url) end
+              )
 
-          Plane.comment(cred, item, plane_message(signoff), links)
+            Plane.comment(cred, item, plane_message(signoff), links)
+          end)
         end)
       end)
 
@@ -89,11 +95,7 @@ defmodule Switchboard.Signoffs.Deliver do
 
     dm =
       Signoffs.deliver_once(signoff, signoff.status <> "_dm", fn ->
-        with_credential(Upstreams.credential(scope, :rocketchat), fn cred ->
-          Gettext.with_locale(SwitchboardWeb.Gettext, scope.user.locale || "en", fn ->
-            RocketChat.post_to_self(cred, dm_message(signoff))
-          end)
-        end)
+        notify_requester(scope, signoff)
       end)
 
     [comment, label, dm]
@@ -142,15 +144,49 @@ defmodule Switchboard.Signoffs.Deliver do
   defp with_credential({:ok, credential}, fun), do: fun.(credential)
   defp with_credential({:error, reason}, _fun), do: {:skip, reason}
 
+  defp notify_requester(scope, signoff) do
+    with {:ok, username} <- NotifyMe.recipient(scope) do
+      message =
+        Gettext.with_locale(SwitchboardWeb.Gettext, scope.user.locale || "es", fn ->
+          NotifyMe.notice(scope, dm_message(signoff))
+        end)
+
+      case RocketChat.deliver(username, message) do
+        :ok -> {:ok, :sent}
+        {:error, {:not_sent, reason}} -> {:error, reason}
+        {:error, {:unsure, _reason}} -> {:error, :unconfirmed}
+      end
+    else
+      {:error, _message} -> {:skip, :no_recipient}
+    end
+  end
+
   defp plane_message(signoff) do
     headline =
-      "Sign-off for scope v#{signoff.scope_version}: #{signoff.decision || signoff.status}."
+      gettext("Sign-off for scope v%{version} was recorded as %{decision}.",
+        version: signoff.scope_version,
+        decision: decision_label(signoff)
+      )
 
     if signoff.decision_comment,
       do:
-        headline <> "\n\nSigner comment: " <> Markdown.truncate(signoff.decision_comment, 4_000),
+        headline <>
+          "\n\n" <>
+          gettext("Signer comment") <>
+          "\n" <>
+          Markdown.truncate(signoff.decision_comment, 4_000),
       else: headline
   end
+
+  defp decision_label(%{status: "signed"}), do: gettext("Approved")
+
+  defp decision_label(%{status: "changes_requested", decision: "Approved with changes"}),
+    do: gettext("Approved with changes")
+
+  defp decision_label(%{status: "changes_requested"}), do: gettext("Changes requested")
+  defp decision_label(%{status: "rejected", decision: "Declined"}), do: gettext("Declined")
+  defp decision_label(%{status: "rejected"}), do: gettext("Rejected")
+  defp decision_label(%{status: "cancelled"}), do: gettext("Cancelled")
 
   defp dm_message(signoff) do
     message =

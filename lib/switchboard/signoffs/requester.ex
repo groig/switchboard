@@ -24,6 +24,8 @@ defmodule Switchboard.Signoffs.Requester do
   def from_item(%{"description" => text}) when is_binary(text), do: parse(text)
   def from_item(_), do: nil
 
+  def line?(line), do: Regex.match?(@line, line)
+
   def format({nil, email}), do: email
   def format({name, email}), do: "#{name} <#{email}>"
 

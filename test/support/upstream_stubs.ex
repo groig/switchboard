@@ -1001,11 +1001,6 @@ defmodule Switchboard.UpstreamStubs do
     end
   end
 
-  defp chat(conn, "GET", "/api/v1/me") do
-    [id] = get_req_header(conn, "x-user-id")
-    Req.Test.json(conn, %{"_id" => id, "username" => "requester"})
-  end
-
   defp chat(conn, "POST", "/api/v1/im.create"),
     do:
       Req.Test.json(conn, %{

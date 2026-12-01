@@ -972,7 +972,7 @@ Example call: `{"query":"DEMO-12","state":"all"}`
 
 ## request_signoff
 
-**Request a signature on task scope.** Emails one signer through DocuSeal and comments on the Plane item as you. By default, use task_status to find the signer on the task's Solicitante or Requester line. Show the user the exact task, signer and document details and get their explicit OK (confirm first). You can pass signer_email to choose a different signer or when the task has no clear requester. A different signer is flagged in the result and the Plane comment. The document links the task and includes the hash and version of its current title and description. Unspecified document details come from the task.
+**Request a signature on task scope.** Emails one signer through DocuSeal and comments on the Plane item as you. By default, use task_status to find the signer on the task's Solicitante or Requester line. Show the user the exact task, signer and document details and get their explicit OK (confirm first). You can pass signer_email to choose a different signer or when the task has no clear requester. A different signer is flagged in the result and the Plane comment. The document links the task and includes the hash and version of its current title and description. Unspecified document details come from the task's summary and sections. Long PDF fields are shortened with a note to read the full task.
 
 - Connections: plane
 - Annotations: `readOnlyHint: false`, `destructiveHint: false`, `openWorldHint: true`

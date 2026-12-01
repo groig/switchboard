@@ -1,5 +1,6 @@
 defmodule Switchboard.Signoffs do
   @moduledoc "Freezes Plane scope and requests a single signature on the configured template."
+  use Gettext, backend: SwitchboardWeb.Gettext
 
   import Ecto.Query
 
@@ -43,7 +44,7 @@ defmodule Switchboard.Signoffs do
         nil ->
           with {:ok, role} <- docuseal(DocuSeal.signer_role(settings)),
                {:ok, signoff, :new} <- reserve(user.id, signer, preview, item, settings) do
-            send_request(signoff, settings, role, signer, values, cred, item)
+            send_request(signoff, settings, role, signer, values, cred, item, user.locale)
           end
 
         signoff ->
@@ -133,6 +134,7 @@ defmodule Switchboard.Signoffs do
          when is_binary(item_id) and is_binary(project) and is_binary(title) <-
            plane(Plane.fresh_item(cred, id)) do
       text = ScopeText.canonical(item)
+      {defaults, document_locale} = ScopeText.document_defaults(item)
 
       {:ok,
        %{
@@ -142,7 +144,8 @@ defmodule Switchboard.Signoffs do
          text: text,
          readable: ScopeText.readable(item),
          hash: ScopeText.hash(text),
-         defaults: ScopeText.defaults(item),
+         defaults: defaults,
+         document_locale: document_locale,
          requester: Requester.from_item(item)
        }, cred, item}
     else
@@ -192,16 +195,17 @@ defmodule Switchboard.Signoffs do
   end
 
   defp values(preview, args) do
-    details =
-      Map.new(preview.defaults, fn {key, fallback} ->
-        {key, if(Map.has_key?(args, key), do: trim(args[key]), else: fallback)}
-      end)
+    overrides =
+      args
+      |> Map.take(~w(summary criteria out_of_scope risks))
+      |> Map.new(fn {key, text} -> {key, trim(text)} end)
 
-    if Enum.all?(details, fn {_key, text} -> String.length(text) <= @max_detail_length end) do
+    if Enum.all?(overrides, fn {_key, text} -> String.length(text) <= @max_detail_length end) do
       {:ok,
-       Map.merge(details, %{
+       preview.defaults
+       |> Map.merge(ScopeText.fit_fields(overrides, preview.document_locale))
+       |> Map.merge(%{
          "task_id" => preview.id,
-         "title" => preview.title,
          "link" => preview.url,
          "hash" => preview.hash
        })}
@@ -275,13 +279,13 @@ defmodule Switchboard.Signoffs do
 
   # Reserve before sending email. A definite refusal releases the reservation. An uncertain
   # response keeps it so a retry can't email another copy; reconciliation looks up external_id.
-  defp send_request(signoff, settings, role, signer, values, cred, item) do
+  defp send_request(signoff, settings, role, signer, values, cred, item, locale) do
     values = Map.put(values, "version", Integer.to_string(signoff.scope_version))
 
     case DocuSeal.create(settings, role, signer, values, external_id(signoff), signoff.expires_at) do
       {:ok, id} ->
         signoff = attach(signoff, id)
-        result = request_comment(signoff, cred, item)
+        result = request_comment(signoff, cred, item, locale)
         {:ok, signoff, if(result == :ok, do: :sent, else: :comment_unconfirmed)}
 
       {:error, reason} ->
@@ -331,25 +335,28 @@ defmodule Switchboard.Signoffs do
     updated
   end
 
-  def request_comment(%Signoff{} = signoff, cred, item) do
+  def request_comment(%Signoff{} = signoff, cred, item, locale) do
     deliver_once(signoff, "request_comment", fn ->
-      who = Requester.format({signoff.signer_name, signoff.signer_email})
+      Gettext.with_locale(SwitchboardWeb.Gettext, locale || "es", fn ->
+        who = Requester.format({signoff.signer_name, signoff.signer_email})
 
-      source =
-        case signoff.signer_source do
-          :task -> " (from the task's Solicitante line)"
-          :override -> " (signer differs from the task's Solicitante)"
-          :explicit -> " (explicitly supplied)"
-          nil -> ""
-        end
+        message =
+          gettext("Signature requested from %{who}%{source}, scope v%{version}, hash %{hash}.",
+            who: who,
+            source: signer_source(signoff.signer_source),
+            version: signoff.scope_version,
+            hash: signoff.scope_hash
+          )
 
-      Plane.comment(
-        cred,
-        item,
-        "Signature requested from #{who}#{source}, scope v#{signoff.scope_version}, hash #{signoff.scope_hash}."
-      )
+        Plane.comment(cred, item, message)
+      end)
     end)
   end
+
+  defp signer_source(:task), do: gettext(" (from the task's Solicitante line)")
+  defp signer_source(:override), do: gettext(" (signer differs from the task's Solicitante)")
+  defp signer_source(:explicit), do: gettext(" (explicitly supplied)")
+  defp signer_source(nil), do: ""
 
   @doc false
   def deliver_once(%Signoff{id: id}, key, fun) do

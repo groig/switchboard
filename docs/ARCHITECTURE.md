@@ -234,11 +234,11 @@ person per minute by default —, audit) and the same guard, with two extra rule
 
 ### notify_me and the bot user
 
-`notify_me` and watch notices are the only uses of a service credential besides the releases feed:
-an existing Rocket.Chat bot user's personal access token (`ROCKETCHAT_BOT_USER_ID`, `ROCKETCHAT_BOT_TOKEN`). The recipient is
-always the caller (for a watch notice, the watch's owner): the username of their linked Rocket.Chat key when it matched their email,
-otherwise the Rocket.Chat user with their Forgejo username, accepted only if its display name is
-their Forgejo name. Other automation may answer in that bot's DMs, so every notice ends with
+`notify_me`, watch notices and sign-off notices use an existing Rocket.Chat bot user's personal
+access token (`ROCKETCHAT_BOT_USER_ID`, `ROCKETCHAT_BOT_TOKEN`). Each DM goes to the caller, the
+watch owner or the person who requested the sign-off, respectively. Switchboard uses their
+verified linked Rocket.Chat username or looks up their Forgejo username and checks their display
+name. Other automation may answer in that bot's DMs, so every notice ends with
 "Automatic notice from Switchboard. Replies here aren't read." (or the Spanish version) and
 contains no live @-mentions (a zero-width space follows every `@`).
 
