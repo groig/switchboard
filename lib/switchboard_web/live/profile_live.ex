@@ -2,19 +2,45 @@ defmodule SwitchboardWeb.ProfileLive do
   @moduledoc "Profile: language, time zone and theme. Identity comes from Forgejo and is read-only."
   use SwitchboardWeb, :live_view
 
-  alias Switchboard.Accounts
+  alias Switchboard.{Accounts, Audit}
   alias Switchboard.Accounts.User
   alias Switchboard.TimeZones
 
   @impl true
   def mount(_params, _session, socket) do
     user = socket.assigns.current_scope.user
+    if connected?(socket), do: Audit.subscribe_user(user.id)
 
     {:ok,
      socket
      |> assign(:page_title, gettext("Profile"))
      |> assign(:form, to_form(Accounts.change_profile(user)))}
   end
+
+  @impl true
+  def handle_info({:audit_event, %{action: "profile.updated"}}, socket) do
+    scope = socket.assigns.current_scope
+
+    case Accounts.get_user(scope.user.id) do
+      %User{} = user when user != scope.user ->
+        Gettext.put_locale(SwitchboardWeb.Gettext, user.locale)
+
+        socket =
+          assign(socket, current_scope: %{scope | user: user}, page_title: gettext("Profile"))
+
+        socket =
+          if socket.assigns.form.source.action == :validate,
+            do: socket,
+            else: assign(socket, :form, to_form(Accounts.change_profile(user)))
+
+        {:noreply, push_event(socket, "set-theme", %{theme: user.theme})}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_info(_, socket), do: {:noreply, socket}
 
   @impl true
   def render(assigns) do
@@ -56,7 +82,12 @@ defmodule SwitchboardWeb.ProfileLive do
               ]}
             />
             <div class="flex justify-end">
-              <.button type="submit" variant="primary" id="profile-save">{gettext("Save")}</.button>
+              <.button
+                type="submit"
+                variant="primary"
+                id="profile-save"
+                phx-disable-with={gettext("Saving…")}
+              >{gettext("Save")}</.button>
             </div>
           </.form>
         </.card>

@@ -5,14 +5,26 @@ defmodule SwitchboardWeb.ClientsLive do
   """
   use SwitchboardWeb, :live_view
 
-  alias Switchboard.{OAuth, PersonalTokens}
+  alias Phoenix.LiveView.AsyncResult
+  alias Switchboard.{Audit, OAuth, PersonalTokens}
+  alias SwitchboardWeb.LiveRefresh
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket) do
+      user_id = socket.assigns.current_scope.user.id
+      Audit.subscribe_user(user_id)
+      OAuth.subscribe_grants(user_id)
+    end
+
     {:ok,
      socket
      |> assign(:page_title, gettext("Clients and tokens"))
-     |> assign(:mcp_url, OAuth.resource())
+     |> assign(:feed, AsyncResult.loading())
+     |> stream_configure(:grant_groups, dom_id: &"grant-group-#{group_dom_id(&1.key)}")
+     |> stream_configure(:tokens, dom_id: &"token-#{&1.id}")
+     |> stream(:grant_groups, [])
+     |> stream(:tokens, [])
      |> assign(:new_token, nil)
      |> assign(:token_error, nil)
      |> assign(:token_form, token_form())
@@ -25,10 +37,36 @@ defmodule SwitchboardWeb.ClientsLive do
   defp load(socket) do
     scope = socket.assigns.current_scope
 
-    socket
-    |> assign(:grant_groups, OAuth.grant_groups(scope.user))
-    |> assign(:tokens, PersonalTokens.list(scope))
+    start_async(socket, :clients, fn ->
+      {OAuth.grant_groups(scope.user), PersonalTokens.list(scope)}
+    end)
   end
+
+  @impl true
+  def handle_async(:clients, {:ok, {groups, tokens}}, socket) do
+    {:noreply,
+     socket
+     |> update(:feed, &AsyncResult.ok(&1, true))
+     |> stream(:grant_groups, groups, reset: true)
+     |> stream(:tokens, tokens, reset: true)}
+  end
+
+  def handle_async(:clients, {:exit, _}, socket),
+    do: {:noreply, update(socket, :feed, &AsyncResult.failed(&1, :unavailable))}
+
+  @impl true
+  def handle_info({:audit_event, event}, socket)
+      when event.kind == "mcp" or
+             event.action in ~w(client.revoked client.removed_stale oauth.token_issued personal_token.created personal_token.revoked) do
+    {:noreply, LiveRefresh.schedule(socket, :refresh_clients, 300)}
+  end
+
+  def handle_info(:grants_changed, socket), do: {:noreply, load(socket)}
+
+  def handle_info(:refresh_clients, socket),
+    do: {:noreply, socket |> LiveRefresh.clear() |> load()}
+
+  def handle_info(_, socket), do: {:noreply, socket}
 
   @impl true
   def render(assigns) do
@@ -43,26 +81,22 @@ defmodule SwitchboardWeb.ClientsLive do
         }
       />
 
-      <section id="connect-help" class="mb-10">
-        <h2 class="mb-2 text-md font-semibold text-fg">{gettext("Connect an agent")}</h2>
-        <div class="divide-y divide-border overflow-hidden rounded-lg border border-border bg-inset font-mono text-xs">
-          <div :for={cmd <- connect_commands(@mcp_url)} class="flex items-center gap-2 px-3 py-2">
-            <code class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-fg">{cmd}</code>
-            <.icon_button
-              icon="hero-clipboard-document-mini"
-              label={gettext("Copy")}
-              phx-click={copy(cmd, gettext("Copied"))}
-            />
-          </div>
-        </div>
-        <p class="mt-2 text-sm text-fg-subtle">
-          {gettext("Your browser opens to sign in with Forgejo and approve the client.")}
-        </p>
-      </section>
+      <div class="mb-5">
+        <.link
+          id="connect-help"
+          navigate={~p"/start"}
+          class="text-sm font-medium text-accent-fg hover:underline"
+        >
+          {gettext("Connect an agent")}
+        </.link>
+      </div>
 
-      <section id="grants" class="mb-10">
+      <.loading_rows :if={@feed.loading} id="clients-loading" />
+      <.load_error :if={@feed.failed} id="clients-error" />
+
+      <section :if={@feed.ok?} id="grants" class="mb-10">
         <h2 class="mb-3 text-md font-semibold text-fg">{gettext("Connected clients")}</h2>
-        <.table id="grants-table" rows={@grant_groups} row_id={&"grant-group-#{group_dom_id(&1.key)}"}>
+        <.table id="grants-table" rows={@streams.grant_groups} row_item={&elem(&1, 1)}>
           <:col :let={group} label={gettext("Client")}>
             <div class="flex items-center gap-2">
               <span class="font-medium text-fg">{group.name || gettext("Unnamed client")}</span>
@@ -139,7 +173,7 @@ defmodule SwitchboardWeb.ClientsLive do
             {gettext("New token")}
           </.button>
         </div>
-        <.table id="tokens-table" rows={@tokens} row_id={&"token-#{&1.id}"}>
+        <.table :if={@feed.ok?} id="tokens-table" rows={@streams.tokens} row_item={&elem(&1, 1)}>
           <:col :let={token} label={gettext("Name")}>
             <div class="font-medium text-fg">{token.name}</div>
             <div class="font-mono text-2xs text-fg-subtle">{token.hint}…</div>
@@ -159,6 +193,7 @@ defmodule SwitchboardWeb.ClientsLive do
               id={"revoke-token-#{token.id}"}
               size="sm"
               phx-click="revoke_token"
+              phx-disable-with={gettext("Revoking…")}
               phx-value-id={token.id}
               data-confirm={gettext("Revoke this token? Clients using it stop working at once.")}
             >
@@ -215,20 +250,15 @@ defmodule SwitchboardWeb.ClientsLive do
             <p :if={@token_error} id="token-error" class="text-sm text-danger-fg">{@token_error}</p>
             <div class="flex justify-end gap-2">
               <.button phx-click={close_dialog("token-dialog")}>{gettext("Cancel")}</.button>
-              <.button type="submit" variant="primary">{gettext("Create token")}</.button>
+              <.button type="submit" variant="primary" phx-disable-with={gettext("Creating…")}>{gettext(
+                "Create token"
+              )}</.button>
             </div>
           </.form>
         <% end %>
       </.dialog>
     </Layouts.app>
     """
-  end
-
-  defp connect_commands(url) do
-    [
-      "claude mcp add --transport http switchboard #{url}",
-      "codex mcp add switchboard --url #{url}"
-    ]
   end
 
   defp expiry_options do
@@ -244,6 +274,9 @@ defmodule SwitchboardWeb.ClientsLive do
     do: :crypto.hash(:sha256, key) |> Base.url_encode64(padding: false) |> binary_part(0, 10)
 
   @impl true
+  def handle_event("retry", _, socket),
+    do: {:noreply, socket |> update(:feed, &AsyncResult.loading/1) |> load()}
+
   def handle_event("revoke_group", %{"key" => key}, socket) do
     case OAuth.revoke_grant_group(socket.assigns.current_scope, key) do
       {:ok, _} ->

@@ -92,7 +92,17 @@ defmodule SwitchboardWeb.WatchesLive do
           <span class="text-fg-muted">{waits_for(watch)}</span>
         </:col>
         <:col :let={watch} label={gettext("Status")}>
-          <.badge tone={tone(watch)} dot pulse={watch.status == "active"}>{outcome(watch)}</.badge>
+          <div aria-live="polite">
+            <.badge
+              id={"watch-state-#{watch.id}-#{watch.status}"}
+              class="ui-enter-row"
+              tone={tone(watch)}
+              dot
+              pulse={watch.status == "active"}
+            >
+              {outcome(watch)}
+            </.badge>
+          </div>
         </:col>
         <:col :let={watch} label={gettext("Expires / ended")}>
           <span class="text-fg-muted tabular-nums">

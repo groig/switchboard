@@ -280,6 +280,22 @@ defmodule SwitchboardWeb.Layouts do
           {gettext("Get started")}
         </.nav_item>
         <.nav_item
+          navigate={~p"/watches"}
+          icon="hero-bell-alert"
+          active={@active == :watches}
+          shortcut="G W"
+        >
+          {gettext("My watches")}
+        </.nav_item>
+        <.nav_item
+          :if={Switchboard.Signoffs.enabled?()}
+          navigate={~p"/signoffs"}
+          icon="hero-clipboard-document-check"
+          active={@active == :signoffs}
+        >
+          {gettext("Sign-offs")}
+        </.nav_item>
+        <.nav_item
           navigate={~p"/connections"}
           icon="hero-link"
           active={@active == :connections}
@@ -302,22 +318,6 @@ defmodule SwitchboardWeb.Layouts do
           shortcut="G A"
         >
           {gettext("My activity")}
-        </.nav_item>
-        <.nav_item
-          navigate={~p"/watches"}
-          icon="hero-bell-alert"
-          active={@active == :watches}
-          shortcut="G W"
-        >
-          {gettext("My watches")}
-        </.nav_item>
-        <.nav_item
-          :if={Switchboard.Signoffs.enabled?()}
-          navigate={~p"/signoffs"}
-          icon="hero-clipboard-document-check"
-          active={@active == :signoffs}
-        >
-          {gettext("Sign-offs")}
         </.nav_item>
         <.nav_item
           navigate={~p"/profile"}
@@ -359,7 +359,7 @@ defmodule SwitchboardWeb.Layouts do
             icon="hero-academic-cap"
             active={@active == :admin_onboarding}
           >
-            {gettext("Onboarding")}
+            {gettext("Pilot progress")}
           </.nav_item>
           <.nav_item
             navigate={~p"/admin/stats"}

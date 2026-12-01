@@ -315,7 +315,7 @@ defmodule Switchboard.Onboarding do
     if opts[:cached_only] do
       case Cache.peek(key) do
         {:ok, samples} -> samples
-        :error -> cached_task(scope)
+        :error -> Map.merge(cached_task(scope), cached_error(scope))
       end
     else
       {:ok, samples} = Cache.fetch(key, @samples_ttl, fn -> {:ok, fetch_samples(scope)} end)
@@ -339,8 +339,13 @@ defmodule Switchboard.Onboarding do
   end
 
   def panel(%Scope{} = scope, :argus) do
-    with {:ok, cred} <- Upstreams.credential(scope, :argus),
-         {:ok, projects} <- Switchboard.Argus.projects(cred) do
+    with {:ok, cred} <- Upstreams.credential(scope, :argus) do
+      Cache.fetch(argus_sample_key(scope, cred), @samples_ttl, fn -> fetch_argus_panel(cred) end)
+    end
+  end
+
+  defp fetch_argus_panel(cred) do
+    with {:ok, projects} <- Switchboard.Argus.projects(cred) do
       case busiest_project(projects) do
         %{"slug" => slug} ->
           with {:ok, issues, _} <-
@@ -395,19 +400,23 @@ defmodule Switchboard.Onboarding do
     end
   end
 
-  # The project with the most unresolved issues the person can see, then its latest issue.
-  defp sample_error(scope) do
+  defp cached_error(scope) do
     with {:ok, cred} <- Upstreams.credential(scope, :argus),
-         {:ok, projects} <- Switchboard.Argus.projects(cred),
-         %{"slug" => slug} <-
-           busiest_project(projects),
-         {:ok, [%{"id" => id} | _], _text} <-
-           Switchboard.Argus.issues(cred, slug, status: "unresolved", per_page: 1),
-         true <- slug =~ ~r/^[\w.\-]{1,80}$/ and id =~ ~r/^\w{1,40}$/ do
-      {:ok, "#{slug}/#{id}"}
+         {:ok, %{ids: [id | _]}} <- Cache.peek(argus_sample_key(scope, cred)) do
+      %{error: id}
     else
-      {:error, _} = error -> error
-      _ -> {:error, :none}
+      _ -> %{}
+    end
+  end
+
+  defp argus_sample_key(scope, %{"token" => token}),
+    do: {:onboarding_argus, scope.user.id, :crypto.hash(:sha256, token)}
+
+  defp sample_error(scope) do
+    case panel(scope, :argus) do
+      {:ok, %{ids: [id | _]}} -> {:ok, id}
+      {:ok, _} -> {:error, :none}
+      error -> error
     end
   end
 

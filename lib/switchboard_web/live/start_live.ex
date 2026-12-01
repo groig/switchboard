@@ -95,7 +95,9 @@ defmodule SwitchboardWeb.StartLive do
           {:ok, data} -> {:ok, %{system => data}}
           {:error, reason} -> {:error, reason}
         end
-      end, reset: true)
+      end,
+      reset: true
+    )
   end
 
   defp load_setup(socket) do
@@ -143,7 +145,7 @@ defmodule SwitchboardWeb.StartLive do
       {:noreply, assign(socket, :setup, AsyncResult.failed(AsyncResult.loading(), :unavailable))}
 
   @impl true
-  def handle_info({:audit_event, %{kind: "mcp", outcome: "ok"}}, socket),
+  def handle_info({:audit_event, %{kind: "mcp"}}, socket),
     do: {:noreply, load_setup(socket)}
 
   def handle_info({:connection_changed, system}, socket) do
@@ -198,6 +200,11 @@ defmodule SwitchboardWeb.StartLive do
         <.sample_card id="start-errors" name={gettext("Recent errors")} system="argus" state={@argus} />
         <.card id="start-watches" title={gettext("Your watches")} class="min-h-40">
           <div aria-live="polite">
+            <.load_error
+              :if={@watches.ok? && @watches.failed}
+              id="start-watches-refresh-error"
+              value="watches"
+            />
             <.async_result :let={watches} assign={@watches}>
               <:loading><.sample_loading /></:loading>
               <:failed><.load_error id="start-watches-error" value="watches" /></:failed>
@@ -393,7 +400,7 @@ defmodule SwitchboardWeb.StartLive do
         <.async_result :let={data} assign={@state}>
           <:loading><.sample_loading /></:loading>
           <:failed :let={reason}>
-            <.sample_problem id={"#{@id}-error"} reason={reason} system={@system} />
+            <.sample_problem id={"#{@id}-error"} reason={sample_reason(reason)} system={@system} />
           </:failed>
           <ul :if={data.ids != []} class="space-y-1.5 text-sm">
             <li :for={id <- data.ids} class="font-mono">
@@ -441,6 +448,9 @@ defmodule SwitchboardWeb.StartLive do
     </.load_error>
     """
   end
+
+  defp sample_reason({:error, reason}), do: reason
+  defp sample_reason(_), do: :unavailable
 
   defp sample_note(reason, system) when reason in [:timeout, :busy],
     do: gettext("%{system} is taking too long to respond.", system: system)

@@ -58,6 +58,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
         }
       />
 
+      <.load_error :if={@connections.ok? && @connections.failed} id="connections-refresh-error" />
       <.async_result :let={connections} assign={@connections}>
         <:loading><.loading_rows id="connections-loading" count={5} /></:loading>
         <:failed><.load_error id="connections-error" /></:failed>
@@ -129,6 +130,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
               variant="primary"
               id="link-submit"
               loading={@link_pending}
+              disabled={@link_pending}
               phx-disable-with={gettext("Checking…")}
             >
               {if(@link_pending, do: gettext("Checking…"), else: gettext("Test and save"))}

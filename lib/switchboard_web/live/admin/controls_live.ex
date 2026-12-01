@@ -64,7 +64,12 @@ defmodule SwitchboardWeb.Admin.ControlsLive do
             maxlength="200"
           />
           <div class="flex justify-end">
-            <.button type="submit" variant="primary" id="global-save">{gettext("Save")}</.button>
+            <.button
+              type="submit"
+              variant="primary"
+              id="global-save"
+              phx-disable-with={gettext("Saving…")}
+            >{gettext("Save")}</.button>
           </div>
         </.form>
       </.card>

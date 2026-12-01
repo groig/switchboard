@@ -23,7 +23,9 @@ defmodule SwitchboardWeb.Admin.HealthLive do
         result = Upstreams.check_health(mod)
         breaker = Upstreams.Guard.status()[key]
         {:ok, %{key => Map.put(result, :breaker, breaker)}}
-      end, reset: true)
+      end,
+      reset: true
+    )
   end
 
   @impl true

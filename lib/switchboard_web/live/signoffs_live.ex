@@ -226,7 +226,15 @@ defmodule SwitchboardWeb.SignoffsLive do
               {signoff.signer_name || signoff.signer_email}
             </:col>
             <:col :let={{_id, signoff}} label={gettext("Status")}>
-              <.badge tone={tone(signoff.status)}>{status(signoff)}</.badge>
+              <div aria-live="polite">
+                <.badge
+                  id={"signoff-state-#{signoff.id}-#{signoff.status}"}
+                  tone={tone(signoff.status)}
+                  class="ui-enter-row"
+                >
+                  {status(signoff)}
+                </.badge>
+              </div>
             </:col>
             <:col :let={{_id, signoff}} label={gettext("Requested")}>
               <span class="text-fg-muted tabular-nums">
@@ -375,7 +383,7 @@ defmodule SwitchboardWeb.SignoffsLive do
                     type="submit"
                     variant="primary"
                     icon="hero-paper-airplane"
-                    disabled={@blocked?}
+                    disabled={@blocked? || @requesting}
                     loading={@requesting}
                     phx-disable-with={gettext("Sending…")}
                   >
