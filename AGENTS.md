@@ -32,6 +32,9 @@ guidance below.
   a secret to a LiveView socket, log it, return it, or put it in a tool result; clear forms that
   carried one. Tools get credentials through `Connections.credential/2` /
   `Connections.forgejo_token/1` with the caller's own user, never a service credential.
+- **Upstream OAuth.** Pass the person's credential to the adapter unchanged. OAuth credentials
+  are grant references resolved by `Upstreams.request_as/4`. Serialize refresh under the
+  connection row lock, keep tokens inside Connections, and retry an API request at most once after a 401.
 - **Upstream HTTP goes through `Switchboard.Upstreams.request/3`** (timeouts, body cap, no
   redirects, `Req.Test` in tests). A new system implements `Switchboard.Upstream` and is added to
   `Switchboard.Upstreams`. Tools call `Switchboard.Tools.note_upstream/1` for the audit row.

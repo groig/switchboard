@@ -49,17 +49,17 @@ msgstr ""
 msgid "%{m}m %{s}s"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:480
+#: lib/switchboard_web/live/connections_live.ex:596
 #, elixir-autogen, elixir-format
 msgid "%{system} linked. You can delete the key from your computer."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:489
+#: lib/switchboard_web/live/connections_live.ex:605
 #, elixir-autogen, elixir-format
 msgid "%{system} rejected this key. Check it and try again."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:484
+#: lib/switchboard_web/live/connections_live.ex:600
 #, elixir-autogen, elixir-format
 msgid "%{system} saved, but it couldn't be tested now. Test it again later."
 msgstr ""
@@ -74,7 +74,7 @@ msgstr ""
 msgid "A personal API key. Read and write documents; Switchboard only creates drafts, never publishes."
 msgstr ""
 
-#: lib/switchboard/upstreams/argus.ex:22
+#: lib/switchboard/upstreams/argus.ex:23
 #, elixir-autogen, elixir-format
 msgid "A personal API token (starts with argus_). It sees your teams' projects."
 msgstr ""
@@ -95,7 +95,7 @@ msgstr ""
 msgid "API key"
 msgstr ""
 
-#: lib/switchboard/upstreams/argus.ex:25
+#: lib/switchboard/upstreams/argus.ex:26
 #, elixir-autogen, elixir-format
 msgid "API token"
 msgstr ""
@@ -157,7 +157,7 @@ msgstr ""
 msgid "Applied to the next tool call, for everyone. Every change is audited."
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:15
+#: lib/switchboard_web/audit_labels.ex:16
 #, elixir-autogen, elixir-format
 msgid "Approved a client"
 msgstr ""
@@ -184,8 +184,8 @@ msgstr ""
 msgid "Authorize a client"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:189
-#: lib/switchboard_web/live/connections_live.ex:193
+#: lib/switchboard_web/live/connections_live.ex:234
+#: lib/switchboard_web/live/connections_live.ex:238
 #, elixir-autogen, elixir-format
 msgid "Belongs to %{who}"
 msgstr ""
@@ -201,18 +201,18 @@ msgid "Calls per person per minute"
 msgstr ""
 
 #: lib/switchboard_web/live/clients_live.ex:252
-#: lib/switchboard_web/live/connections_live.ex:127
+#: lib/switchboard_web/live/connections_live.ex:169
 #: lib/switchboard_web/live/watches_live.ex:125
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:26
+#: lib/switchboard_web/audit_labels.ex:27
 #, elixir-autogen, elixir-format
 msgid "Changed a tool's controls"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:25
+#: lib/switchboard_web/audit_labels.ex:26
 #, elixir-autogen, elixir-format
 msgid "Changed global controls"
 msgstr ""
@@ -281,7 +281,7 @@ msgid "Connect an agent"
 msgstr ""
 
 #: lib/switchboard_web/live/clients_live.ex:116
-#: lib/switchboard_web/live/connections_live.ex:319
+#: lib/switchboard_web/live/connections_live.ex:371
 #, elixir-autogen, elixir-format
 msgid "Connected"
 msgstr ""
@@ -298,9 +298,9 @@ msgstr ""
 
 #: lib/switchboard_web/components/layouts.ex:304
 #: lib/switchboard_web/components/layouts.ex:512
-#: lib/switchboard_web/live/connections_live.ex:19
-#: lib/switchboard_web/live/connections_live.ex:50
-#: lib/switchboard_web/live/connections_live.ex:53
+#: lib/switchboard_web/live/connections_live.ex:20
+#: lib/switchboard_web/live/connections_live.ex:58
+#: lib/switchboard_web/live/connections_live.ex:61
 #, elixir-autogen, elixir-format
 msgid "Connections"
 msgstr ""
@@ -319,16 +319,16 @@ msgid "Controls saved."
 msgstr ""
 
 #: lib/switchboard_web/live/clients_live.ex:226
-#: lib/switchboard_web/live/start_live.ex:530
-#: lib/switchboard_web/live/start_live.ex:545
-#: lib/switchboard_web/live/start_live.ex:704
+#: lib/switchboard_web/live/start_live.ex:551
+#: lib/switchboard_web/live/start_live.ex:566
+#: lib/switchboard_web/live/start_live.ex:742
 #, elixir-autogen, elixir-format
 msgid "Copied"
 msgstr ""
 
 #: lib/switchboard_web/live/clients_live.ex:225
-#: lib/switchboard_web/live/start_live.ex:529
-#: lib/switchboard_web/live/start_live.ex:701
+#: lib/switchboard_web/live/start_live.ex:550
+#: lib/switchboard_web/live/start_live.ex:739
 #, elixir-autogen, elixir-format
 msgid "Copy"
 msgstr ""
@@ -343,22 +343,22 @@ msgstr ""
 msgid "Couldn't copy to the clipboard"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:461
+#: lib/switchboard_web/live/connections_live.ex:570
 #, elixir-autogen, elixir-format
 msgid "Couldn't reach the system. Try again later."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:496
+#: lib/switchboard_web/live/connections_live.ex:625
 #, elixir-autogen, elixir-format
 msgid "Couldn't save the key."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:323
+#: lib/switchboard_web/live/connections_live.ex:375
 #, elixir-autogen, elixir-format
 msgid "Couldn't test"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:110
+#: lib/switchboard_web/live/connections_live.ex:138
 #, elixir-autogen, elixir-format
 msgid "Create a key in %{system}"
 msgstr ""
@@ -368,7 +368,7 @@ msgstr ""
 msgid "Create token"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:12
+#: lib/switchboard_web/audit_labels.ex:13
 #, elixir-autogen, elixir-format
 msgid "Created a personal token"
 msgstr ""
@@ -388,12 +388,12 @@ msgstr ""
 msgid "Dark theme"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:33
+#: lib/switchboard_web/audit_labels.ex:34
 #, elixir-autogen, elixir-format
 msgid "Denied"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:16
+#: lib/switchboard_web/audit_labels.ex:17
 #, elixir-autogen, elixir-format
 msgid "Denied a client"
 msgstr ""
@@ -403,7 +403,7 @@ msgstr ""
 msgid "Deny"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:35
+#: lib/switchboard_web/audit_labels.ex:36
 #, elixir-autogen, elixir-format
 msgid "Disabled"
 msgstr ""
@@ -413,7 +413,7 @@ msgstr ""
 msgid "Disconnect this client? It will have to sign in again."
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:14
+#: lib/switchboard_web/audit_labels.ex:15
 #, elixir-autogen, elixir-format
 msgid "Disconnected a client"
 msgstr ""
@@ -425,7 +425,7 @@ msgid "Dismiss"
 msgstr ""
 
 #: lib/switchboard_web/live/clients_live.ex:231
-#: lib/switchboard_web/live/start_live.ex:505
+#: lib/switchboard_web/live/start_live.ex:526
 #: lib/switchboard_web/live/watches_live.ex:152
 #, elixir-autogen, elixir-format
 msgid "Done"
@@ -442,7 +442,7 @@ msgstr ""
 msgid "Enabled"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:32
+#: lib/switchboard_web/audit_labels.ex:33
 #: lib/switchboard_web/live/admin/stats_live.ex:231
 #, elixir-autogen, elixir-format
 msgid "Error"
@@ -475,7 +475,7 @@ msgstr ""
 msgid "Expires"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:491
+#: lib/switchboard_web/live/connections_live.ex:620
 #, elixir-autogen, elixir-format
 msgid "Fill in every field."
 msgstr ""
@@ -525,12 +525,12 @@ msgstr ""
 msgid "Go to"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:321
+#: lib/switchboard_web/live/connections_live.ex:373
 #, elixir-autogen, elixir-format
 msgid "Key rejected"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:466
+#: lib/switchboard_web/live/connections_live.ex:575
 #, elixir-autogen, elixir-format
 msgid "Key removed."
 msgstr ""
@@ -572,27 +572,22 @@ msgstr ""
 msgid "Limit saved."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:305
-#: lib/switchboard_web/live/start_live.ex:631
+#: lib/switchboard_web/live/connections_live.ex:345
+#: lib/switchboard_web/live/start_live.ex:669
 #, elixir-autogen, elixir-format
 msgid "Link"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:97
-#: lib/switchboard_web/live/start_live.ex:439
+#: lib/switchboard_web/live/connections_live.ex:105
+#: lib/switchboard_web/live/start_live.ex:450
 #, elixir-autogen, elixir-format
 msgid "Link %{system}"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:195
-#: lib/switchboard_web/live/start_live.ex:581
+#: lib/switchboard_web/live/connections_live.ex:240
+#: lib/switchboard_web/live/start_live.ex:603
 #, elixir-autogen, elixir-format
 msgid "Linked"
-msgstr ""
-
-#: lib/switchboard_web/audit_labels.ex:9
-#, elixir-autogen, elixir-format
-msgid "Linked a key"
 msgstr ""
 
 #: lib/switchboard/upstreams/forgejo.ex:20
@@ -663,12 +658,12 @@ msgid "No personal tokens"
 msgstr ""
 
 #: lib/switchboard_web/live/admin/onboarding_live.ex:147
-#: lib/switchboard_web/live/connections_live.ex:327
+#: lib/switchboard_web/live/connections_live.ex:379
 #, elixir-autogen, elixir-format
 msgid "Not connected"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:325
+#: lib/switchboard_web/live/connections_live.ex:377
 #, elixir-autogen, elixir-format
 msgid "Not tested"
 msgstr ""
@@ -679,7 +674,7 @@ msgstr ""
 msgid "Nothing here yet"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:31
+#: lib/switchboard_web/audit_labels.ex:32
 #: lib/switchboard_web/live/admin/stats_live.ex:231
 #: lib/switchboard_web/live/admin/stats_live.ex:254
 #, elixir-autogen, elixir-format
@@ -728,7 +723,7 @@ msgstr ""
 msgid "Profile saved."
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:34
+#: lib/switchboard_web/audit_labels.ex:35
 #, elixir-autogen, elixir-format
 msgid "Rate limited"
 msgstr ""
@@ -749,22 +744,22 @@ msgstr ""
 msgid "Refuses every tool that changes data. Reads keep working."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:275
+#: lib/switchboard_web/live/connections_live.ex:318
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:281
+#: lib/switchboard_web/live/connections_live.ex:361
 #, elixir-autogen, elixir-format
 msgid "Remove the %{system} key from Switchboard?"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:10
+#: lib/switchboard_web/audit_labels.ex:11
 #, elixir-autogen, elixir-format
 msgid "Removed a key"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:270
+#: lib/switchboard_web/live/connections_live.ex:311
 #, elixir-autogen, elixir-format
 msgid "Replace"
 msgstr ""
@@ -774,7 +769,7 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:27
+#: lib/switchboard_web/audit_labels.ex:28
 #, elixir-autogen, elixir-format
 msgid "Reset a tool's controls"
 msgstr ""
@@ -800,7 +795,7 @@ msgstr ""
 msgid "Revoke this token? Clients using it stop working at once."
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:13
+#: lib/switchboard_web/audit_labels.ex:14
 #, elixir-autogen, elixir-format
 msgid "Revoked a personal token"
 msgstr ""
@@ -810,7 +805,7 @@ msgstr ""
 msgid "Revoked everything for %{name}."
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:28
+#: lib/switchboard_web/audit_labels.ex:29
 #, elixir-autogen, elixir-format
 msgid "Revoked everything for a person"
 msgstr ""
@@ -891,7 +886,7 @@ msgstr ""
 msgid "Start the connection again from your MCP client."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:55
+#: lib/switchboard_web/live/connections_live.ex:63
 #, elixir-autogen, elixir-format
 msgid "Switchboard calls each system as you, with your own keys, stored encrypted on the server. Your agent never sees them."
 msgstr ""
@@ -907,22 +902,22 @@ msgstr ""
 msgid "System theme"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:241
+#: lib/switchboard_web/live/connections_live.ex:289
 #, elixir-autogen, elixir-format
 msgid "Test"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:136
+#: lib/switchboard_web/live/connections_live.ex:178
 #, elixir-autogen, elixir-format
 msgid "Test and save"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:11
+#: lib/switchboard_web/audit_labels.ex:12
 #, elixir-autogen, elixir-format
 msgid "Tested a key"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:494
+#: lib/switchboard_web/live/connections_live.ex:623
 #, elixir-autogen, elixir-format
 msgid "That doesn't look like a %{system} key."
 msgstr ""
@@ -932,12 +927,12 @@ msgstr ""
 msgid "The client will be able to call Switchboard tools as you, with your own permissions in each system you connected. Write tools always ask you first."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:458
+#: lib/switchboard_web/live/connections_live.ex:567
 #, elixir-autogen, elixir-format
 msgid "The key was rejected."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:455
+#: lib/switchboard_web/live/connections_live.ex:564
 #, elixir-autogen, elixir-format
 msgid "The key works."
 msgstr ""
@@ -958,7 +953,7 @@ msgstr ""
 msgid "This client registered itself, so its name is not verified. Allow it only if you just started the connection yourself."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:209
+#: lib/switchboard_web/live/connections_live.ex:256
 #, elixir-autogen, elixir-format
 msgid "This key belongs to someone else, not to %{you}. Link your own key."
 msgstr ""
@@ -991,7 +986,7 @@ msgstr ""
 msgid "Tool"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:38
+#: lib/switchboard_web/audit_labels.ex:39
 #, elixir-autogen, elixir-format
 msgid "Tool call"
 msgstr ""
@@ -1042,7 +1037,7 @@ msgstr ""
 msgid "User id"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:39
+#: lib/switchboard_web/audit_labels.ex:40
 #: lib/switchboard_web/live/activity_live.ex:54
 #: lib/switchboard_web/live/admin/audit_live.ex:76
 #, elixir-autogen, elixir-format
@@ -1100,7 +1095,7 @@ msgstr ""
 msgid "never"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:200
+#: lib/switchboard_web/live/connections_live.ex:247
 #, elixir-autogen, elixir-format
 msgid "tested"
 msgstr ""
@@ -1166,7 +1161,7 @@ msgid "%{what}, only if it fails"
 msgstr ""
 
 #: lib/switchboard_web/live/admin/onboarding_live.ex:176
-#: lib/switchboard_web/live/start_live.ex:221
+#: lib/switchboard_web/live/start_live.ex:222
 #: lib/switchboard_web/live/watches_live.ex:166
 #, elixir-autogen, elixir-format
 msgid "Active"
@@ -1214,12 +1209,12 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:23
+#: lib/switchboard_web/audit_labels.ex:24
 #, elixir-autogen, elixir-format
 msgid "Cancelled a watch"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:221
+#: lib/switchboard_web/live/start_live.ex:222
 #: lib/switchboard_web/live/watches_live.ex:177
 #, elixir-autogen, elixir-format
 msgid "Ended"
@@ -1437,27 +1432,27 @@ msgstr ""
 msgid "Workflows"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:242
+#: lib/switchboard_web/live/start_live.ex:243
 #, elixir-autogen, elixir-format
 msgid "%{client} called Switchboard"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:186
+#: lib/switchboard_web/live/start_live.ex:187
 #, elixir-autogen, elixir-format
 msgid "%{done} of 4 done"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:282
+#: lib/switchboard_web/live/start_live.ex:283
 #, elixir-autogen, elixir-format
 msgid "%{linked} of %{total} linked"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:302
+#: lib/switchboard_web/live/start_live.ex:303
 #, elixir-autogen, elixir-format
 msgid "%{tried} of %{total} tried"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:242
+#: lib/switchboard_web/live/start_live.ex:243
 #, elixir-autogen, elixir-format
 msgid "A client"
 msgstr ""
@@ -1477,42 +1472,42 @@ msgstr ""
 msgid "Any new errors in my projects?"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:269
+#: lib/switchboard_web/live/start_live.ex:270
 #, elixir-autogen, elixir-format
 msgid "Check it works: ask your agent"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:342
+#: lib/switchboard_web/live/start_live.ex:343
 #, elixir-autogen, elixir-format
 msgid "Codex has no slash commands for these: ask in your own words and the agent runs them."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:356
+#: lib/switchboard_web/live/start_live.ex:357
 #, elixir-autogen, elixir-format
 msgid "Command"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:333
+#: lib/switchboard_web/live/start_live.ex:334
 #, elixir-autogen, elixir-format
 msgid "Commands"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:350
+#: lib/switchboard_web/live/start_live.ex:351
 #, elixir-autogen, elixir-format
 msgid "Commands only read; your agent asks before it posts or changes anything."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:238
+#: lib/switchboard_web/live/start_live.ex:239
 #, elixir-autogen, elixir-format
 msgid "Connect your agent"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:310
+#: lib/switchboard_web/live/start_live.ex:311
 #, elixir-autogen, elixir-format
 msgid "Copy one into your agent. Each one ticks off here as soon as your agent has used it."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:623
+#: lib/switchboard_web/live/start_live.ex:661
 #, elixir-autogen, elixir-format
 msgid "Create a key"
 msgstr ""
@@ -1537,17 +1532,17 @@ msgstr ""
 msgid "Everything waiting for you: messages, reviews, tasks and watches"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:610
+#: lib/switchboard_web/live/start_live.ex:634
 #, elixir-autogen, elixir-format
 msgid "From your sign-in"
 msgstr ""
 
 #: lib/switchboard_web/components/layouts.ex:280
 #: lib/switchboard_web/live/activity_live.ex:78
-#: lib/switchboard_web/live/connections_live.ex:77
-#: lib/switchboard_web/live/start_live.ex:44
-#: lib/switchboard_web/live/start_live.ex:176
-#: lib/switchboard_web/live/start_live.ex:179
+#: lib/switchboard_web/live/connections_live.ex:85
+#: lib/switchboard_web/live/start_live.ex:45
+#: lib/switchboard_web/live/start_live.ex:177
+#: lib/switchboard_web/live/start_live.ex:180
 #, elixir-autogen, elixir-format
 msgid "Get started"
 msgstr ""
@@ -1567,7 +1562,7 @@ msgstr ""
 msgid "Hand off %{task} to QA."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:346
+#: lib/switchboard_web/live/start_live.ex:347
 #, elixir-autogen, elixir-format
 msgid "In Claude Code, type / and the command's name. In Codex, ask in your own words."
 msgstr ""
@@ -1582,22 +1577,22 @@ msgstr ""
 msgid "Let's pick up DEMO-12"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:693
+#: lib/switchboard_web/live/start_live.ex:731
 #, elixir-autogen, elixir-format
 msgid "Link %{system} to try this"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:278
+#: lib/switchboard_web/live/start_live.ex:279
 #, elixir-autogen, elixir-format
 msgid "Link your accounts"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:714
+#: lib/switchboard_web/live/start_live.ex:752
 #, elixir-autogen, elixir-format
 msgid "Look around"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:631
+#: lib/switchboard_web/live/start_live.ex:669
 #, elixir-autogen, elixir-format
 msgid "Manage"
 msgstr ""
@@ -1607,7 +1602,7 @@ msgstr ""
 msgid "More things to try"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:583
+#: lib/switchboard_web/live/start_live.ex:605
 #, elixir-autogen, elixir-format
 msgid "Needs attention"
 msgstr ""
@@ -1617,12 +1612,12 @@ msgstr ""
 msgid "Nobody has signed in yet"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:585
+#: lib/switchboard_web/live/start_live.ex:609
 #, elixir-autogen, elixir-format
 msgid "Not linked"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:72
+#: lib/switchboard_web/live/connections_live.ex:80
 #, elixir-autogen, elixir-format
 msgid "Nothing linked yet. Get started shows what each system unlocks and where to create its key."
 msgstr ""
@@ -1637,7 +1632,7 @@ msgstr ""
 msgid "Pick up %{task}"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:185
+#: lib/switchboard_web/live/start_live.ex:186
 #, elixir-autogen, elixir-format
 msgid "Progress"
 msgstr ""
@@ -1648,12 +1643,12 @@ msgstr ""
 msgid "Prompts tried"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:261
+#: lib/switchboard_web/live/start_live.ex:262
 #, elixir-autogen, elixir-format
 msgid "Run these in a terminal (the login needs an interactive one). Your browser opens to sign in with Forgejo."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:259
+#: lib/switchboard_web/live/start_live.ex:260
 #, elixir-autogen, elixir-format
 msgid "Run this in a terminal. Codex opens your browser right away to sign in."
 msgstr ""
@@ -1663,7 +1658,7 @@ msgstr ""
 msgid "Search the wiki for how we deploy."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:612
+#: lib/switchboard_web/live/start_live.ex:636
 #, elixir-autogen, elixir-format
 msgid "Sign out and in again"
 msgstr ""
@@ -1673,17 +1668,17 @@ msgstr ""
 msgid "Start a task: what's asked, where the code goes, a branch name"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:192
+#: lib/switchboard_web/live/start_live.ex:193
 #, elixir-autogen, elixir-format
 msgid "Steps done"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:290
+#: lib/switchboard_web/live/start_live.ex:291
 #, elixir-autogen, elixir-format
 msgid "Switchboard calls each system as you, with your own key. Create the key in the system, then paste it on Connections."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:336
+#: lib/switchboard_web/live/start_live.ex:337
 #, elixir-autogen, elixir-format
 msgid "Team workflows, ready-made"
 msgstr ""
@@ -1703,7 +1698,7 @@ msgstr ""
 msgid "Triage Argus demo-api/7"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:299
+#: lib/switchboard_web/live/start_live.ex:300
 #, elixir-autogen, elixir-format
 msgid "Try these"
 msgstr ""
@@ -1713,17 +1708,17 @@ msgstr ""
 msgid "What DMs do I need to answer?"
 msgstr ""
 
-#: lib/switchboard/workflows/help.ex:18
+#: lib/switchboard/workflows/help.ex:19
 #, elixir-autogen, elixir-format
 msgid "What Switchboard can do for you, and what's left to set up"
 msgstr ""
 
-#: lib/switchboard/workflows/help.ex:41
+#: lib/switchboard/workflows/help.ex:42
 #, elixir-autogen, elixir-format
 msgid "What can Switchboard do for me?"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:357
+#: lib/switchboard_web/live/start_live.ex:358
 #, elixir-autogen, elixir-format
 msgid "What for"
 msgstr ""
@@ -1754,7 +1749,7 @@ msgstr ""
 msgid "Where is %{task} at? PRs, CI and release."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:270
+#: lib/switchboard_web/live/start_live.ex:271
 #, elixir-autogen, elixir-format
 msgid "Who am I in Switchboard?"
 msgstr ""
@@ -1769,37 +1764,37 @@ msgstr ""
 msgid "Why did CI fail on my last PR?"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:715
+#: lib/switchboard_web/live/start_live.ex:753
 #, elixir-autogen, elixir-format
 msgid "Work"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:716
+#: lib/switchboard_web/live/start_live.ex:754
 #, elixir-autogen, elixir-format
 msgid "Wow"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:277
+#: lib/switchboard/onboarding.ex:278
 #, elixir-autogen, elixir-format
 msgid "errors in your projects"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:278
+#: lib/switchboard/onboarding.ex:279
 #, elixir-autogen, elixir-format
 msgid "wiki search and drafts"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:279
+#: lib/switchboard/onboarding.ex:280
 #, elixir-autogen, elixir-format
 msgid "your DMs and mentions, and messages you approve"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:275
+#: lib/switchboard/onboarding.ex:276
 #, elixir-autogen, elixir-format
 msgid "your pull requests, CI and reviews"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:276
+#: lib/switchboard/onboarding.ex:277
 #, elixir-autogen, elixir-format
 msgid "your tasks and their comments"
 msgstr ""
@@ -1809,7 +1804,9 @@ msgstr ""
 msgid "Show me the screenshots in %{task}."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:294
+#: lib/switchboard_web/live/connections_live.ex:335
+#: lib/switchboard_web/live/start_live.ex:446
+#: lib/switchboard_web/live/start_live.ex:641
 #, elixir-autogen, elixir-format
 msgid "Connect %{system}"
 msgstr ""
@@ -1819,82 +1816,84 @@ msgstr ""
 msgid "Connect in your browser. Switchboard only reads pull requests, checks and Actions logs, though GitHub grants it the repo scope."
 msgstr ""
 
-#: lib/switchboard_web/controllers/github_auth_controller.ex:72
+#: lib/switchboard_web/controllers/github_auth_controller.ex:68
 #, elixir-autogen, elixir-format
 msgid "Connecting GitHub failed. Try again."
 msgstr ""
 
-#: lib/switchboard_web/controllers/github_auth_controller.ex:49
+#: lib/switchboard_web/controllers/github_auth_controller.ex:44
 #, elixir-autogen, elixir-format
 msgid "Connecting GitHub was cancelled."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:476
+#: lib/switchboard_web/live/connections_live.ex:592
 #, elixir-autogen, elixir-format
 msgid "Couldn't remove it."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:250
+#: lib/switchboard_web/live/connections_live.ex:318
 #, elixir-autogen, elixir-format
 msgid "Disconnect"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:256
+#: lib/switchboard_web/live/connections_live.ex:358
 #, elixir-autogen, elixir-format
 msgid "Disconnect %{system}? Switchboard revokes its access in %{system}."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:471
+#: lib/switchboard_web/live/connections_live.ex:580
 #, elixir-autogen, elixir-format
 msgid "Disconnected, but GitHub couldn't be reached to revoke Switchboard's access. Revoke it in your GitHub settings: %{url}"
 msgstr ""
 
-#: lib/switchboard_web/controllers/github_auth_controller.ex:67
+#: lib/switchboard_web/controllers/github_auth_controller.ex:63
 #, elixir-autogen, elixir-format
 msgid "GitHub connected as @%{login}."
 msgstr ""
 
-#: lib/switchboard_web/controllers/github_auth_controller.ex:52
+#: lib/switchboard_web/controllers/github_auth_controller.ex:47
 #, elixir-autogen, elixir-format
 msgid "GitHub did not return a code. Try again."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:464
+#: lib/switchboard_web/live/connections_live.ex:573
 #, elixir-autogen, elixir-format
 msgid "GitHub disconnected; Switchboard's access was revoked in GitHub."
 msgstr ""
 
-#: lib/switchboard_web/controllers/github_auth_controller.ex:77
+#: lib/switchboard_web/controllers/github_auth_controller.ex:73
 #, elixir-autogen, elixir-format
 msgid "GitHub is not set up on this Switchboard."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:588
+#: lib/switchboard_web/live/start_live.ex:612
 #, elixir-autogen, elixir-format
 msgid "Optional"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:245
+#: lib/switchboard_web/live/connections_live.ex:300
+#: lib/switchboard_web/live/start_live.ex:460
+#: lib/switchboard_web/live/start_live.ex:640
 #, elixir-autogen, elixir-format
 msgid "Reconnect"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:214
+#: lib/switchboard_web/live/connections_live.ex:261
 #, elixir-autogen, elixir-format
 msgid "Repositories of an organization missing?"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:222
+#: lib/switchboard_web/live/connections_live.ex:269
 #, elixir-autogen, elixir-format
 msgid "Request the organization's approval in GitHub"
 msgstr ""
 
-#: lib/switchboard_web/controllers/github_auth_controller.ex:43
+#: lib/switchboard_web/controllers/github_auth_controller.ex:38
 #, elixir-autogen, elixir-format
 msgid "The GitHub connection request expired or did not come from this browser. Try again."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:282
+#: lib/switchboard/onboarding.ex:283
 #, elixir-autogen, elixir-format
 msgid "pull requests, checks and Actions logs of repositories on GitHub"
 msgstr ""
@@ -1928,27 +1927,27 @@ msgstr ""
 msgid "%{total} in total"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:19
+#: lib/switchboard_web/audit_labels.ex:20
 #, elixir-autogen, elixir-format
 msgid "A client authorization was refused"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:20
+#: lib/switchboard_web/audit_labels.ex:21
 #, elixir-autogen, elixir-format
 msgid "A client got a token"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:17
+#: lib/switchboard_web/audit_labels.ex:18
 #, elixir-autogen, elixir-format
 msgid "A client registered"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:18
+#: lib/switchboard_web/audit_labels.ex:19
 #, elixir-autogen, elixir-format
 msgid "A client registration was refused"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:21
+#: lib/switchboard_web/audit_labels.ex:22
 #, elixir-autogen, elixir-format
 msgid "A client's token request failed"
 msgstr ""
@@ -2122,7 +2121,7 @@ msgid_plural "Removed %{count} older connections."
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/switchboard_web/audit_labels.ex:22
+#: lib/switchboard_web/audit_labels.ex:23
 #, elixir-autogen, elixir-format
 msgid "Removed stale clients"
 msgstr ""
@@ -2359,7 +2358,7 @@ msgstr ""
 msgid "Requested"
 msgstr ""
 
-#: lib/switchboard_web/audit_labels.ex:24
+#: lib/switchboard_web/audit_labels.ex:25
 #, elixir-autogen, elixir-format
 msgid "Requested a scope sign-off"
 msgstr ""
@@ -2560,22 +2559,22 @@ msgstr ""
 msgid "%{count} active in the last 5 minutes"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:456
+#: lib/switchboard_web/live/start_live.ex:477
 #, elixir-autogen, elixir-format
 msgid "%{system} is taking too long to respond."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:463
+#: lib/switchboard_web/live/start_live.ex:484
 #, elixir-autogen, elixir-format
 msgid "%{system} is unavailable right now."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:461
+#: lib/switchboard_web/live/start_live.ex:482
 #, elixir-autogen, elixir-format
 msgid "%{system} reached its request limit. Try again in a minute."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:212
+#: lib/switchboard_web/live/start_live.ex:213
 #: lib/switchboard_web/live/watches_live.ex:130
 #, elixir-autogen, elixir-format
 msgid "Ask your agent to tell you when CI finishes."
@@ -2588,19 +2587,19 @@ msgstr ""
 
 #: lib/switchboard_web/live/admin/health_live.ex:48
 #: lib/switchboard_web/live/admin/health_live.ex:66
-#: lib/switchboard_web/live/connections_live.ex:134
-#: lib/switchboard_web/live/connections_live.ex:136
-#: lib/switchboard_web/live/connections_live.ex:237
+#: lib/switchboard_web/live/connections_live.ex:176
+#: lib/switchboard_web/live/connections_live.ex:178
+#: lib/switchboard_web/live/connections_live.ex:285
 #, elixir-autogen, elixir-format
 msgid "Checking…"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:436
+#: lib/switchboard_web/live/start_live.ex:442
 #, elixir-autogen, elixir-format
 msgid "Connect %{system} to load this panel."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:182
+#: lib/switchboard_web/live/connections_live.ex:227
 #, elixir-autogen, elixir-format
 msgid "Connection ready"
 msgstr ""
@@ -2630,7 +2629,7 @@ msgstr ""
 #: lib/switchboard_web/live/admin/audit_live.ex:117
 #: lib/switchboard_web/live/admin/stats_live.ex:213
 #: lib/switchboard_web/live/signoffs_live.ex:271
-#: lib/switchboard_web/live/start_live.ex:468
+#: lib/switchboard_web/live/start_live.ex:489
 #, elixir-autogen, elixir-format
 msgid "Loading…"
 msgstr ""
@@ -2640,12 +2639,12 @@ msgstr ""
 msgid "Manage access and see each person’s active connections and watches."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:419
+#: lib/switchboard_web/live/start_live.ex:425
 #, elixir-autogen, elixir-format
 msgid "No open tasks assigned to you."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:420
+#: lib/switchboard_web/live/start_live.ex:426
 #, elixir-autogen, elixir-format
 msgid "No unresolved errors in your projects."
 msgstr ""
@@ -2663,7 +2662,7 @@ msgstr ""
 msgid "Reachability from the Switchboard server."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:200
+#: lib/switchboard_web/live/start_live.ex:201
 #, elixir-autogen, elixir-format
 msgid "Recent errors"
 msgstr ""
@@ -2690,7 +2689,7 @@ msgstr ""
 msgid "Saving…"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:180
+#: lib/switchboard_web/live/start_live.ex:181
 #, elixir-autogen, elixir-format
 msgid "See what needs your attention, then set up your agent."
 msgstr ""
@@ -2700,7 +2699,7 @@ msgstr ""
 msgid "See who has connected an agent, linked accounts and tried prompts."
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:424
+#: lib/switchboard_web/live/start_live.ex:430
 #, elixir-autogen, elixir-format
 msgid "Some projects couldn’t be loaded."
 msgstr ""
@@ -2715,17 +2714,130 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:229
+#: lib/switchboard_web/live/start_live.ex:230
 #, elixir-autogen, elixir-format
 msgid "View watches"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:199
+#: lib/switchboard_web/live/start_live.ex:200
 #, elixir-autogen, elixir-format
 msgid "Your tasks"
 msgstr ""
 
-#: lib/switchboard_web/live/start_live.ex:201
+#: lib/switchboard_web/live/start_live.ex:202
 #, elixir-autogen, elixir-format
 msgid "Your watches"
+msgstr ""
+
+#: lib/switchboard_web/controllers/connection_oauth_controller.ex:55
+#, elixir-autogen, elixir-format
+msgid "%{system} connected."
+msgstr ""
+
+#: lib/switchboard_web/live/start_live.ex:455
+#, elixir-autogen, elixir-format
+msgid "%{system} needs reconnection."
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:507
+#, elixir-autogen, elixir-format
+msgid "Checking your Plane token…"
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:300
+#, elixir-autogen, elixir-format
+msgid "Connect"
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:242
+#, elixir-autogen, elixir-format
+msgid "Connect your account to use %{system} as yourself."
+msgstr ""
+
+#: lib/switchboard_web/controllers/connection_oauth_controller.ex:92
+#, elixir-autogen, elixir-format
+msgid "Connecting %{system} failed. Try again."
+msgstr ""
+
+#: lib/switchboard_web/controllers/connection_oauth_controller.ex:86
+#, elixir-autogen, elixir-format
+msgid "Connecting %{system} was cancelled."
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:119
+#, elixir-autogen, elixir-format
+msgid "Create a personal token in Plane"
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:354
+#, elixir-autogen, elixir-format
+msgid "Disconnect %{system} from Switchboard?"
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:588
+#, elixir-autogen, elixir-format
+msgid "Disconnected from Switchboard. Revoke the grant in the upstream account settings."
+msgstr ""
+
+#: lib/switchboard_web/audit_labels.ex:9
+#, elixir-autogen, elixir-format
+msgid "Linked a connection"
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:369
+#: lib/switchboard_web/live/start_live.ex:607
+#, elixir-autogen, elixir-format
+msgid "Needs reconnection"
+msgstr ""
+
+#: lib/switchboard_web/audit_labels.ex:10
+#, elixir-autogen, elixir-format
+msgid "OAuth connection failed"
+msgstr ""
+
+#: lib/switchboard_web/controllers/connection_oauth_controller.ex:72
+#, elixir-autogen, elixir-format
+msgid "OAuth is unavailable for this connection."
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:123
+#, elixir-autogen, elixir-format
+msgid "Paste it below to check your account and access to %{workspace}."
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:618
+#, elixir-autogen, elixir-format
+msgid "Plane could not verify the token. Try again."
+msgstr ""
+
+#: lib/switchboard_web/controllers/connection_oauth_controller.ex:89
+#, elixir-autogen, elixir-format
+msgid "The %{system} account does not match your Switchboard account."
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:608
+#, elixir-autogen, elixir-format
+msgid "This Plane token belongs to a different account."
+msgstr ""
+
+#: lib/switchboard_web/controllers/connection_oauth_controller.ex:83
+#, elixir-autogen, elixir-format
+msgid "This connection request expired or came from another browser. Try again."
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:612
+#, elixir-autogen, elixir-format
+msgid "This token cannot access the Plane workspace %{workspace}."
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:311
+#: lib/switchboard_web/live/connections_live.ex:345
+#: lib/switchboard_web/live/start_live.ex:649
+#, elixir-autogen, elixir-format
+msgid "Use a token instead"
+msgstr ""
+
+#: lib/switchboard_web/live/connections_live.ex:510
+#, elixir-autogen, elixir-format
+msgid "Your token can access %{workspace}."
 msgstr ""

@@ -90,11 +90,35 @@ Production boot reports missing required settings together.
 | `FORGEJO_WEBHOOK_SECRET` | Secret of the Forgejo webhook at `/hooks/forgejo`. Without it the endpoint refuses requests and watches poll Forgejo (1 to 5 minutes later) |
 | `ROCKETCHAT_ROUTE_BUDGET` | Calls a minute per Rocket.Chat REST route that Switchboard makes with people's own tokens, all people together (default 8). Rocket.Chat limits each route per client IP, so keep it a little below the server's limit, e.g. 50 when Rocket.Chat allows 60 a minute |
 | `AUDIT_RETENTION_DAYS`, `POOL_SIZE` | Audit retention in days (180) and database pool size (10) |
+| `OUTLINE_OAUTH_CLIENT_ID`, `OUTLINE_OAUTH_CLIENT_SECRET` | Outline confidential OAuth application |
+| `ROCKETCHAT_OAUTH_CLIENT_ID`, `ROCKETCHAT_OAUTH_CLIENT_SECRET` | Rocket.Chat OAuth application |
+| `ARGUS_OAUTH_CLIENT_ID`, `ARGUS_OAUTH_CLIENT_SECRET` | Argus confidential OAuth client |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Switchboard's GitHub OAuth App (below). Without both, GitHub is off: no connection, and `owner/repo` always means Forgejo |
 | `GITHUB_OWNERS` | Comma-separated GitHub users or organizations whose repositories live on GitHub (`owner/repo` with one of these owners goes to GitHub). The joins (`my_work`, `task_status`, workflows) only search these on GitHub |
 | `GITHUB_ENTERPRISE_URL` | Only for GitHub Enterprise Server: its web origin (default `https://github.com`); the API is `<url>/api/v3` |
 
 Compose requires `SWITCHBOARD_TAG` (published image tag), `POSTGRES_PASSWORD` (use a URL-safe password), `RELEASES_NETWORK` (existing Docker network name) and an explicit `TRUSTED_PROXIES` for your proxy. It constructs `DATABASE_URL` for the bundled database.
+
+### Outline, Rocket.Chat and Argus OAuth apps
+
+Register a separate confidential application named **Switchboard** in each system you want to enable.
+Use the exact Switchboard public origin (`PUBLIC_URL` when set) and the callback path below. Set the
+corresponding client ID and client secret pair in the Switchboard deployment. That system then offers
+**Connect** on Get started and Connections, alongside its personal-token option.
+
+| Provider | Where to register | Callback example | Access requested |
+|---|---|---|---|
+| Outline 1.13 | Settings → Applications → New application. Choose **Confidential**. | `https://switchboard.example.com/connections/outline/callback` | `read write` |
+| Rocket.Chat 8.8 | Administration → OAuth Apps. Add and activate an OAuth application. | `https://switchboard.example.com/connections/rocketchat/callback` | The signed-in user's permissions |
+| Argus | Admin → OAuth clients. Register a confidential client. | `https://switchboard.example.com/connections/argus/callback` | `errors:read errors:write` |
+
+Outline and Argus use S256 PKCE, rotate refresh tokens, and accept per-grant revocation on disconnect.
+Rocket.Chat 8.8 uses browser-bound state and the confidential client secret. This version discards
+PKCE challenges on authorization codes and has no per-grant revocation endpoint. Disconnecting removes
+the local credentials and reports that provider limitation. [Outline OAuth routes](https://github.com/outline/outline/blob/v1.13.0/server/routes/oauth/index.ts) · [Rocket.Chat OAuth model](https://github.com/RocketChat/Rocket.Chat/blob/8.8.0/apps/meteor/server/oauth2-server/model.ts) · [Rocket.Chat OAuth routes](https://github.com/RocketChat/Rocket.Chat/blob/8.8.0/apps/meteor/server/oauth2-server/oauth.ts)
+
+Plane uses a personal token from Profile Settings → Personal Access Tokens. Switchboard checks the
+identity and access to `PLANE_WORKSPACE` when the user pastes the token. [Plane API authentication](https://developers.plane.so/api-reference/introduction)
 
 ### GitHub OAuth App (optional)
 

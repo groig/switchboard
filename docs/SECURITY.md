@@ -7,7 +7,7 @@ grows with each milestone.
 ## Assets
 
 - Upstream credentials (Plane, Argus, Outline, Rocket.Chat keys; Forgejo and GitHub OAuth tokens;
-  the GitHub OAuth App's client secret).
+  OAuth access and refresh tokens and confidential application secrets).
 - Switchboard bearer tokens (OAuth access and refresh tokens, personal `sb_` tokens).
 - The audit log.
 - Upstream data reached through tools, including private Rocket.Chat messages.
@@ -214,6 +214,22 @@ is meant to follow. The risk is that upstream text passes for part of those inst
   connection or a 403/404 ends the watch with a final notice that names only what they asked to
   watch.
 - **Forgejo token:** watches only call `Switchboard.Forgejo` (GET only); tests assert it.
+
+### Personal upstream OAuth connections
+
+- Login state is sealed in the signed-in browser session, tied to the user, session version and
+  provider. Its SHA-256 digest is consumed atomically in PostgreSQL before exchange. Each attempt
+  lasts ten minutes. Argus must also return the configured issuer.
+- The token endpoint and revocation URLs come from deployment configuration and a provider allowlist.
+  API retries stay within that provider. Upstream identity must match the signed-in person before
+  storing a grant. The access and refresh tokens use the existing encrypted column.
+- Refresh holds a row lock through provider rotation and local storage. A 401 can repeat the same
+  API call once after a refresh. Refresh failure, including a network failure with an ambiguous
+  rotation outcome, requires reconnection.
+- Rocket.Chat 8.8 delegates the person's full permissions. Switchboard keeps the existing
+  tool controls and shared route budget. Its OAuth server lacks S256 verification and a per-grant
+  revocation API, so the optional app uses confidential-client authentication with browser-bound
+  state, and disconnection removes the local grant. [OAuth model](https://github.com/RocketChat/Rocket.Chat/blob/8.8.0/apps/meteor/server/oauth2-server/model.ts) · [OAuth routes](https://github.com/RocketChat/Rocket.Chat/blob/8.8.0/apps/meteor/server/oauth2-server/oauth.ts)
 
 ### GitHub connection
 

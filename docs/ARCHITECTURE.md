@@ -6,6 +6,7 @@ agent ──Streamable HTTP + bearer──▶ Caddy ──▶ Switchboard (Phoen
                                                ├─ /oauth/*, /.well-known/*   authorization server
                                                ├─ /auth/forgejo*             sign in with Forgejo
                                                ├─ /auth/github*              connect GitHub (OAuth App, optional)
+                                               ├─ /connections/:system/*     connect upstream OAuth apps
                                                ├─ /hooks/forgejo             Forgejo webhook (HMAC; a hint for watches)
                                                ├─ web app (LiveView)         connections, clients, activity, watches, profile
                                                └─ /admin, /dev               private network only (proxy rule + ADMIN_NETWORKS)
@@ -147,14 +148,22 @@ Each implements `Switchboard.Upstream` (label, key link, minimum permissions, fo
 |---|---|---|---|
 | Forgejo | OAuth token from sign-in | `GET /api/v1/user` | Forgejo 16 doesn't enforce OAuth scopes (see SECURITY). |
 | Plane 1.4 | Personal API key, `X-API-Key` | `GET /api/v1/users/me/` | Key page: `/settings/profile/api-tokens` (1.4 moved it out of the workspace; the old path redirects). |
-| Argus | `argus_...` token, bearer | `GET /api/v1/me` (Markdown: `Email:`, `Name:`, `Role:`, `Teams:` lines) | Matched by email like the others. Key page: `/settings#api-tokens`. |
-| Outline 1.x | API key, bearer | `POST /api/auth.info` | Key page: `/settings/api-and-access` (1.7 and later; `/settings/api-and-apps` from 0.84 to 1.6). |
-| Rocket.Chat 8 | Personal access token + user id, `X-Auth-Token`/`X-User-Id` | `GET /api/v1/me` | Key page: `/account/tokens`. |
+| Argus | OAuth or personal `argus_...` token, bearer | `GET /api/v1/me` (Markdown: `Email:`, `Name:`, `Role:`, `Teams:` lines) | Matched by email like the others. Key page: `/settings#api-tokens`. |
+| Outline 1.x | OAuth or personal API key, bearer | `POST /api/auth.info` | Key page: `/settings/api-and-access` (1.7 and later; `/settings/api-and-apps` from 0.84 to 1.6). |
+| Rocket.Chat 8 | OAuth bearer or personal access token + user id, `X-Auth-Token`/`X-User-Id` | `GET /api/v1/me` | Key page: `/account/tokens`. |
 | GitHub (optional) | OAuth App token (`repo` scope), bearer; linked at `/auth/github`, revoked on disconnect | `GET /user` | Hidden without `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`; optional in onboarding. REST API version `2022-11-28`. |
 
 Adapters may implement `enabled?/0` (hidden everywhere when false), `connect_path/0` (linked
 through an OAuth flow, so the Connections page shows Connect instead of a key form) and
 `optional?/0` (not counted as missing on Get started and in the admin view).
+
+Configured OAuth apps use `Connections.OAuthClient` and the signed-in
+`/connections/:system/{connect,callback}` routes. The browser has a sealed state and verifier,
+and PostgreSQL stores a short-lived, single-use digest per person and provider. GitHub uses the same
+browser state handling. The callback checks the upstream identity before storing an encrypted grant.
+Adapters send the caller's credential through `Upstreams.request_as/4`. For OAuth that resolves the
+grant's current access token in Connections, serializes rotation with a row lock, and retries a 401
+once. A failed refresh requires reconnection.
 
 `Upstreams.request/3`: `Req` with options from config (`req_options`, so tests use `Req.Test`),
 5 s connect and 10 s receive timeouts, no retries, no redirects, a 2 MB body cap (8 MB for Outline search, which retries oversized results with a smaller limit), and JSON decoded
@@ -282,7 +291,7 @@ functions with the same names and answers in the same shapes, so `pr_status`, `c
   carry `github:` (a bare one is always Forgejo, so changing `GITHUB_OWNERS` doesn't move
   existing watches).
 - **Connection:** per person, through Switchboard's OAuth App (`Switchboard.GitHub.Login`,
-  `SwitchboardWeb.GitHubAuthController`): `/auth/github` stores a `state` and a PKCE verifier in
+  `SwitchboardWeb.GitHubAuthController`): `/auth/github` seals a `state` and a PKCE verifier in
   the session and redirects to `/login/oauth/authorize` (`scope=repo`); the callback compares
   the state in constant time (single use), exchanges the code, reads `GET /user` and stores the
   token encrypted (`Connections.store_github/3`, identity is the person's by construction).
