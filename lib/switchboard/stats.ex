@@ -31,22 +31,34 @@ defmodule Switchboard.Stats do
 
   @doc """
   The stats for a period, `exclude` (user ids) and time zone; cached for a minute. Returns a
-  map (see `compute/3`), with `:computed_at`.
+  map (see `compute/3`), with `:computed_at`. Pass `since: timestamp` to require a
+  snapshot that includes a live event.
   """
-  def get(period, exclude \\ [], tz \\ "Etc/UTC") when period in @periods do
+  def get(period, exclude \\ [], tz \\ "Etc/UTC", opts \\ []) when period in @periods do
     tz = if TimeZones.valid?(tz), do: tz, else: "Etc/UTC"
     exclude = exclude |> Enum.uniq() |> Enum.sort()
 
     if Application.get_env(:switchboard, __MODULE__, [])[:cache] == false do
       compute(period, exclude, tz)
     else
-      {:ok, stats} =
-        Cache.fetch({:admin_stats, period, exclude, tz}, @ttl, fn ->
-          {:ok, compute(period, exclude, tz)}
-        end)
+      key = {:admin_stats, period, exclude, tz}
 
-      stats
+      case Cache.peek(key) do
+        {:ok, stats} ->
+          if opts[:since] && DateTime.before?(stats.computed_at, opts[:since]),
+            do: refresh(key, period, exclude, tz),
+            else: stats
+
+        :error ->
+          refresh(key, period, exclude, tz)
+      end
     end
+  end
+
+  defp refresh(key, period, exclude, tz) do
+    stats = compute(period, exclude, tz)
+    Cache.put(key, stats, @ttl)
+    stats
   end
 
   @doc "The same, never cached (tests, and the cache's fill)."

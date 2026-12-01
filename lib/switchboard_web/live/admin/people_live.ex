@@ -2,8 +2,10 @@ defmodule SwitchboardWeb.Admin.PeopleLive do
   @moduledoc "Admin: everyone who has signed in, with their clients and tokens, and revoke-all."
   use SwitchboardWeb, :live_view
 
-  import Ecto.Query
+  import Ecto.Query, only: [from: 2]
 
+  alias Phoenix.LiveView.AsyncResult
+  alias Switchboard.{Accounts, Audit, OAuth, Watches}
   alias Switchboard.Accounts
   alias Switchboard.Accounts.User
   alias Switchboard.OAuth.Grant
@@ -13,12 +15,53 @@ defmodule SwitchboardWeb.Admin.PeopleLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, socket |> assign(:page_title, gettext("People")) |> load()}
+    if connected?(socket) do
+      Audit.subscribe_admin()
+      Watches.subscribe_admin()
+      OAuth.subscribe_grants_admin()
+    end
+
+    {:ok,
+     socket
+     |> assign(page_title: gettext("People"), feed: AsyncResult.loading())
+     |> stream_configure(:people, dom_id: &"user-#{&1.user.id}")
+     |> stream(:people, [])
+     |> load()}
   end
 
   defp load(socket) do
-    assign(socket, users: Accounts.list_users(), counts: counts())
+    start_async(socket, :people, fn ->
+      counts = counts()
+
+      for user <- Accounts.list_users() do
+        %{
+          user: user,
+          grants: Map.get(counts.grants, user.id, 0),
+          tokens: Map.get(counts.tokens, user.id, 0),
+          watches: Map.get(counts.watches, user.id, 0)
+        }
+      end
+    end)
   end
+
+  @impl true
+  def handle_async(:people, {:ok, rows}, socket),
+    do:
+      {:noreply,
+       socket |> update(:feed, &AsyncResult.ok(&1, true)) |> stream(:people, rows, reset: true)}
+
+  def handle_async(:people, {:exit, _}, socket),
+    do: {:noreply, update(socket, :feed, &AsyncResult.failed(&1, :unavailable))}
+
+  @impl true
+  def handle_info(event, socket) when event in [:watches_changed, :grants_changed],
+    do: {:noreply, load(socket)}
+
+  def handle_info({:audit_event, %{action: action}}, socket)
+      when action in ~w(login oauth.token_issued client.revoked client.removed_stale personal_token.created personal_token.revoked admin.revoke_all),
+      do: {:noreply, load(socket)}
+
+  def handle_info(_, socket), do: {:noreply, socket}
 
   # Active grants and personal tokens per person, in two queries.
   defp counts do
@@ -40,7 +83,7 @@ defmodule SwitchboardWeb.Admin.PeopleLive do
       |> Repo.all()
       |> Map.new()
 
-    %{grants: grants, tokens: tokens, watches: Switchboard.Watches.active_counts()}
+    %{grants: grants, tokens: tokens, watches: Watches.active_counts()}
   end
 
   @impl true
@@ -51,15 +94,13 @@ defmodule SwitchboardWeb.Admin.PeopleLive do
       <:crumb>{gettext("People")}</:crumb>
       <Layouts.page_header
         title={gettext("People")}
-        lead={
-          gettext(
-            "Revoke all disconnects every client, revokes personal tokens and signs the person out of the web app. Their linked keys stay."
-          )
-        }
+        lead={gettext("Manage access and see each person’s active connections and watches.")}
       />
 
-      <.table id="people" rows={@users} row_id={&"user-#{&1.id}"}>
-        <:col :let={user} label={gettext("Person")}>
+      <.loading_rows :if={@feed.loading} id="people-loading" count={5} />
+      <.load_error :if={@feed.failed} id="people-error" />
+      <.table :if={@feed.ok?} id="people" rows={@streams.people} row_item={&elem(&1, 1)}>
+        <:col :let={%{user: user}} label={gettext("Person")}>
           <div class="flex items-center gap-2.5">
             <.avatar name={User.display_name(user)} color={User.avatar_color(user)} size="sm" />
             <div class="min-w-0">
@@ -71,26 +112,31 @@ defmodule SwitchboardWeb.Admin.PeopleLive do
             </div>
           </div>
         </:col>
-        <:col :let={user} label={gettext("Clients")} numeric>
-          {Map.get(@counts.grants, user.id, 0)}
+        <:col :let={%{grants: grants}} label={gettext("Clients")} numeric>
+          {grants}
         </:col>
-        <:col :let={user} label={gettext("Tokens")} numeric>
-          {Map.get(@counts.tokens, user.id, 0)}
+        <:col :let={%{tokens: tokens}} label={gettext("Tokens")} numeric>
+          {tokens}
         </:col>
-        <:col :let={user} label={gettext("Active watches")} numeric>
-          {Map.get(@counts.watches, user.id, 0)}
+        <:col :let={%{watches: watches}} label={gettext("Active watches")} numeric>
+          {watches}
         </:col>
-        <:col :let={user} label={gettext("Last sign-in")}>
+        <:col :let={%{user: user}} label={gettext("Last sign-in")}>
           <.relative_time at={user.last_login_at} scope={@current_scope} />
         </:col>
-        <:action :let={user}>
+        <:action :let={%{user: user}}>
           <.button
             id={"revoke-all-#{user.id}"}
             size="sm"
             variant="danger"
             phx-click="revoke_all"
             phx-value-id={user.id}
-            data-confirm={gettext("Revoke everything for %{name}?", name: user.username)}
+            phx-disable-with={gettext("Revoking…")}
+            data-confirm={
+              gettext("Disconnect %{name}’s clients, revoke personal tokens and sign them out?",
+                name: user.username
+              )
+            }
           >
             {gettext("Revoke all")}
           </.button>
@@ -101,6 +147,9 @@ defmodule SwitchboardWeb.Admin.PeopleLive do
   end
 
   @impl true
+  def handle_event("retry", _, socket),
+    do: {:noreply, socket |> update(:feed, &AsyncResult.loading/1) |> load()}
+
   def handle_event("revoke_all", %{"id" => id}, socket) do
     user = Accounts.get_user!(id)
     :ok = Accounts.revoke_all(socket.assigns.current_scope, user)

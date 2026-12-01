@@ -7,32 +7,115 @@ defmodule SwitchboardWeb.Admin.OnboardingLive do
   use SwitchboardWeb, :live_view
 
   alias Switchboard.Accounts.User
-  alias Switchboard.Onboarding
+  alias Phoenix.LiveView.AsyncResult
+  alias Switchboard.{Audit, Onboarding}
+  alias SwitchboardWeb.LiveRefresh
+
+  @refresh_delay 500
+  @activity_window 300
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket), do: Audit.subscribe_admin()
+
     {:ok,
      socket
-     |> assign(:page_title, gettext("Onboarding"))
-     |> assign(:rows, Onboarding.overview())}
+     |> assign(
+       page_title: gettext("Pilot progress"),
+       feed: AsyncResult.loading(),
+       checking_expiry?: false
+     )
+     |> stream_configure(:people, dom_id: &"onboarding-#{&1.user.id}")
+     |> stream(:people, [])
+     |> load()}
   end
+
+  defp load(socket) do
+    socket
+    |> update(:feed, &AsyncResult.loading/1)
+    |> start_async(:progress, fn ->
+      now = DateTime.utc_now()
+      rows = Enum.map(Onboarding.overview(), &Map.put(&1, :recent?, recent?(&1, now)))
+      {rows, Enum.count(rows, & &1.recent?)}
+    end)
+  end
+
+  defp recent?(row, now) do
+    case last_active(row) do
+      %DateTime{} = at -> DateTime.diff(now, at) < @activity_window
+      nil -> false
+    end
+  end
+
+  @impl true
+  def handle_async(:progress, {:ok, {rows, active}}, socket) do
+    socket =
+      socket
+      |> assign(feed: AsyncResult.ok(socket.assigns.feed, true), active: active)
+      |> stream(:people, rows, reset: true)
+
+    if active > 0 and not socket.assigns.checking_expiry? do
+      Process.send_after(self(), :age_activity, :timer.seconds(30))
+      {:noreply, assign(socket, :checking_expiry?, true)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_async(:progress, {:exit, _}, socket),
+    do: {:noreply, update(socket, :feed, &AsyncResult.failed(&1, :unavailable))}
+
+  @impl true
+  def handle_info({:audit_event, %{user_id: id}}, socket) when is_binary(id),
+    do: {:noreply, LiveRefresh.schedule(socket, :refresh_progress, @refresh_delay)}
+
+  def handle_info(:age_activity, socket),
+    do:
+      {:noreply,
+       socket
+       |> assign(:checking_expiry?, false)
+       |> LiveRefresh.schedule(:refresh_progress, @refresh_delay)}
+
+  def handle_info(:refresh_progress, socket) do
+    socket = LiveRefresh.clear(socket)
+
+    {:noreply,
+     if(socket.assigns.feed.loading,
+       do: LiveRefresh.schedule(socket, :refresh_progress, @refresh_delay),
+       else: load(socket)
+     )}
+  end
+
+  def handle_info(_, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("retry", _, socket), do: {:noreply, load(socket)}
 
   @impl true
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope} active={:admin_onboarding}>
       <:crumb>{gettext("Admin")}</:crumb>
-      <:crumb>{gettext("Onboarding")}</:crumb>
+      <:crumb>{gettext("Pilot progress")}</:crumb>
       <Layouts.page_header
-        title={gettext("Onboarding")}
-        lead={
-          gettext(
-            "Who got how far on Get started. Someone with no agent call, or nothing tried after a few days, may be stuck."
-          )
-        }
-      />
+        title={gettext("Pilot progress")}
+        lead={gettext("See who has connected an agent, linked accounts and tried prompts.")}
+      >
+        <:actions>
+          <p
+            :if={@feed.ok?}
+            id="pilot-active-count"
+            aria-live="polite"
+            class="text-sm text-fg-muted tabular-nums"
+          >
+            {gettext("%{count} active in the last 5 minutes", count: @active)}
+          </p>
+        </:actions>
+      </Layouts.page_header>
 
-      <.table id="onboarding" rows={@rows} row_id={&"onboarding-#{&1.user.id}"}>
+      <.loading_rows :if={@feed.loading && !@feed.ok?} id="onboarding-loading" count={5} />
+      <.load_error :if={@feed.failed} id="onboarding-error" />
+      <.table :if={@feed.ok?} id="onboarding" rows={@streams.people} row_item={&elem(&1, 1)}>
         <:col :let={row} label={gettext("Person")}>
           <div class="flex items-center gap-2.5">
             <.avatar
@@ -89,7 +172,10 @@ defmodule SwitchboardWeb.Admin.OnboardingLive do
           </div>
         </:col>
         <:col :let={row} label={gettext("Last active")}>
-          <.relative_time at={last_active(row)} scope={@current_scope} />
+          <div class="flex items-center gap-2">
+            <.badge :if={row.recent?} tone="success" dot>{gettext("Active")}</.badge>
+            <.relative_time at={last_active(row)} scope={@current_scope} />
+          </div>
         </:col>
         <:empty>
           <.empty_state icon="hero-users" title={gettext("Nobody has signed in yet")} />

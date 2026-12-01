@@ -6,38 +6,92 @@ defmodule SwitchboardWeb.Admin.StatsLive do
   """
   use SwitchboardWeb, :live_view
 
-  alias Switchboard.{Accounts, Stats}
+  alias Switchboard.{Accounts, Audit, Stats}
+  alias SwitchboardWeb.LiveRefresh
 
   @periods %{"launch" => :launch, "30d" => :d30, "7d" => :d7}
 
+  @refresh_delay 1_000
+
   @impl true
   def mount(_params, _session, socket) do
-    users =
-      Accounts.list_users()
-      |> Enum.sort_by(&String.downcase(&1.username))
-      |> Enum.map(&%{id: &1.id, username: &1.username, name: &1.name})
+    if connected?(socket), do: Audit.subscribe_admin()
+    {:ok, socket |> assign(page_title: gettext("Usage"), since: nil) |> load_users()}
+  end
 
-    {:ok, socket |> assign(:page_title, gettext("Usage")) |> assign(:users, users)}
+  defp load_users(socket) do
+    assign_async(socket, :people, fn ->
+      people =
+        Accounts.list_users()
+        |> Enum.sort_by(&String.downcase(&1.username))
+        |> Enum.map(&%{id: &1.id, username: &1.username, name: &1.name})
+
+      {:ok, %{people: people}}
+    end)
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     period = Map.get(@periods, params["period"], :launch)
-    known = MapSet.new(socket.assigns.users, & &1.id)
 
     exclude =
-      (params["exclude"] || "")
-      |> String.split(",", trim: true)
-      |> Enum.filter(&MapSet.member?(known, &1))
+      for id <- String.split(params["exclude"] || "", ",", trim: true),
+          {:ok, id} <- [Ecto.UUID.cast(id)],
+          uniq: true,
+          do: id
 
-    anon? = params["anon"] == "1"
-    stats = Stats.get(period, exclude, socket.assigns.current_scope.user.time_zone)
+    changed? = {period, exclude} != {socket.assigns[:period], socket.assigns[:exclude]}
+    socket = assign(socket, period: period, exclude: exclude, anon?: params["anon"] == "1")
+    {:noreply, if(changed?, do: load_stats(socket, true), else: socket)}
+  end
 
+  defp load_stats(socket, reset?) do
+    %{period: period, exclude: exclude, since: since, current_scope: scope} = socket.assigns
+
+    assign_async(
+      socket,
+      :stats_state,
+      fn ->
+        {:ok, %{stats_state: Stats.get(period, exclude, scope.user.time_zone, since: since)}}
+      end,
+      reset: reset?
+    )
+  end
+
+  @impl true
+  def handle_info({:audit_event, event}, socket)
+      when event.kind == "mcp" or
+             event.action in [
+               "login",
+               "connection.linked",
+               "connection.unlinked",
+               "connection.tested"
+             ] do
     {:noreply,
      socket
-     |> assign(period: period, exclude: exclude, anon?: anon?, stats: stats)
-     |> assign(:names, names(stats.people, anon?))}
+     |> assign(:since, DateTime.utc_now())
+     |> LiveRefresh.schedule(:refresh_stats, @refresh_delay)}
   end
+
+  def handle_info(:refresh_stats, socket) do
+    socket = LiveRefresh.clear(socket)
+    stats = socket.assigns.stats_state
+
+    cond do
+      stats.loading ->
+        {:noreply, LiveRefresh.schedule(socket, :refresh_stats, @refresh_delay)}
+
+      stats.ok? && not DateTime.before?(stats.result.computed_at, socket.assigns.since) ->
+        {:noreply, socket}
+
+      true ->
+        {:noreply,
+         if(socket.assigns.people.loading, do: socket, else: load_users(socket))
+         |> load_stats(false)}
+    end
+  end
+
+  def handle_info(_, socket), do: {:noreply, socket}
 
   # Anonymized: "User 1" is the most active person in the period.
   defp names(people, true),
@@ -66,6 +120,9 @@ defmodule SwitchboardWeb.Admin.StatsLive do
   end
 
   @impl true
+  def handle_event("retry", _, socket), do: {:noreply, load_stats(socket, false)}
+  def handle_event("retry_people", _, socket), do: {:noreply, load_users(socket)}
+
   def handle_event("anon", params, socket) do
     anon? = params["anon"] == "true"
     {:noreply, push_patch(socket, to: stats_path(socket.assigns, anon?: anon?))}
@@ -78,6 +135,18 @@ defmodule SwitchboardWeb.Admin.StatsLive do
 
   @impl true
   def render(assigns) do
+    stats = assigns.stats_state.result
+    users = assigns.people.result || []
+    known = MapSet.new(users, & &1.id)
+
+    assigns =
+      assign(assigns,
+        stats: stats,
+        names: if(stats, do: names(stats.people, assigns.anon?), else: %{}),
+        users: users,
+        known_exclusions: Enum.count(assigns.exclude, &MapSet.member?(known, &1))
+      )
+
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope} active={:admin_stats} width="full">
       <:crumb>{gettext("Admin")}</:crumb>
@@ -86,12 +155,12 @@ defmodule SwitchboardWeb.Admin.StatsLive do
       <div id="stats" class="mx-auto flex max-w-[84rem] flex-col gap-2 sm:-my-5">
         <Layouts.page_header title={gettext("Usage")} size="compact">
           <:subtitle>
-            <span id="stats-as-of">
+            <span :if={@stats} id="stats-as-of">
               {gettext("Data as of %{when}",
                 when: Format.datetime(@stats.computed_at, @current_scope)
               )}
             </span>
-            <span :if={@stats.from} class="text-fg-subtle">
+            <span :if={@stats && @stats.from} class="text-fg-subtle">
               · {gettext("from %{date}", date: Format.date(@stats.from, @current_scope))}
             </span>
           </:subtitle>
@@ -119,10 +188,10 @@ defmodule SwitchboardWeb.Admin.StatsLive do
               icon="hero-user-minus-mini"
               phx-click={open_dialog("stats-exclude")}
             >
-              <%= if @exclude == [] do %>
+              <%= if @known_exclusions == 0 do %>
                 {gettext("Exclude people")}
               <% else %>
-                {ngettext("Excluding %{count} person", "Excluding %{count} people", length(@exclude))}
+                {ngettext("Excluding %{count} person", "Excluding %{count} people", @known_exclusions)}
               <% end %>
             </.button>
             <.form for={%{}} as={:stats_anon} id="stats-anon" phx-change="anon">
@@ -137,118 +206,134 @@ defmodule SwitchboardWeb.Admin.StatsLive do
           </:actions>
         </Layouts.page_header>
 
-        <%= if @stats.headline do %>
-          <.tiles stats={@stats} scope={@current_scope} />
+        <.load_error :if={@stats_state.failed} id="stats-error" />
+        <%= cond do %>
+          <% @stats_state.loading && !@stats -> %>
+            <div id="stats-loading" role="status" class="grid gap-2">
+              <span class="sr-only">{gettext("Loading…")}</span>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+                <.skeleton :for={_ <- 1..6} class="h-16 w-full" />
+              </div>
+              <div class="grid gap-2 lg:grid-cols-2">
+                <.skeleton :for={_ <- 1..2} class="h-28 w-full" />
+              </div>
+              <div class="grid gap-2 lg:grid-cols-3">
+                <.skeleton :for={_ <- 1..6} class="h-28 w-full" />
+              </div>
+            </div>
+          <% @stats && @stats.headline -> %>
+            <.tiles stats={@stats} scope={@current_scope} />
 
-          <div class="grid gap-2 lg:grid-cols-2">
-            <.chart_card
-              id="chart-calls"
-              title={gettext("Tool calls per day")}
-              legend={[{"fill-success", gettext("OK")}, {"fill-danger", gettext("Error")}]}
-              days={@stats.days}
-              scope={@current_scope}
-            >
-              <.bar_chart daily={@stats.daily} scope={@current_scope} />
-            </.chart_card>
-            <.chart_card
-              id="chart-people"
-              title={gettext("Active people per day")}
-              legend={[{"fill-accent", gettext("People with at least one call")}]}
-              days={@stats.days}
-              scope={@current_scope}
-            >
-              <.people_chart daily={@stats.daily} scope={@current_scope} />
-            </.chart_card>
-          </div>
+            <div class="grid gap-2 lg:grid-cols-2">
+              <.chart_card
+                id="chart-calls"
+                title={gettext("Tool calls per day")}
+                legend={[{"fill-success", gettext("OK")}, {"fill-danger", gettext("Error")}]}
+                days={@stats.days}
+                scope={@current_scope}
+              >
+                <.bar_chart daily={@stats.daily} scope={@current_scope} />
+              </.chart_card>
+              <.chart_card
+                id="chart-people"
+                title={gettext("Active people per day")}
+                legend={[{"fill-accent", gettext("People with at least one call")}]}
+                days={@stats.days}
+                scope={@current_scope}
+              >
+                <.people_chart daily={@stats.daily} scope={@current_scope} />
+              </.chart_card>
+            </div>
 
-          <div class="grid gap-2 lg:grid-cols-12">
-            <.mini_table
-              id="top-tools"
-              class="lg:col-span-4"
-              title={gettext("Most used tools")}
-              widths={["w-[40%]"]}
-              cols={[gettext("Tool"), gettext("Calls"), gettext("OK"), gettext("Median")]}
-              rows={
-                for t <- @stats.tools,
-                    do: [
-                      {:code, t.action},
-                      Format.number(t.calls),
-                      pct(t.success),
-                      ms(t.median_ms)
-                    ]
-              }
-            />
-            <.mini_table
-              id="top-people"
-              class="lg:col-span-5"
-              title={gettext("Most active people")}
-              widths={["w-[19%]", "w-[13%]", "w-[11%]", "w-[22%]"]}
-              cols={[
-                gettext("Person"),
-                gettext("Calls"),
-                gettext("Days"),
-                gettext("Last seen"),
-                gettext("Main client")
-              ]}
-              rows={
-                for p <- @stats.people,
-                    do: [
-                      @names[p.user_id],
-                      Format.number(p.calls),
-                      Format.number(p.days),
-                      last_seen(p.last_seen, @current_scope),
-                      p.client
-                    ]
-              }
-            />
-            <.mini_table
-              id="top-clients"
-              class="lg:col-span-3"
-              title={gettext("Clients")}
-              widths={["w-[46%]"]}
-              cols={[gettext("Client"), gettext("Calls"), gettext("People")]}
-              rows={
-                for c <- @stats.clients,
-                    do: [c.client, Format.number(c.calls), Format.number(c.people)]
-              }
-            />
-            <.mini_table
-              id="top-systems"
-              class="lg:col-span-3"
-              title={gettext("Systems touched")}
-              widths={["w-[60%]"]}
-              cols={[gettext("System"), gettext("Calls")]}
-              rows={for s <- @stats.systems, do: [system_label(s.system), Format.number(s.calls)]}
-            />
-            <.mini_table
-              id="top-cross"
-              class="lg:col-span-4"
-              title={gettext("Cross-system calls")}
-              widths={["w-[46%]"]}
-              note={gettext("%{share} of all calls", share: pct(@stats.cross.share))}
-              cols={[gettext("Join or workflow"), gettext("Calls"), gettext("Share")]}
-              rows={
-                for c <- @stats.cross.rows,
-                    do: [{:code, c.action}, Format.number(c.calls), pct(c.share)]
-              }
-            />
-            <.mini_table
-              id="top-errors"
-              class="lg:col-span-5"
-              title={gettext("Top error reasons")}
-              widths={["w-[27%]", "", "w-[13%]"]}
-              left={[0, 1]}
-              cols={[gettext("Tool"), gettext("Reason"), gettext("Count")]}
-              rows={
-                for e <- @stats.errors,
-                    do: [{:code, e.action}, {:wrap, e.reason}, Format.number(e.count)]
-              }
-            />
-          </div>
-        <% else %>
-          <.empty_state icon="hero-chart-bar" title={gettext("No activity yet")}>
-            {gettext("The numbers appear once someone makes a tool call.")}
-          </.empty_state>
+            <div class="grid gap-2 lg:grid-cols-12">
+              <.mini_table
+                id="top-tools"
+                class="lg:col-span-4"
+                title={gettext("Most used tools")}
+                widths={["w-[40%]"]}
+                cols={[gettext("Tool"), gettext("Calls"), gettext("OK"), gettext("Median")]}
+                rows={
+                  for t <- @stats.tools,
+                      do: [
+                        {:code, t.action},
+                        Format.number(t.calls),
+                        pct(t.success),
+                        ms(t.median_ms)
+                      ]
+                }
+              />
+              <.mini_table
+                id="top-people"
+                class="lg:col-span-5"
+                title={gettext("Most active people")}
+                widths={["w-[19%]", "w-[13%]", "w-[11%]", "w-[22%]"]}
+                cols={[
+                  gettext("Person"),
+                  gettext("Calls"),
+                  gettext("Days"),
+                  gettext("Last seen"),
+                  gettext("Main client")
+                ]}
+                rows={
+                  for p <- @stats.people,
+                      do: [
+                        @names[p.user_id],
+                        Format.number(p.calls),
+                        Format.number(p.days),
+                        last_seen(p.last_seen, @current_scope),
+                        p.client
+                      ]
+                }
+              />
+              <.mini_table
+                id="top-clients"
+                class="lg:col-span-3"
+                title={gettext("Clients")}
+                widths={["w-[46%]"]}
+                cols={[gettext("Client"), gettext("Calls"), gettext("People")]}
+                rows={
+                  for c <- @stats.clients,
+                      do: [c.client, Format.number(c.calls), Format.number(c.people)]
+                }
+              />
+              <.mini_table
+                id="top-systems"
+                class="lg:col-span-3"
+                title={gettext("Systems touched")}
+                widths={["w-[60%]"]}
+                cols={[gettext("System"), gettext("Calls")]}
+                rows={for s <- @stats.systems, do: [system_label(s.system), Format.number(s.calls)]}
+              />
+              <.mini_table
+                id="top-cross"
+                class="lg:col-span-4"
+                title={gettext("Cross-system calls")}
+                widths={["w-[46%]"]}
+                note={gettext("%{share} of all calls", share: pct(@stats.cross.share))}
+                cols={[gettext("Join or workflow"), gettext("Calls"), gettext("Share")]}
+                rows={
+                  for c <- @stats.cross.rows,
+                      do: [{:code, c.action}, Format.number(c.calls), pct(c.share)]
+                }
+              />
+              <.mini_table
+                id="top-errors"
+                class="lg:col-span-5"
+                title={gettext("Top error reasons")}
+                widths={["w-[27%]", "", "w-[13%]"]}
+                left={[0, 1]}
+                cols={[gettext("Tool"), gettext("Reason"), gettext("Count")]}
+                rows={
+                  for e <- @stats.errors,
+                      do: [{:code, e.action}, {:wrap, e.reason}, Format.number(e.count)]
+                }
+              />
+            </div>
+          <% @stats -> %>
+            <.empty_state icon="hero-chart-bar" title={gettext("No activity yet")}>
+              {gettext("The numbers appear once someone makes a tool call.")}
+            </.empty_state>
+          <% true -> %>
         <% end %>
       </div>
 
@@ -262,6 +347,8 @@ defmodule SwitchboardWeb.Admin.StatsLive do
         }
         width="24rem"
       >
+        <.loading_rows :if={@people.loading && !@people.ok?} id="stats-people-loading" />
+        <.load_error :if={@people.failed} id="stats-people-error" event="retry_people" />
         <.form for={%{}} as={:people} id="stats-exclude-form" phx-change="exclude" class="space-y-2">
           <.input
             :for={u <- @users}
