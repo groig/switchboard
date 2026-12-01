@@ -83,6 +83,21 @@ if config_env() != :test do
     }
 end
 
+case System.get_env("SIGNOFF_COMMENT_LOCALE") do
+  locale when locale in [nil, ""] ->
+    :ok
+
+  locale ->
+    if locale in Gettext.known_locales(SwitchboardWeb.Gettext) do
+      config :switchboard, :signoff_comment_locale, locale
+    else
+      IO.warn(
+        "Unknown SIGNOFF_COMMENT_LOCALE #{inspect(locale)}. Using the default Gettext locale.",
+        []
+      )
+    end
+end
+
 if days = System.get_env("AUDIT_RETENTION_DAYS") do
   config :switchboard, Switchboard.Audit, retention_days: String.to_integer(days)
 end

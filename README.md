@@ -164,6 +164,7 @@ readers to the full task. The hash covers the complete title and description.
 | `DOCUSEAL_FIELD_MAP` | JSON object mapping Switchboard keys to exact DocuSeal field names |
 | `DOCUSEAL_EXPIRY_DAYS` | Pending request lifetime in days, default 14 |
 | `DOCUSEAL_LABEL_SIGNED`, `DOCUSEAL_LABEL_CHANGES_REQUESTED`, `DOCUSEAL_LABEL_REJECTED`, `DOCUSEAL_LABEL_EXPIRED` | Plane label names. Defaults are `Signed by requester`, `Changes requested`, `Signature rejected`, `Signature not answered`. Create these as project labels where wanted. A missing label is skipped |
+| `SIGNOFF_COMMENT_LOCALE` | Optional language for all Plane sign-off comments (`es` or `en`). An unset or unsupported value uses the app's default Gettext locale. Unsupported values log a warning |
 
 Leave the DocuSeal variables unset to keep the pilot off. On the template, give one role a
 required signature field and the mapped PDF text fields below. Make the hash field wide enough
@@ -198,9 +199,9 @@ manual submissions and terminal events sooner. Keep the template and field mappi
 requests are pending. [DocuSeal API reference](https://www.docuseal.com/docs/api)
 
 Switchboard re-reads the submission on every supported webhook and checks pending submissions
-every five minutes. It posts the request and decision comments to Plane in the Switchboard
-requester's language using their linked Plane key. The Rocket.Chat bot sends the requester a
-direct message using the same recipient check as watch notices. Switchboard tracks manual
+every five minutes. It posts the request and decision comments to Plane using the requester's linked
+Plane key and the configured comment language. The Rocket.Chat bot sends the requester a direct
+message in their own language using the same recipient check as watch notices. Switchboard tracks manual
 submissions when the task ID is filled in. For scope freshness, enter the hash and version on the document
 before sending it. Manual submissions have no Switchboard requester to perform the follow-up writes.
 

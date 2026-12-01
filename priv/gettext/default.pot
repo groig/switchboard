@@ -2555,17 +2555,17 @@ msgstr ""
 msgid "The task lists different requester emails. Keep one line like %{line}."
 msgstr ""
 
-#: lib/switchboard/signoffs.ex:358
+#: lib/switchboard/signoffs.ex:369
 #, elixir-autogen, elixir-format
 msgid " (explicitly supplied)"
 msgstr ""
 
-#: lib/switchboard/signoffs.ex:356
+#: lib/switchboard/signoffs.ex:367
 #, elixir-autogen, elixir-format
 msgid " (from the task's Solicitante line)"
 msgstr ""
 
-#: lib/switchboard/signoffs.ex:357
+#: lib/switchboard/signoffs.ex:368
 #, elixir-autogen, elixir-format
 msgid " (signer differs from the task's Solicitante)"
 msgstr ""

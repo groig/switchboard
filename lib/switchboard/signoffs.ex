@@ -44,7 +44,7 @@ defmodule Switchboard.Signoffs do
         nil ->
           with {:ok, role} <- docuseal(DocuSeal.signer_role(settings)),
                {:ok, signoff, :new} <- reserve(user.id, signer, preview, item, settings) do
-            send_request(signoff, settings, role, signer, values, cred, item, user.locale)
+            send_request(signoff, settings, role, signer, values, cred, item)
           end
 
         signoff ->
@@ -279,13 +279,13 @@ defmodule Switchboard.Signoffs do
 
   # Reserve before sending email. A definite refusal releases the reservation. An uncertain
   # response keeps it so a retry can't email another copy; reconciliation looks up external_id.
-  defp send_request(signoff, settings, role, signer, values, cred, item, locale) do
+  defp send_request(signoff, settings, role, signer, values, cred, item) do
     values = Map.put(values, "version", Integer.to_string(signoff.scope_version))
 
     case DocuSeal.create(settings, role, signer, values, external_id(signoff), signoff.expires_at) do
       {:ok, id} ->
         signoff = attach(signoff, id)
-        result = request_comment(signoff, cred, item, locale)
+        result = request_comment(signoff, cred, item)
         {:ok, signoff, if(result == :ok, do: :sent, else: :comment_unconfirmed)}
 
       {:error, reason} ->
@@ -335,9 +335,9 @@ defmodule Switchboard.Signoffs do
     updated
   end
 
-  def request_comment(%Signoff{} = signoff, cred, item, locale) do
+  def request_comment(%Signoff{} = signoff, cred, item) do
     deliver_once(signoff, "request_comment", fn ->
-      Gettext.with_locale(SwitchboardWeb.Gettext, locale || "es", fn ->
+      with_comment_locale(fn ->
         who = Requester.format({signoff.signer_name, signoff.signer_email})
 
         message =
@@ -351,6 +351,17 @@ defmodule Switchboard.Signoffs do
         Plane.comment(cred, item, message)
       end)
     end)
+  end
+
+  @doc false
+  def with_comment_locale(fun) do
+    backend = SwitchboardWeb.Gettext
+
+    locale =
+      Application.get_env(:switchboard, :signoff_comment_locale) ||
+        backend.__gettext__(:default_locale)
+
+    Gettext.with_locale(backend, locale, fun)
   end
 
   defp signer_source(:task), do: gettext(" (from the task's Solicitante line)")

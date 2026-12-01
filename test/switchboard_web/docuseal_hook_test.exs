@@ -3,6 +3,7 @@ defmodule SwitchboardWeb.DocusealHookTest do
   use Oban.Testing, repo: Switchboard.Repo
 
   import Ecto.Query
+  import ExUnit.CaptureIO
   import Switchboard.OAuthFixtures
   import Switchboard.UpstreamStubs
 
@@ -66,7 +67,18 @@ defmodule SwitchboardWeb.DocusealHookTest do
          conn: conn,
          scope: scope
        } do
-    signoff = request(scope)
+    assert load_comment_locale("es") == ""
+    user = scope.user |> Ecto.Changeset.change(locale: "en") |> Repo.update!()
+    scope = %{scope | user: user}
+
+    assert {:ok, signoff, :sent} = Signoffs.request(scope, @args)
+    assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _, _}
+
+    assert_received {:upstream_write, "plane.test", "POST", @plane_comment, _,
+                     %{"comment_html" => request_html}}
+
+    assert request_html =~ "Se solicitó la firma a requester@example.com"
+
     test = self()
 
     stub(%{
@@ -110,8 +122,8 @@ defmodule SwitchboardWeb.DocusealHookTest do
                      %{"x-auth-token" => "bot-token", "x-user-id" => "bot-id"},
                      %{"roomId" => "dm-request-owner", "text" => message}}
 
-    assert message =~ "aprobó el alcance"
-    assert message =~ "Aviso automático de Switchboard."
+    assert message =~ "The requester approved the scope."
+    assert message =~ "Automatic notice from Switchboard."
     assert Repo.get!(Signoff, signoff.id).deliveries["signed_dm"] == "sent"
     refute_received {:upstream_write, _, _, _, _, _}
 
@@ -137,20 +149,51 @@ defmodule SwitchboardWeb.DocusealHookTest do
     assert length(all_enqueued(worker: Deliver, args: %{event: "signed"})) == 1
   end
 
-  for {decision, canonical, status, label, localized} <- [
-        {"Approved with changes", "Approved with changes", "changes_requested", "changes-label",
-         "Aprobado con cambios"},
-        {"Changes requested", "Changes requested", "changes_requested", "changes-label",
-         "Cambios solicitados"},
-        {"Rejected", "Rejected", "rejected", "rejected-label", "Rechazado"},
-        {"Aprobado", "Approved", "signed", "signed-label", "Aprobado"},
-        {"Aprobado con cambios", "Approved with changes", "changes_requested", "changes-label",
-         "Aprobado con cambios"},
-        {"Cambios solicitados", "Changes requested", "changes_requested", "changes-label",
-         "Cambios solicitados"},
-        {"Rechazado", "Rejected", "rejected", "rejected-label", "Rechazado"},
+  for {value, warning} <- [
+        {nil, ""},
+        {"unknown",
+         "warning: Unknown SIGNOFF_COMMENT_LOCALE \"unknown\". Using the default Gettext locale."}
+      ] do
+    test "uses the default comment locale when SIGNOFF_COMMENT_LOCALE is #{inspect(value)}",
+         %{scope: scope} do
+      assert String.trim(load_comment_locale(unquote(value))) == unquote(warning)
+
+      Gettext.with_locale(SwitchboardWeb.Gettext, "es", fn ->
+        assert {:ok, signoff, :sent} = Signoffs.request(scope, @args)
+
+        assert_received {:upstream_write, "plane.test", "POST", @plane_comment, _,
+                         %{"comment_html" => request_html}}
+
+        assert request_html =~ "Signature requested from requester@example.com"
+
+        stub_submission(docuseal_submission(signoff.scope_hash, "Approved"))
+        assert {:ok, %Signoff{status: "signed"}} = perform_job(Refresh, %{signoff_id: signoff.id})
+        assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "signed"})
+
+        assert_received {:upstream_write, "plane.test", "POST", @plane_comment, _,
+                         %{"comment_html" => outcome_html}}
+
+        assert outcome_html =~ "Sign-off for scope v1 was recorded as Approved."
+
+        assert_received {:upstream_write, "chat.test", "POST", "/api/v1/chat.postMessage", _,
+                         %{"text" => message}}
+
+        assert message =~ "aprobó el alcance"
+        assert message =~ "Aviso automático de Switchboard."
+      end)
+    end
+  end
+
+  for {decision, canonical, status, label} <- [
+        {"Approved with changes", "Approved with changes", "changes_requested", "changes-label"},
+        {"Changes requested", "Changes requested", "changes_requested", "changes-label"},
+        {"Rejected", "Rejected", "rejected", "rejected-label"},
+        {"Aprobado", "Approved", "signed", "signed-label"},
+        {"Aprobado con cambios", "Approved with changes", "changes_requested", "changes-label"},
+        {"Cambios solicitados", "Changes requested", "changes_requested", "changes-label"},
+        {"Rechazado", "Rejected", "rejected", "rejected-label"},
         {" \tAPROBÁDO CON CA\u0301MBIOS\n", "Approved with changes", "changes_requested",
-         "changes-label", "Aprobado con cambios"}
+         "changes-label"}
       ] do
     test "a completed #{inspect(decision)} records the canonical decision and applies its label",
          %{
@@ -171,7 +214,7 @@ defmodule SwitchboardWeb.DocusealHookTest do
       assert_received {:upstream_write, "plane.test", "POST", @plane_comment, _,
                        %{"comment_html" => comment}}
 
-      assert comment =~ "con la decisión «#{unquote(localized)}»."
+      assert comment =~ "Sign-off for scope v1 was recorded as #{unquote(canonical)}."
 
       assert_received {:upstream_write, "plane.test", "PATCH", @plane_item, _,
                        %{"labels" => ["existing-label", unquote(label)]}}
@@ -388,6 +431,39 @@ defmodule SwitchboardWeb.DocusealHookTest do
     assert found.id == signoff.id
     assert found.submission_id == 801
     assert found.status == "signed"
+  end
+
+  defp load_comment_locale(value) do
+    env_key = "SIGNOFF_COMMENT_LOCALE"
+    previous_env = System.get_env(env_key)
+    previous_locale = Application.get_env(:switchboard, :signoff_comment_locale)
+
+    on_exit(fn ->
+      if previous_locale do
+        Application.put_env(:switchboard, :signoff_comment_locale, previous_locale)
+      else
+        Application.delete_env(:switchboard, :signoff_comment_locale)
+      end
+    end)
+
+    try do
+      System.put_env([{env_key, value}])
+
+      {config, warning} =
+        with_io(:stderr, fn ->
+          Config.Reader.read!(Path.expand("../../config/runtime.exs", __DIR__), env: :test)
+        end)
+
+      Application.put_env(
+        :switchboard,
+        :signoff_comment_locale,
+        config[:switchboard][:signoff_comment_locale]
+      )
+
+      warning
+    after
+      System.put_env([{env_key, previous_env}])
+    end
   end
 
   defp request(scope) do

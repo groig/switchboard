@@ -2555,17 +2555,17 @@ msgstr "Los datos del firmante vienen de la línea Solicitante de la tarea."
 msgid "The task lists different requester emails. Keep one line like %{line}."
 msgstr "La tarea indica correos de solicitante diferentes. Deja una sola línea como %{line}."
 
-#: lib/switchboard/signoffs.ex:358
+#: lib/switchboard/signoffs.ex:369
 #, elixir-autogen, elixir-format
 msgid " (explicitly supplied)"
 msgstr " (indicado explícitamente)"
 
-#: lib/switchboard/signoffs.ex:356
+#: lib/switchboard/signoffs.ex:367
 #, elixir-autogen, elixir-format
 msgid " (from the task's Solicitante line)"
 msgstr " (según la línea Solicitante de la tarea)"
 
-#: lib/switchboard/signoffs.ex:357
+#: lib/switchboard/signoffs.ex:368
 #, elixir-autogen, elixir-format
 msgid " (signer differs from the task's Solicitante)"
 msgstr " (la persona firmante difiere de la indicada en la línea Solicitante)"

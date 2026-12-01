@@ -47,7 +47,7 @@ defmodule Switchboard.Signoffs.Deliver do
         }
 
         plane = Upstreams.credential(scope, :plane)
-        requested = requested_comment(signoff, plane, item, scope.user.locale)
+        requested = requested_comment(signoff, plane, item)
 
         results =
           if event == "requested",
@@ -61,12 +61,12 @@ defmodule Switchboard.Signoffs.Deliver do
     end
   end
 
-  defp requested_comment(%Signoff{submission_id: nil}, _plane, _item, _locale), do: :ok
+  defp requested_comment(%Signoff{submission_id: nil}, _plane, _item), do: :ok
 
-  defp requested_comment(signoff, {:ok, cred}, item, locale),
-    do: Signoffs.request_comment(signoff, cred, item, locale)
+  defp requested_comment(signoff, {:ok, cred}, item),
+    do: Signoffs.request_comment(signoff, cred, item)
 
-  defp requested_comment(signoff, {:error, reason}, _item, _locale),
+  defp requested_comment(signoff, {:error, reason}, _item),
     do: Signoffs.deliver_once(signoff, "request_comment", fn -> {:skip, reason} end)
 
   defp resolution(%{status: "expired"} = signoff, _scope, item, plane, labels),
@@ -76,7 +76,7 @@ defmodule Switchboard.Signoffs.Deliver do
     comment =
       Signoffs.deliver_once(signoff, signoff.status <> "_comment", fn ->
         with_credential(plane, fn cred ->
-          Gettext.with_locale(SwitchboardWeb.Gettext, scope.user.locale || "es", fn ->
+          Signoffs.with_comment_locale(fn ->
             links =
               Enum.reject(
                 [

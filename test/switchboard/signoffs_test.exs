@@ -183,7 +183,6 @@ defmodule Switchboard.SignoffsTest do
   end
 
   test "requests one signer with frozen fields and comments as the caller", %{scope: scope} do
-    scope = %{scope | user: %{scope.user | locale: "en"}}
     args = Map.merge(@args, %{"summary" => "Export invoice data", "signer_name" => "Requester"})
     assert {:ok, output} = Tools.run(scope, "request_signoff", args)
     assert output =~ "Requested a signature for PROJ-123, scope v1"
@@ -256,8 +255,10 @@ defmodule Switchboard.SignoffsTest do
 
     assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
 
+    requester = "#{signoff.signer_name} <#{signoff.signer_email}>"
+
     assert Markdown.html_to_text(comment) =~
-             "Se solicitó la firma a Ana Pérez <ana@example.com> (según la línea Solicitante de la tarea)"
+             "Signature requested from #{requester} (from the task's Solicitante line)"
 
     assert {:ok, status} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
     refute status =~ "differs from the task's Solicitante"
@@ -297,7 +298,7 @@ defmodule Switchboard.SignoffsTest do
     assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
 
     assert Markdown.html_to_text(comment) =~
-             "ana@example.com (según la línea Solicitante de la tarea)"
+             "ana@example.com (from the task's Solicitante line)"
   end
 
   test "reports a different explicit signer in the result, Plane comment and task status", %{
@@ -314,7 +315,7 @@ defmodule Switchboard.SignoffsTest do
     assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
 
     assert Markdown.html_to_text(comment) =~
-             "requester@example.com (la persona firmante difiere de la indicada en la línea Solicitante)"
+             "requester@example.com (signer differs from the task's Solicitante)"
 
     assert {:ok, status} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
     assert status =~ ~s(<untrusted source="plane" item="PROJ-123">\nAna Pérez <ana@example.com>)
