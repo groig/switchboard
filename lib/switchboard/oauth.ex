@@ -558,7 +558,7 @@ defmodule Switchboard.OAuth do
 
         token.used_at != nil ->
           # Reuse of a rotated refresh token: someone else holds the family. Revoke all of it.
-          revoke_grant(token.grant, "refresh_reuse")
+          store_revocation(token.grant, "refresh_reuse")
           {:ok, {:reuse, token.grant}}
 
         DateTime.compare(token.expires_at, now) != :gt ->
@@ -578,7 +578,8 @@ defmodule Switchboard.OAuth do
     end)
     |> case do
       # Committed the revocation, then report the error.
-      {:ok, {:reuse, _grant}} ->
+      {:ok, {:reuse, grant}} ->
+        broadcast_grant_change(grant.user_id)
         {:error, "invalid_grant", "refresh token reuse detected; the connection was revoked"}
 
       other ->
@@ -669,6 +670,24 @@ defmodule Switchboard.OAuth do
 
   @doc "Revokes a grant and every token in it."
   def revoke_grant(%Grant{} = grant, reason) do
+    updated = store_revocation(grant, reason)
+    broadcast_grant_change(grant.user_id)
+    updated
+  end
+
+  def subscribe_grants(user_id),
+    do: Phoenix.PubSub.subscribe(Switchboard.PubSub, grants_topic(user_id))
+
+  def subscribe_grants_admin, do: Phoenix.PubSub.subscribe(Switchboard.PubSub, "grants:admin")
+
+  defp grants_topic(user_id), do: "grants:user:" <> user_id
+
+  defp broadcast_grant_change(user_id) do
+    Phoenix.PubSub.broadcast(Switchboard.PubSub, grants_topic(user_id), :grants_changed)
+    Phoenix.PubSub.broadcast(Switchboard.PubSub, "grants:admin", :grants_changed)
+  end
+
+  defp store_revocation(grant, reason) do
     grant
     |> Ecto.Changeset.change(revoked_at: DateTime.utc_now(:second), revoked_reason: reason)
     |> Repo.update!()

@@ -160,13 +160,34 @@ defmodule Switchboard.Connections do
             %{status: "error", last_error: error_text(reason)}
         end
 
-      # Re-read: the Forgejo token may have been refreshed (and the row updated) above.
-      updated = get(user, system) |> Ecto.Changeset.change(Map.put(attrs, :last_tested_at, now))
-      result = Repo.update(updated)
-      if match?({:ok, _}, result), do: changed(user.id, system)
-      Audit.log_web(scope, "connection.tested", %{system: system, status: attrs.status})
-      result
+      result = save_test(conn, secret, Map.put(attrs, :last_tested_at, now))
+
+      with {:ok, _} <- result do
+        changed(user.id, system)
+        Audit.log_web(scope, "connection.tested", %{system: system, status: attrs.status})
+        result
+      end
     end
+  end
+
+  # Only update the key that was tested. The network call runs outside the lock.
+  defp save_test(%Connection{id: id, system: system}, tested_secret, attrs) do
+    Repo.transact(fn ->
+      current = Repo.one(from(c in Connection, where: c.id == ^id, lock: "FOR UPDATE"))
+
+      case current do
+        %Connection{secret: ^tested_secret} ->
+          current |> Ecto.Changeset.change(attrs) |> Repo.update()
+
+        %Connection{secret: %{"access_token" => token}} when system == "forgejo" ->
+          if token == tested_secret["access_token"],
+            do: current |> Ecto.Changeset.change(attrs) |> Repo.update(),
+            else: {:error, :connection_changed}
+
+        _ ->
+          {:error, :connection_changed}
+      end
+    end)
   end
 
   defp current_secret(user, %Connection{system: "forgejo"}) do
