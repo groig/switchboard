@@ -24,35 +24,67 @@ defmodule SwitchboardWeb.ConnectionsLiveTest do
     refute has_element?(view, "#link-forgejo")
   end
 
-  test "linking a key tests it and never echoes it back", %{conn: conn} do
+  test "Plane checks the pasted key and workspace before storing it", %{conn: conn, user: user} do
+    valid = "demo-valid-#{user.id}"
+    wrong_workspace = "demo-workspace-#{user.id}"
+    wrong_identity = "demo-owner-#{user.id}"
+
     Req.Test.stub(Switchboard.Upstreams, fn conn ->
-      case Plug.Conn.get_req_header(conn, "x-api-key") do
-        ["good-key"] ->
-          Req.Test.json(conn, %{"email" => "someone.else@example.com", "display_name" => "x"})
+      [token] = Plug.Conn.get_req_header(conn, "x-api-key")
+
+      case {conn.request_path, token} do
+        {"/api/v1/users/me/", ^wrong_identity} ->
+          Req.Test.json(conn, %{email: "other@example.test"})
+
+        {"/api/v1/users/me/", key} when key in [valid, wrong_workspace] ->
+          Req.Test.json(conn, %{email: user.email})
+
+        {"/api/v1/workspaces/acme/projects/", ^valid} ->
+          assert URI.decode_query(conn.query_string)["per_page"] == "1"
+          Req.Test.json(conn, %{results: []})
+
+        {"/api/v1/workspaces/acme/projects/", ^wrong_workspace} ->
+          Plug.Conn.send_resp(conn, 403, "")
 
         _ ->
-          conn |> Plug.Conn.put_status(401) |> Req.Test.json(%{})
+          Plug.Conn.send_resp(conn, 401, "")
       end
     end)
 
-    {:ok, view, _} = live(conn, ~p"/connections")
+    user = user |> Ecto.Changeset.change(locale: "en") |> Switchboard.Repo.update!()
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/connections")
     render_async(view, 2_000)
     view |> element("#link-plane") |> render_click()
-    assert has_element?(view, "#link-form")
-    assert has_element?(view, "#key-url")
+    assert has_element?(view, "#key-url[href$='/settings/profile/api-tokens']")
+    assert has_element?(view, "#link-form input[phx-change='check_plane'][type='password']")
 
-    html = view |> form("#link-form", credential: %{token: "bad-key"}) |> render_submit()
+    render_change(view, "check_plane", %{"credential" => %{"token" => wrong_identity}})
     render_async(view, 2_000)
-    assert has_element?(view, "#link-error")
-    refute html =~ "bad-key"
+    assert has_element?(view, "#plane-token-check", "different account")
 
-    view |> form("#link-form", credential: %{token: "good-key"}) |> render_submit()
+    render_change(view, "check_plane", %{"credential" => %{"token" => wrong_workspace}})
+    render_async(view, 2_000)
+    assert has_element?(view, "#plane-token-check", "cannot access the Plane workspace")
+
+    render_change(view, "check_plane", %{"credential" => %{"token" => valid}})
+    render_async(view, 2_000)
+    assert has_element?(view, "#plane-token-check", "can access acme")
+    refute Switchboard.Connections.get(user, "plane")
+
+    # A prior successful check does not approve a different token on submit.
+    view |> form("#link-form", credential: %{token: wrong_workspace}) |> render_submit()
+    render_async(view, 2_000)
+    assert has_element?(view, "#link-error", "cannot access")
+    refute Switchboard.Connections.get(user, "plane")
+    refute render(view) =~ wrong_workspace
+
+    view |> form("#link-form", credential: %{token: valid}) |> render_submit()
+    render_async(view, 2_000)
     render_async(view, 2_000)
     refute has_element?(view, "#link-form")
     assert has_element?(view, "#test-plane")
-    # The key belongs to someone else: warn.
-    assert has_element?(view, "#mismatch-plane")
-    refute render(view) =~ "good-key"
+    assert %{identity_matches: true} = Switchboard.Connections.get(user, "plane")
+    refute render(view) =~ valid
   end
 
   test "testing and removing a key", %{conn: conn, user: user} do

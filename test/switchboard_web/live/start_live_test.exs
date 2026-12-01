@@ -143,6 +143,8 @@ defmodule SwitchboardWeb.StartLiveTest do
       render_async(view, 2_000)
       assert view |> element("#prompt-pickup-text") |> render() =~ ~r/Pick up DEMO-\d+/
       assert has_element?(view, "#prompt-triage-text", "Triage demo-api/7 and suggest a fix.")
+      assert has_element?(view, "#start-errors li", "demo-api/7")
+      assert has_element?(view, "#start-errors li", "KeyError: 'currency'")
     end
 
     test "failing upstreams fall back to placeholders", %{conn: conn} do

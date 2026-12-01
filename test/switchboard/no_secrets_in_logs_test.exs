@@ -20,6 +20,7 @@ defmodule Switchboard.NoSecretsInLogsTest do
 
   import ExUnit.CaptureLog
   import Phoenix.LiveViewTest
+  import Switchboard.UpstreamOAuthFixtures
 
   alias Switchboard.{Connections, OAuth, PersonalTokens, Repo, Scope, Tools}
   alias Switchboard.Audit.Event
@@ -54,6 +55,9 @@ defmodule Switchboard.NoSecretsInLogsTest do
   defp stub_everything(user) do
     Req.Test.stub(Switchboard.Upstreams, fn conn ->
       case {conn.host, conn.request_path} do
+        {"plane.test", "/api/v1/workspaces/acme/projects/"} ->
+          Req.Test.json(conn, %{results: []})
+
         {"argus.test", "/api/v1/me"} ->
           conn
           |> Plug.Conn.put_resp_content_type("text/markdown")
@@ -123,6 +127,7 @@ defmodule Switchboard.NoSecretsInLogsTest do
         Req.Test.allow(Switchboard.Upstreams, self(), view.pid)
         view |> element("#replace-plane") |> render_click()
         view |> form("#link-form", credential: %{token: secret("plane-form")}) |> render_submit()
+        render_async(view, 2_000)
         view |> element("#replace-rocketchat") |> render_click()
 
         view
@@ -135,6 +140,80 @@ defmodule Switchboard.NoSecretsInLogsTest do
       end)
 
     assert log =~ "QUERY OK"
+    assert_clean(log)
+  end
+
+  test "upstream OAuth code exchange, refresh and revoke keep secrets out of logs", %{conn: conn} do
+    client = secret("oauth-client")
+    access = "argus_" <> secret("access")
+    refresh = secret("refresh")
+    rotated_access = "argus_" <> secret("rotated")
+    rotated_refresh = secret("next-refresh")
+    code = secret("authorization-code")
+    enable_oauth([:argus], client)
+
+    user = user_fixture()
+
+    Req.Test.stub(Switchboard.Upstreams, fn conn ->
+      case conn.request_path do
+        "/oauth/token" ->
+          {conn, form} = read_form(conn)
+          assert form["client_secret"] == client
+
+          case form["grant_type"] do
+            "authorization_code" ->
+              assert form["code"] == code
+              Req.Test.json(conn, %{access_token: access, refresh_token: refresh, expires_in: 30})
+
+            "refresh_token" ->
+              assert form["refresh_token"] == refresh
+
+              Req.Test.json(conn, %{
+                access_token: rotated_access,
+                refresh_token: rotated_refresh,
+                expires_in: 3600
+              })
+          end
+
+        "/api/v1/me" ->
+          assert Plug.Conn.get_req_header(conn, "authorization") in [
+                   ["Bearer " <> access],
+                   ["Bearer " <> rotated_access]
+                 ]
+
+          identity(conn, user)
+
+        "/oauth/revoke" ->
+          {conn, form} = read_form(conn)
+          assert form["token"] == rotated_refresh
+          Plug.Conn.send_resp(conn, 200, "")
+      end
+    end)
+
+    log =
+      capture_log([level: :debug], fn ->
+        started = conn |> log_in_user(user) |> get("/connections/argus/connect")
+
+        query =
+          started |> redirected_to() |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+        callback =
+          started
+          |> recycle()
+          |> Map.put(:secret_key_base, started.secret_key_base)
+          |> get("/connections/argus/callback", %{
+            code: code,
+            state: query["state"],
+            iss: "http://argus.test"
+          })
+
+        assert redirected_to(callback) == "/connections#connection-argus"
+        assert {:ok, cred} = Connections.credential(user, "argus")
+        assert {:ok, _} = Switchboard.Argus.me(cred)
+        assert :ok = Connections.unlink(Scope.for_user(user), "argus")
+        Logger.flush()
+      end)
+
     assert_clean(log)
   end
 

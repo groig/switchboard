@@ -70,6 +70,7 @@ defmodule Switchboard.UpstreamStubs do
         %Switchboard.Connections.Connection{
           user_id: user.id,
           system: "github",
+          kind: "oauth",
           secret: %{"access_token" => "gho_test-#{user.id}"},
           status: "ok",
           identity: %{"username" => "ana-gh"},

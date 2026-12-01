@@ -178,6 +178,8 @@ defmodule SwitchboardWeb.GitHubAuthControllerTest do
       refute has_element?(view, "#mismatch-github")
 
       view |> element("#remove-github") |> render_click()
+      render_async(view, 2_000)
+      render_async(view, 2_000)
       assert render(view) =~ "access was revoked in GitHub"
       assert has_element?(view, "#connect-github")
       assert_received {:upstream_write, "api.github.test", "DELETE", _, _, _}
