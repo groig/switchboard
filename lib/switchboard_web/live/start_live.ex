@@ -22,6 +22,7 @@ defmodule SwitchboardWeb.StartLive do
     Workflows
   }
 
+  alias Switchboard.Connections.OAuthClient
   alias Switchboard.Watches.Watch
   alias SwitchboardWeb.ConnectionsLive
 
@@ -411,7 +412,12 @@ defmodule SwitchboardWeb.StartLive do
               >
                 {id}
               </.link>
-              <span :if={@system == "argus"} class="text-fg">{id}</span>
+              <div :if={@system == "argus"} class="flex flex-wrap items-baseline gap-x-2">
+                <span class="text-xs text-fg-muted">{id}</span>
+                <span :if={data.titles[id] != ""} class="min-w-0 break-words font-sans text-fg">
+                  {data.titles[id]}
+                </span>
+              </div>
             </li>
           </ul>
           <p :if={data.ids == []} class="text-sm text-fg-muted">
@@ -435,12 +441,27 @@ defmodule SwitchboardWeb.StartLive do
       <p class="mb-2 text-fg-muted">
         {gettext("Connect %{system} to load this panel.", system: label(@system))}
       </p>
-      <.button size="sm" navigate={~p"/connections" <> "#connection-#{@system}"}>
-        {gettext("Link %{system}", system: label(@system))}
+      <%= if path = OAuthClient.connect_path(@system) do %>
+        <.button size="sm" href={path}>
+          {gettext("Connect %{system}", system: label(@system))}
+        </.button>
+      <% else %>
+        <.button size="sm" navigate={~p"/connections" <> "#connection-#{@system}"}>
+          {gettext("Link %{system}", system: label(@system))}
+        </.button>
+      <% end %>
+    </div>
+    <div :if={@reason == :needs_reconnect} id={@id} class="space-y-2 text-sm">
+      <p class="text-fg-muted">{gettext("%{system} needs reconnection.", system: label(@system))}</p>
+      <.button
+        size="sm"
+        href={OAuthClient.connect_path(@system) || ~p"/connections" <> "#connection-#{@system}"}
+      >
+        {gettext("Reconnect")}
       </.button>
     </div>
     <.load_error
-      :if={@reason not in [:not_connected, :rejected, :unauthorized]}
+      :if={@reason not in [:not_connected, :rejected, :unauthorized, :needs_reconnect]}
       id={@id}
       value={@system}
     >
@@ -559,6 +580,7 @@ defmodule SwitchboardWeb.StartLive do
     assigns =
       assign(assigns,
         system: assigns.account.system,
+        oauth_path: OAuthClient.connect_path(assigns.account.system),
         mod: elem(Upstreams.fetch(assigns.account.system), 1),
         workflows: Onboarding.workflows_using(assigns.account.system)
       )
@@ -581,6 +603,8 @@ defmodule SwitchboardWeb.StartLive do
                 <.badge tone="success" dot>{gettext("Linked")}</.badge>
               <% :error -> %>
                 <.badge tone="danger" dot>{gettext("Needs attention")}</.badge>
+              <% :reconnect -> %>
+                <.badge tone="warning" dot>{gettext("Needs reconnection")}</.badge>
               <% :missing -> %>
                 <.badge>{gettext("Not linked")}</.badge>
             <% end %>
@@ -599,7 +623,7 @@ defmodule SwitchboardWeb.StartLive do
               {name}
             </code>
           </div>
-          <p :if={@account.status != :linked} class="mt-1 text-xs text-fg-subtle">
+          <p :if={@account.status != :linked && !@oauth_path} class="mt-1 text-xs text-fg-subtle">
             {@mod.permissions()}
           </p>
         </div>
@@ -610,6 +634,20 @@ defmodule SwitchboardWeb.StartLive do
             <span class="text-xs text-fg-subtle">{gettext("From your sign-in")}</span>
           <% @system == "forgejo" -> %>
             <span class="text-xs text-fg-subtle">{gettext("Sign out and in again")}</span>
+          <% @oauth_path && @account.status != :linked -> %>
+            <.button id={"start-connect-#{@system}"} size="sm" variant="primary" href={@oauth_path}>
+              {if(@account.status == :reconnect,
+                do: gettext("Reconnect"),
+                else: gettext("Connect %{system}", system: @mod.label())
+              )}
+            </.button>
+            <.link
+              id={"start-token-#{@system}"}
+              navigate={~p"/connections?#{[token: @system]}" <> "#connection-#{@system}"}
+              class="text-xs text-fg-muted hover:text-fg hover:underline"
+            >
+              {gettext("Use a token instead")}
+            </.link>
           <% true -> %>
             <.button
               :if={@account.status != :linked and @mod.key_url()}

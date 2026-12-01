@@ -9,6 +9,7 @@ defmodule SwitchboardWeb.GitHubAuthController do
 
   alias Switchboard.{Connections, GitHub}
   alias Switchboard.GitHub.Login
+  alias SwitchboardWeb.ConnectionOAuth
 
   require Logger
 
@@ -16,27 +17,21 @@ defmodule SwitchboardWeb.GitHubAuthController do
 
   def connect(conn, _params) do
     if GitHub.configured?() do
-      state = random()
-      verifier = random()
-
-      conn
-      |> put_session(:github_oauth, %{"state" => state, "verifier" => verifier})
-      |> redirect(external: Login.authorize_url(state, verifier, callback_url()))
+      {conn, state, verifier} = ConnectionOAuth.begin(conn, "github")
+      redirect(conn, external: Login.authorize_url(state, verifier, callback_url()))
     else
       not_configured(conn)
     end
   end
 
   def callback(conn, params) do
-    session = get_session(conn, :github_oauth)
-    conn = delete_session(conn, :github_oauth)
+    {conn, exchange} = ConnectionOAuth.consume(conn, "github", params["state"])
 
     cond do
       not GitHub.configured?() ->
         not_configured(conn)
 
-      not match?(%{"state" => s} when is_binary(s), session) or
-          not Plug.Crypto.secure_compare(session["state"], to_string(params["state"])) ->
+      match?({:error, _}, exchange) ->
         back(
           conn,
           :error,
@@ -52,7 +47,8 @@ defmodule SwitchboardWeb.GitHubAuthController do
         back(conn, :error, gettext("GitHub did not return a code. Try again."))
 
       true ->
-        finish(conn, params["code"], session["verifier"])
+        {:ok, verifier} = exchange
+        finish(conn, params["code"], verifier)
     end
   end
 
@@ -67,8 +63,8 @@ defmodule SwitchboardWeb.GitHubAuthController do
         gettext("GitHub connected as @%{login}.", login: identity["username"])
       )
     else
-      {:error, reason} ->
-        Logger.warning("GitHub connection failed: #{inspect(reason)}")
+      {:error, _} ->
+        Logger.warning("GitHub connection failed")
         back(conn, :error, gettext("Connecting GitHub failed. Try again."))
     end
   end
@@ -79,5 +75,4 @@ defmodule SwitchboardWeb.GitHubAuthController do
   defp back(conn, kind, message), do: conn |> put_flash(kind, message) |> redirect(to: @back)
 
   defp callback_url, do: Switchboard.OAuth.issuer() <> ~p"/auth/github/callback"
-  defp random, do: 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 end

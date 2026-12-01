@@ -251,6 +251,7 @@ defmodule Switchboard.Onboarding do
 
   @doc false
   def status(nil), do: :missing
+  def status(%{status: "needs_reconnect"}), do: :reconnect
   def status(%{status: "rejected"}), do: :error
   def status(%{identity_matches: false}), do: :error
   def status(%{}), do: :linked
@@ -350,14 +351,24 @@ defmodule Switchboard.Onboarding do
         %{"slug" => slug} ->
           with {:ok, issues, _} <-
                  Switchboard.Argus.issues(cred, slug, status: "unresolved", per_page: 3) do
-            ids = for %{"id" => id} <- issues, id =~ ~r/^\w{1,40}$/, do: "#{slug}/#{id}"
-            {:ok, %{ids: Enum.take(ids, 3), partial?: false}}
+            rows =
+              for %{"id" => id, "title" => title} <- issues,
+                  id =~ ~r/^\w{1,40}$/,
+                  do: {"#{slug}/#{id}", short_title(title)}
+
+            rows = Enum.take(rows, 3)
+            {:ok, %{ids: Enum.map(rows, &elem(&1, 0)), titles: Map.new(rows), partial?: false}}
           end
 
         nil ->
-          {:ok, %{ids: [], partial?: false}}
+          {:ok, %{ids: [], titles: %{}, partial?: false}}
       end
     end
+  end
+
+  defp short_title(title) do
+    title = title |> String.replace(~r/\s+/u, " ") |> String.trim()
+    if String.length(title) > 80, do: String.slice(title, 0, 79) <> "…", else: title
   end
 
   defp fetch_samples(scope) do
@@ -408,6 +419,9 @@ defmodule Switchboard.Onboarding do
       _ -> %{}
     end
   end
+
+  defp argus_sample_key(scope, %Switchboard.Connections.OAuthCredential{grant_id: grant_id}),
+    do: {:onboarding_argus, scope.user.id, grant_id}
 
   defp argus_sample_key(scope, %{"token" => token}),
     do: {:onboarding_argus, scope.user.id, :crypto.hash(:sha256, token)}

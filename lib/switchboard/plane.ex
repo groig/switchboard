@@ -110,6 +110,16 @@ defmodule Switchboard.Plane do
     Cache.fetch({:plane_me, user_id, key_id(cred)}, @cache_ttl, fn -> get(cred, "/users/me/") end)
   end
 
+  @doc "Checks that the token can read the configured workspace using one small page."
+  def workspace_access(cred) do
+    case get(cred, ws_path("/projects/"), per_page: 1) do
+      {:ok, %{"results" => results}} when is_list(results) -> :ok
+      {:ok, _} -> {:error, :unexpected_response}
+      {:error, reason} when reason in [:not_found, :forbidden] -> {:error, :wrong_workspace}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc "Projects the key can see (`id`, `identifier`, `name`, `is_member`)."
   def projects(cred, user_id) do
     Cache.fetch({:plane_projects, user_id, key_id(cred)}, @cache_ttl, fn ->

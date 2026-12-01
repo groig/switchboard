@@ -90,6 +90,7 @@ defmodule Switchboard.Tools.Whoami do
 
   defp status(nil), do: "not connected"
   defp status(%{status: "ok"}), do: "connected"
+  defp status(%{status: "needs_reconnect"}), do: "needs reconnection"
   defp status(%{status: "rejected"}), do: "key rejected; link it again"
   defp status(%{status: _}), do: "connected (not tested)"
 end

@@ -8,6 +8,7 @@ defmodule Switchboard.Upstreams.Argus do
   use Gettext, backend: SwitchboardWeb.Gettext
 
   alias Switchboard.Upstreams
+  alias Switchboard.Connections.OAuthCredential
 
   @impl true
   def system, do: "argus"
@@ -25,7 +26,11 @@ defmodule Switchboard.Upstreams.Argus do
   def fields, do: [%{name: "token", label: gettext("API token"), secret?: true}]
 
   @impl true
-  def whoami(%{"token" => "argus_" <> _} = cred) do
+  def whoami(%{"token" => "argus_" <> _} = credential), do: identity(credential)
+  def whoami(%OAuthCredential{} = credential), do: identity(credential)
+  def whoami(_), do: {:error, :invalid_format}
+
+  defp identity(cred) do
     case Switchboard.Argus.me(cred) do
       {:ok, me} ->
         {:ok,
@@ -41,6 +46,4 @@ defmodule Switchboard.Upstreams.Argus do
         error
     end
   end
-
-  def whoami(_), do: {:error, :invalid_format}
 end

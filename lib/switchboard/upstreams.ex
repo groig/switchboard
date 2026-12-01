@@ -80,6 +80,58 @@ defmodule Switchboard.Upstreams do
     result
   end
 
+  @doc "Sends an API request with the person’s credential and retries one OAuth 401."
+  def request_as(system, credential, opts, admit \\ fn -> :ok end)
+
+  def request_as(
+        system,
+        %Switchboard.Connections.OAuthCredential{system: provider} = cred,
+        opts,
+        admit
+      ) do
+    if provider == Atom.to_string(system) and api_path?(opts[:url]) do
+      with {:ok, access} <- Switchboard.Connections.oauth_access(cred) do
+        case bearer_request(system, access, opts, admit) do
+          {:ok, %Req.Response{status: 401}} ->
+            with {:ok, access} <- Switchboard.Connections.oauth_access(cred, access) do
+              case bearer_request(system, access, opts, admit) do
+                {:ok, %Req.Response{status: 401}} ->
+                  Switchboard.Connections.reject_oauth(cred, access)
+
+                response ->
+                  response
+              end
+            end
+
+          response ->
+            response
+        end
+      end
+    else
+      {:error, :unauthorized}
+    end
+  end
+
+  def request_as(:rocketchat, %{"token" => token, "user_id" => id}, opts, admit) do
+    with :ok <- admit.() do
+      headers = [{"x-auth-token", token}, {"x-user-id", id} | Keyword.get(opts, :headers, [])]
+      request(:rocketchat, Keyword.put(opts, :headers, headers))
+    end
+  end
+
+  def request_as(system, %{"token" => token}, opts, admit) do
+    bearer_request(system, token, opts, admit)
+  end
+
+  def request_as(_, _, _, _), do: {:error, :unauthorized}
+
+  defp api_path?("/api/" <> _), do: true
+  defp api_path?(_), do: false
+
+  defp bearer_request(system, access, opts, admit) do
+    with :ok <- admit.(), do: request(system, Keyword.put(opts, :auth, {:bearer, access}))
+  end
+
   defp do_request(system, opts, base_url) do
     {cap, opts} = Keyword.pop(opts, :max_body)
 
@@ -286,6 +338,9 @@ defmodule Switchboard.Upstreams do
 
       :not_connected ->
         "#{name} is not connected. Link it at #{connect}"
+
+      :needs_reconnect ->
+        "#{name} needs to be reconnected. Reconnect it at #{connect}"
 
       :rejected ->
         "#{name} rejected your key. Link it again at #{connect}"

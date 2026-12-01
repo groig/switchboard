@@ -13,6 +13,7 @@ defmodule Switchboard.GitHub.Login do
   """
 
   alias Switchboard.{GitHub, Upstreams}
+  alias Switchboard.Connections.OAuthClient
 
   @scopes "repo"
 
@@ -20,15 +21,15 @@ defmodule Switchboard.GitHub.Login do
 
   def authorize_url(state, verifier, redirect_uri) do
     query =
-      URI.encode_query(%{
+      %{
         "client_id" => GitHub.client_id(),
         "redirect_uri" => redirect_uri,
         "scope" => @scopes,
         "state" => state,
-        "allow_signup" => "false",
-        "code_challenge" => Base.url_encode64(:crypto.hash(:sha256, verifier), padding: false),
-        "code_challenge_method" => "S256"
-      })
+        "allow_signup" => "false"
+      }
+      |> Map.merge(OAuthClient.pkce_params(verifier))
+      |> URI.encode_query()
 
     GitHub.web_url() <> "/login/oauth/authorize?" <> query
   end

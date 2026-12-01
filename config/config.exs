@@ -66,6 +66,7 @@ config :phoenix, :filter_parameters, [
   "key",
   "code",
   "verifier",
+  "state",
   "authorization",
   "credential",
   "user_id"

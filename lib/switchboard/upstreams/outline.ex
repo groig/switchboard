@@ -24,12 +24,11 @@ defmodule Switchboard.Upstreams.Outline do
   def fields, do: [%{name: "token", label: gettext("API key"), secret?: true}]
 
   @impl true
-  def whoami(%{"token" => token}) do
+  def whoami(credential) do
     with {:ok, %{body: %{"data" => %{"user" => user}}}} <-
-           Upstreams.request(:outline,
+           Upstreams.request_as(:outline, credential,
              method: :post,
              url: "/api/auth.info",
-             auth: {:bearer, token},
              json: %{}
            )
            |> Upstreams.classify() do

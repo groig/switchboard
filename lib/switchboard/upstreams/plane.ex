@@ -26,18 +26,22 @@ defmodule Switchboard.Upstreams.Plane do
     with {:ok, %{body: %{} = me}} <-
            Upstreams.request(:plane, url: "/api/v1/users/me/", headers: [{"x-api-key", token}])
            |> Upstreams.classify() do
-      {:ok,
-       %{
-         "username" => me["display_name"],
-         "email" => me["email"],
-         "name" =>
-           [me["first_name"], me["last_name"]]
-           |> Enum.reject(&(&1 in [nil, ""]))
-           |> Enum.join(" ")
-       }}
+      {:ok, identity(me)}
     else
       {:ok, _} -> {:error, :unexpected_response}
       error -> error
     end
+  end
+
+  @doc false
+  def identity(me) do
+    %{
+      "username" => me["display_name"],
+      "email" => me["email"],
+      "name" =>
+        [me["first_name"], me["last_name"]]
+        |> Enum.reject(&(&1 in [nil, ""]))
+        |> Enum.join(" ")
+    }
   end
 end

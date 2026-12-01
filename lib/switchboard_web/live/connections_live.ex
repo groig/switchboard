@@ -7,7 +7,8 @@ defmodule SwitchboardWeb.ConnectionsLive do
   """
   use SwitchboardWeb, :live_view
 
-  alias Switchboard.{Connections, Upstreams}
+  alias Switchboard.{Connections, Plane, Upstreams}
+  alias Switchboard.Connections.OAuthClient
   alias SwitchboardWeb.LiveWrite
 
   @impl true
@@ -20,11 +21,18 @@ defmodule SwitchboardWeb.ConnectionsLive do
      |> assign(:linking, nil)
      |> assign(:link_error, nil)
      |> assign(:link_pending, false)
+     |> assign(:plane_check, nil)
      |> assign(:link_attempt, 0)
      |> assign(:linked_system, nil)
      |> assign(:testing, %{})
      |> load()}
   end
+
+  @impl true
+  def handle_params(%{"token" => system}, _uri, socket) when is_binary(system),
+    do: {:noreply, open_link(socket, system)}
+
+  def handle_params(_, _uri, socket), do: {:noreply, socket}
 
   defp load(socket) do
     scope = socket.assigns.current_scope
@@ -98,18 +106,39 @@ defmodule SwitchboardWeb.ConnectionsLive do
         on_close={JS.push("cancel_link")}
       >
         <.form for={@form} id="link-form" phx-submit="link" class="space-y-4">
-          <p class="text-sm text-fg-muted">{@linking.permissions()}</p>
-          <.link
-            :if={@linking.key_url()}
-            href={@linking.key_url()}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1 text-sm font-medium text-accent-fg hover:underline"
-            id="key-url"
-          >
-            {gettext("Create a key in %{system}", system: @linking.label())}
-            <.icon name="hero-arrow-top-right-on-square-micro" class="size-3.5" />
-          </.link>
+          <%= if @linking.system() == "plane" do %>
+            <ol id="plane-token-steps" class="list-decimal space-y-1 pl-5 text-sm text-fg-muted">
+              <li>
+                <.link
+                  href={@linking.key_url()}
+                  id="key-url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="font-medium text-accent-fg hover:underline"
+                >
+                  {gettext("Create a personal token in Plane")}
+                </.link>
+              </li>
+              <li>
+                {gettext("Paste it below to check your account and access to %{workspace}.",
+                  workspace: Plane.workspace()
+                )}
+              </li>
+            </ol>
+          <% else %>
+            <p class="text-sm text-fg-muted">{@linking.permissions()}</p>
+            <.link
+              :if={@linking.key_url()}
+              href={@linking.key_url()}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-sm font-medium text-accent-fg hover:underline"
+              id="key-url"
+            >
+              {gettext("Create a key in %{system}", system: @linking.label())}
+              <.icon name="hero-arrow-top-right-on-square-micro" class="size-3.5" />
+            </.link>
+          <% end %>
           <.input
             :for={field <- @linking.fields()}
             id={"link-field-#{field.name}-#{@link_attempt}"}
@@ -119,7 +148,20 @@ defmodule SwitchboardWeb.ConnectionsLive do
             label={field.label}
             autocomplete="off"
             spellcheck="false"
+            phx-change={if(@linking.system() == "plane", do: "check_plane")}
+            phx-debounce={if(@linking.system() == "plane", do: "400")}
           />
+          <p
+            :if={@plane_check}
+            id="plane-token-check"
+            role="status"
+            class={[
+              "text-sm",
+              if(match?({:error, _}, @plane_check), do: "text-danger-fg", else: "text-fg-muted")
+            ]}
+          >
+            {plane_check_message(@plane_check)}
+          </p>
           <p :if={@link_error} id="link-error" role="alert" class="text-sm text-danger-fg">
             {@link_error}
           </p>
@@ -130,7 +172,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
               variant="primary"
               id="link-submit"
               loading={@link_pending}
-              disabled={@link_pending}
+              disabled={@link_pending || @plane_check == :checking}
               phx-disable-with={gettext("Checking…")}
             >
               {if(@link_pending, do: gettext("Checking…"), else: gettext("Test and save"))}
@@ -152,8 +194,10 @@ defmodule SwitchboardWeb.ConnectionsLive do
     assigns =
       assign(assigns,
         system: assigns.mod.system(),
+        oauth_path: OAuthClient.connect_path(assigns.mod.system()),
         connect_path:
-          if(function_exported?(assigns.mod, :connect_path, 0), do: assigns.mod.connect_path())
+          OAuthClient.connect_path(assigns.mod.system()) ||
+            if(function_exported?(assigns.mod, :connect_path, 0), do: assigns.mod.connect_path())
       )
 
     ~H"""
@@ -173,6 +217,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
             <h2 class="text-md font-semibold text-fg">{@mod.label()}</h2>
             <div aria-live="polite" class="flex items-center gap-1.5">
               <.status_badge connection={@connection} />
+              <.badge :if={@oauth_path && @connection && @connection.kind == "oauth"}>OAuth</.badge>
               <span
                 :if={@just_linked && @connection && @connection.status == "ok"}
                 id={"linked-cue-#{@system}"}
@@ -193,6 +238,8 @@ defmodule SwitchboardWeb.ConnectionsLive do
                 {gettext("Belongs to %{who}", who: identity_label(@connection.identity))}
               <% @connection -> %>
                 {gettext("Linked")}
+              <% @oauth_path -> %>
+                {gettext("Connect your account to use %{system} as yourself.", system: @mod.label())}
               <% true -> %>
                 {@mod.permissions()}
             <% end %>
@@ -229,6 +276,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
       <div class="flex shrink-0 items-center gap-2">
         <%= if @connection do %>
           <.button
+            :if={@connection.status != "needs_reconnect"}
             id={"test-#{@system}"}
             size="sm"
             icon="hero-bolt-mini"
@@ -240,48 +288,41 @@ defmodule SwitchboardWeb.ConnectionsLive do
           >
             {gettext("Test")}
           </.button>
-          <%= if @connect_path do %>
-            <.button id={"reconnect-#{@system}"} size="sm" href={@connect_path}>
-              {gettext("Reconnect")}
-            </.button>
-            <.icon_button
-              id={"remove-#{@system}"}
-              icon="hero-trash-mini"
-              label={gettext("Disconnect")}
-              variant="ghost"
-              disabled={!!@testing}
-              phx-click="unlink"
-              phx-value-system={@system}
-              data-confirm={
-                gettext("Disconnect %{system}? Switchboard revokes its access in %{system}.",
-                  system: @mod.label()
-                )
-              }
-            />
-          <% end %>
-          <%= if @mod.fields() != [] do %>
-            <.button
-              id={"replace-#{@system}"}
-              size="sm"
-              disabled={!!@testing}
-              phx-click="start_link"
-              phx-value-system={@system}
-            >
-              {gettext("Replace")}
-            </.button>
-            <.icon_button
-              id={"remove-#{@system}"}
-              icon="hero-trash-mini"
-              label={gettext("Remove")}
-              variant="ghost"
-              disabled={!!@testing}
-              phx-click="unlink"
-              phx-value-system={@system}
-              data-confirm={
-                gettext("Remove the %{system} key from Switchboard?", system: @mod.label())
-              }
-            />
-          <% end %>
+          <.button
+            :if={@connect_path}
+            id={
+              if(@connection.kind == "oauth", do: "reconnect-#{@system}", else: "connect-#{@system}")
+            }
+            variant={if(@connection.status == "needs_reconnect", do: "primary", else: "secondary")}
+            size="sm"
+            href={@connect_path}
+          >
+            {if(@connection.kind == "oauth", do: gettext("Reconnect"), else: gettext("Connect"))}
+          </.button>
+          <.button
+            :if={@mod.fields() != []}
+            id={"replace-#{@system}"}
+            size="sm"
+            variant={if(@oauth_path, do: "ghost", else: "secondary")}
+            disabled={!!@testing}
+            phx-click="start_link"
+            phx-value-system={@system}
+          >
+            {if(@oauth_path, do: gettext("Use a token instead"), else: gettext("Replace"))}
+          </.button>
+          <.icon_button
+            :if={@system != "forgejo"}
+            id={"remove-#{@system}"}
+            icon="hero-trash-mini"
+            label={
+              if(@connection.kind == "oauth", do: gettext("Disconnect"), else: gettext("Remove"))
+            }
+            variant="ghost"
+            disabled={!!@testing}
+            phx-click="unlink"
+            phx-value-system={@system}
+            data-confirm={unlink_confirmation(@connection.kind, @system, @mod.label())}
+          />
         <% else %>
           <.button
             :if={@connect_path}
@@ -297,12 +338,11 @@ defmodule SwitchboardWeb.ConnectionsLive do
             :if={@mod.fields() != []}
             id={"link-#{@system}"}
             size="sm"
-            variant="primary"
-            icon="hero-plus-mini"
+            variant={if(@oauth_path, do: "ghost", else: "primary")}
             phx-click="start_link"
             phx-value-system={@system}
           >
-            {gettext("Link")}
+            {if(@oauth_path, do: gettext("Use a token instead"), else: gettext("Link"))}
           </.button>
         <% end %>
       </div>
@@ -310,11 +350,23 @@ defmodule SwitchboardWeb.ConnectionsLive do
     """
   end
 
+  defp unlink_confirmation("oauth", "rocketchat", label),
+    do: gettext("Disconnect %{system} from Switchboard?", system: label)
+
+  defp unlink_confirmation("oauth", _, label),
+    do:
+      gettext("Disconnect %{system}? Switchboard revokes its access in %{system}.", system: label)
+
+  defp unlink_confirmation(_, _, label),
+    do: gettext("Remove the %{system} key from Switchboard?", system: label)
+
   attr :connection, :any, required: true
 
   defp status_badge(assigns) do
     ~H"""
     <%= case @connection && @connection.status do %>
+      <% "needs_reconnect" -> %>
+        <.badge tone="warning" dot>{gettext("Needs reconnection")}</.badge>
       <% "ok" -> %>
         <.badge tone="success" dot>{gettext("Connected")}</.badge>
       <% "rejected" -> %>
@@ -349,29 +401,36 @@ defmodule SwitchboardWeb.ConnectionsLive do
   @impl true
   def handle_event("retry", _, socket), do: {:noreply, load(socket)}
 
+  def handle_event("start_link", %{"system" => system}, socket),
+    do: {:noreply, open_link(socket, system)}
+
+  def handle_event("cancel_link", _, socket) do
+    {:noreply,
+     socket
+     |> cancel_async(:plane_check)
+     |> assign(linking: nil, plane_check: nil, link_error: nil)}
+  end
+
   def handle_event(
-        "start_link",
-        %{"system" => system},
-        %{assigns: %{link_pending: false}} = socket
-      ) do
-    with {:ok, mod} <- Upstreams.fetch(system),
-         true <- mod.fields() != [],
-         nil <- socket.assigns.testing[system] do
+        "check_plane",
+        %{"credential" => %{"token" => token} = params},
+        %{assigns: %{linking: Switchboard.Upstreams.Plane, link_pending: false}} = socket
+      )
+      when is_binary(token) do
+    scope = socket.assigns.current_scope
+    socket = socket |> cancel_async(:plane_check) |> assign(link_error: nil, plane_check: nil)
+
+    if String.trim(token) == "" do
+      {:noreply, socket}
+    else
       {:noreply,
        socket
-       |> assign(:linking, mod)
-       |> assign(:link_error, nil)
-       |> assign(:form, to_form(%{}, as: :credential))}
-    else
-      _ -> {:noreply, socket}
+       |> assign(:plane_check, :checking)
+       |> start_async(:plane_check, fn -> Connections.validate_plane(scope, params) end)}
     end
   end
 
-  def handle_event("start_link", _, socket), do: {:noreply, socket}
-
-  def handle_event("cancel_link", _params, socket) do
-    {:noreply, assign(socket, linking: nil, link_error: nil)}
-  end
+  def handle_event("check_plane", _, socket), do: {:noreply, socket}
 
   def handle_event(
         "link",
@@ -381,11 +440,17 @@ defmodule SwitchboardWeb.ConnectionsLive do
       when not is_nil(mod) do
     {:noreply,
      socket
-     |> assign(link_pending: true, link_error: nil, form: to_form(%{}, as: :credential))
+     |> cancel_async(:plane_check)
+     |> assign(
+       link_pending: true,
+       link_error: nil,
+       plane_check: nil,
+       form: to_form(%{}, as: :credential)
+     )
      |> update(:link_attempt, &(&1 + 1))
      |> start_async(:link, fn ->
        LiveWrite.run(fn ->
-         case Connections.link(scope, mod.system(), params) do
+         case save_link(scope, mod, params) do
            {:ok, connection} -> {:ok, mod, connection.status}
            {:error, reason} when is_atom(reason) -> {:error, mod, reason}
            {:error, _} -> {:error, mod, :unavailable}
@@ -415,6 +480,37 @@ defmodule SwitchboardWeb.ConnectionsLive do
      connection_action(socket, :unlink, system, fn -> Connections.unlink(scope, system) end)}
   end
 
+  defp open_link(%{assigns: %{link_pending: false}} = socket, system) do
+    with {:ok, mod} <- Upstreams.fetch(system),
+         true <- mod.fields() != [],
+         nil <- socket.assigns.testing[system] do
+      socket
+      |> cancel_async(:plane_check)
+      |> assign(
+        linking: mod,
+        link_error: nil,
+        plane_check: nil,
+        form: to_form(%{}, as: :credential)
+      )
+    else
+      _ -> socket
+    end
+  end
+
+  defp open_link(socket, _), do: socket
+
+  defp save_link(scope, Switchboard.Upstreams.Plane, params),
+    do: Connections.link_plane(scope, params)
+
+  defp save_link(scope, mod, params), do: Connections.link(scope, mod.system(), params)
+
+  defp plane_check_message(:checking), do: gettext("Checking your Plane token…")
+
+  defp plane_check_message(:ok),
+    do: gettext("Your token can access %{workspace}.", workspace: Plane.workspace())
+
+  defp plane_check_message({:error, reason}), do: link_error(reason, Switchboard.Upstreams.Plane)
+
   defp connection_action(socket, action, system, run) do
     with {:ok, _} <- Upstreams.fetch(system),
          nil <- socket.assigns.testing[system],
@@ -428,6 +524,19 @@ defmodule SwitchboardWeb.ConnectionsLive do
   end
 
   @impl true
+  def handle_async(:plane_check, result, %{assigns: %{plane_check: :checking}} = socket) do
+    status =
+      case result do
+        {:ok, {:ok, _identity}} -> :ok
+        {:ok, {:error, reason}} -> {:error, reason}
+        {:exit, _} -> {:error, :unavailable}
+      end
+
+    {:noreply, assign(socket, :plane_check, status)}
+  end
+
+  def handle_async(:plane_check, _, socket), do: {:noreply, socket}
+
   def handle_async(:link, {:ok, {:ok, mod, status}}, socket) do
     {:noreply,
      socket
@@ -473,6 +582,13 @@ defmodule SwitchboardWeb.ConnectionsLive do
          url: Switchboard.GitHub.app_settings_url()
        )}
 
+  defp action_message(:unlink, _, {:ok, :not_revoked}),
+    do:
+      {:error,
+       gettext(
+         "Disconnected from Switchboard. Revoke the grant in the upstream account settings."
+       )}
+
   defp action_message(:unlink, _, _), do: {:error, gettext("Couldn't remove it.")}
 
   defp linked_message(mod, "ok"),
@@ -487,6 +603,19 @@ defmodule SwitchboardWeb.ConnectionsLive do
 
   defp link_error(:rejected, mod),
     do: gettext("%{system} rejected this key. Check it and try again.", system: mod.label())
+
+  defp link_error(:identity_mismatch, _),
+    do: gettext("This Plane token belongs to a different account.")
+
+  defp link_error(:wrong_workspace, _),
+    do:
+      gettext("This token cannot access the Plane workspace %{workspace}.",
+        workspace: Plane.workspace()
+      )
+
+  defp link_error(reason, Switchboard.Upstreams.Plane)
+       when reason not in [:missing_fields, :invalid_format],
+       do: gettext("Plane could not verify the token. Try again.")
 
   defp link_error(:missing_fields, _), do: gettext("Fill in every field.")
 

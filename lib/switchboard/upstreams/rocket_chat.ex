@@ -31,25 +31,20 @@ defmodule Switchboard.Upstreams.RocketChat do
   end
 
   @impl true
-  def whoami(%{"token" => token, "user_id" => user_id}) do
-    with {:ok, %{body: %{"username" => username} = me}} <-
-           Upstreams.request(:rocketchat,
-             url: "/api/v1/me",
-             headers: [{"x-auth-token", token}, {"x-user-id", user_id}]
-           )
-           |> Upstreams.classify() do
+  def whoami(credential) do
+    with {:ok, %{"username" => username} = me} <- Switchboard.RocketChat.me(credential) do
       email =
         case me["emails"] do
           [%{"address" => address} | _] -> address
           _ -> nil
         end
 
-      {:ok, %{"username" => username, "email" => email, "name" => me["name"]}}
+      {:ok,
+       %{"username" => username, "email" => email, "name" => me["name"], "user_id" => me["_id"]}}
     else
       {:ok, _} -> {:error, :unexpected_response}
+      {:error, :forbidden} -> {:error, :unauthorized}
       error -> error
     end
   end
-
-  def whoami(_), do: {:error, :unauthorized}
 end

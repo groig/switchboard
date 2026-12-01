@@ -69,6 +69,8 @@ defmodule SwitchboardWeb.Router do
     # Connect GitHub (OAuth App): the authorize redirect and its callback.
     get "/auth/github", GitHubAuthController, :connect
     get "/auth/github/callback", GitHubAuthController, :callback
+    get "/connections/:system/connect", ConnectionOAuthController, :connect
+    get "/connections/:system/callback", ConnectionOAuthController, :callback
 
     live_session :app,
       on_mount: [

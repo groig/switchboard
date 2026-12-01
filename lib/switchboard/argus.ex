@@ -9,11 +9,10 @@ defmodule Switchboard.Argus do
 
   alias Switchboard.Upstreams
 
-  defp get(%{"token" => token}, path, params \\ []) do
-    Upstreams.request(:argus,
+  defp get(credential, path, params \\ []) do
+    Upstreams.request_as(:argus, credential,
       url: "/api/v1" <> path,
       params: params,
-      auth: {:bearer, token},
       headers: [accept: "text/markdown"]
     )
     |> Upstreams.body()
@@ -93,11 +92,10 @@ defmodule Switchboard.Argus do
   end
 
   @doc "Resolves (`:resolve`) or ignores (`:ignore`) an issue. Returns Argus's Markdown answer."
-  def change_status(%{"token" => token}, slug, id, action) when action in [:resolve, :ignore] do
-    Upstreams.request(:argus,
+  def change_status(credential, slug, id, action) when action in [:resolve, :ignore] do
+    Upstreams.request_as(:argus, credential,
       method: :post,
       url: "/api/v1/projects/#{URI.encode(slug)}/issues/#{URI.encode(id)}/#{action}",
-      auth: {:bearer, token},
       headers: [accept: "text/markdown"]
     )
     |> Upstreams.body()

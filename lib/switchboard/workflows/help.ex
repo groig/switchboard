@@ -8,7 +8,8 @@ defmodule Switchboard.Workflows.Help do
   @behaviour Switchboard.Workflow
   use Gettext, backend: SwitchboardWeb.Gettext
 
-  alias Switchboard.{Onboarding, Workflows}
+  alias Switchboard.{OAuth, Onboarding, Workflows}
+  alias Switchboard.Connections.OAuthClient
 
   @impl true
   def name, do: "help"
@@ -117,6 +118,15 @@ defmodule Switchboard.Workflows.Help do
 
   defp status_md(%{system: "forgejo"}),
     do: "error: sign out and sign in again at #{Onboarding.start_url()}"
+
+  defp status_md(%{system: system, status: :reconnect}) do
+    url =
+      if path = OAuthClient.connect_path(system),
+        do: OAuth.issuer() <> path,
+        else: Onboarding.connection_url(system)
+
+    "**needs reconnection**: [Reconnect](#{url})"
+  end
 
   defp status_md(%{system: "github", status: :missing}),
     do:

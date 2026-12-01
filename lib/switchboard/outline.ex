@@ -3,12 +3,11 @@ defmodule Switchboard.Outline do
 
   alias Switchboard.Upstreams
 
-  defp post(%{"token" => token}, method, body) do
-    Upstreams.request(:outline,
+  defp post(credential, method, body) do
+    Upstreams.request_as(:outline, credential,
       method: :post,
       url: "/api/" <> method,
-      json: body,
-      auth: {:bearer, token}
+      json: body
     )
     |> Upstreams.body()
   end

@@ -138,6 +138,23 @@ if config_env() != :test do
   if github != [], do: config(:switchboard, Switchboard.GitHub, github)
 end
 
+# Optional confidential OAuth apps for the person's upstream connections.
+if config_env() != :test do
+  for {system, prefix} <- [
+        outline: "OUTLINE_OAUTH",
+        rocketchat: "ROCKETCHAT_OAUTH",
+        argus: "ARGUS_OAUTH"
+      ],
+      id = System.get_env(prefix <> "_CLIENT_ID"),
+      secret = System.get_env(prefix <> "_CLIENT_SECRET"),
+      id not in [nil, ""],
+      secret not in [nil, ""] do
+    config :switchboard, Switchboard.Upstreams, [
+      {system, [oauth_client_id: id, oauth_client_secret: secret]}
+    ]
+  end
+end
+
 # Upstreams from the environment. In production every one is required (below); in development
 # they override the placeholders in dev.exs. (Config deep-merges keyword lists.)
 if config_env() == :dev do

@@ -10,6 +10,7 @@ defmodule Switchboard.Connections.Connection do
   schema "connections" do
     belongs_to :user, Switchboard.Accounts.User
     field :system, :string
+    field :kind, :string, default: "personal"
     field :secret, Switchboard.Encrypted.Map, redact: true
     field :identity, :map, default: %{}
     field :identity_matches, :boolean

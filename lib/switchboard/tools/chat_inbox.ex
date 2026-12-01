@@ -116,10 +116,12 @@ defmodule Switchboard.Tools.ChatInbox do
       muted? = args["include_muted"] == true
       subs = Enum.filter(subs, &(muted? or visible?(&1)))
 
+      own_id = RocketChat.user_id(cred)
+
       {sent, received} =
         subs
         |> dm_candidates(rooms, since)
-        |> Enum.split_with(&(&1.from["_id"] == cred["user_id"]))
+        |> Enum.split_with(&(&1.from["_id"] == own_id))
 
       cutoff = DateTime.add(now, -hours, :hour)
 
@@ -163,11 +165,13 @@ defmodule Switchboard.Tools.ChatInbox do
 
     with {:ok, cred} <- cred(scope, :rocketchat),
          {:ok, {subs, rooms}} <- listing(cred, days, since) do
+      own_id = RocketChat.user_id(cred)
+
       count =
         subs
         |> Enum.filter(&visible?/1)
         |> dm_candidates(rooms, since)
-        |> Enum.count(&(&1.from["_id"] != cred["user_id"]))
+        |> Enum.count(&(&1.from["_id"] != own_id))
 
       {:ok, count}
     else
@@ -181,7 +185,7 @@ defmodule Switchboard.Tools.ChatInbox do
 
   # Two calls, cached briefly per key and window.
   defp listing(cred, days, since) do
-    key = :crypto.hash(:sha256, cred["token"] <> cred["user_id"]) |> binary_part(0, 8)
+    key = RocketChat.credential_cache_key(cred)
 
     Cache.fetch({:rc_inbox, key, days}, 30_000, fn ->
       with {:ok, subs} <- RocketChat.subscriptions(cred, since),

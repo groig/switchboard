@@ -18,23 +18,22 @@ defmodule Switchboard.RocketChat do
   """
 
   alias Switchboard.{Cache, RateLimit, Upstreams}
+  alias Switchboard.Connections.OAuthCredential
 
   @max_message 4_000
 
   def max_message, do: @max_message
 
-  defp request(headers, opts) do
-    with :ok <- budget(headers, opts[:url]) do
-      Upstreams.request(:rocketchat, Keyword.put(opts, :headers, headers)) |> Upstreams.body()
-    end
+  defp request(credential, opts) do
+    Upstreams.request_as(:rocketchat, credential, opts, fn -> budget(credential, opts[:url]) end)
+    |> Upstreams.body()
   end
 
   # The bot user bypasses Rocket.Chat's limiter; everyone else shares it.
-  defp budget(headers, url) do
+  defp budget(credential, url) do
     bot_id = Upstreams.config(:rocketchat)[:bot_user_id]
-    uid = List.keyfind(headers, "x-user-id", 0)
 
-    if bot_id not in [nil, ""] and uid == {"x-user-id", bot_id} do
+    if bot_id not in [nil, ""] and match?(%{"user_id" => ^bot_id}, credential) do
       :ok
     else
       per_minute = Upstreams.config(:rocketchat)[:route_budget] || 8
@@ -46,20 +45,30 @@ defmodule Switchboard.RocketChat do
     end
   end
 
-  defp personal(%{"token" => token, "user_id" => uid}),
-    do: [{"x-auth-token", token}, {"x-user-id", uid}]
-
   defp bot do
     config = Upstreams.config(:rocketchat)
 
     case {config[:bot_user_id], config[:bot_token]} do
       {uid, token} when is_binary(uid) and uid != "" and is_binary(token) and token != "" ->
-        {:ok, [{"x-auth-token", token}, {"x-user-id", uid}]}
+        {:ok, %{"user_id" => uid, "token" => token}}
 
       _ ->
         {:error, :not_configured}
     end
   end
+
+  @doc false
+  def me(credential), do: request(credential, url: "/api/v1/me")
+
+  @doc false
+  def user_id(%OAuthCredential{subject: id}), do: id
+  def user_id(%{"user_id" => id}), do: id
+
+  @doc false
+  def credential_cache_key(%OAuthCredential{grant_id: id}), do: id
+
+  def credential_cache_key(%{"token" => token, "user_id" => id}),
+    do: :crypto.hash(:sha256, token <> id) |> binary_part(0, 8)
 
   def base_url, do: Upstreams.base_url(:rocketchat)
 
@@ -77,11 +86,9 @@ defmodule Switchboard.RocketChat do
   (a direct message). Returns `{:ok, %{"permalink" => url, "room" => name}}`.
   """
   def post_as(cred, target, text) do
-    headers = personal(cred)
-
-    with {:ok, room} <- resolve_target(headers, cred, String.trim(target)),
+    with {:ok, room} <- resolve_target(cred, String.trim(target)),
          {:ok, %{"message" => msg}} <-
-           request(headers,
+           request(cred,
              method: :post,
              url: "/api/v1/chat.postMessage",
              json: %{roomId: room.id, text: text}
@@ -90,10 +97,10 @@ defmodule Switchboard.RocketChat do
     end
   end
 
-  defp resolve_target(headers, _cred, "@" <> username) do
+  defp resolve_target(cred, "@" <> username) do
     with :ok <- valid_name(username),
          {:ok, %{"room" => room}} <-
-           request(headers, method: :post, url: "/api/v1/im.create", json: %{username: username}) do
+           request(cred, method: :post, url: "/api/v1/im.create", json: %{username: username}) do
       {:ok,
        %{
          id: room["_id"] || room["rid"],
@@ -103,15 +110,15 @@ defmodule Switchboard.RocketChat do
     end
   end
 
-  defp resolve_target(headers, cred, "#" <> name), do: channel(headers, cred, name)
-  defp resolve_target(headers, cred, name), do: channel(headers, cred, name)
+  defp resolve_target(cred, "#" <> name), do: channel(cred, name)
+  defp resolve_target(cred, name), do: channel(cred, name)
 
-  defp channel(headers, cred, name) do
+  defp channel(cred, name) do
     with :ok <- valid_name(name),
          {:ok, %{"room" => room}} <-
-           request(headers, url: "/api/v1/rooms.info", params: [roomName: name])
+           request(cred, url: "/api/v1/rooms.info", params: [roomName: name])
            |> not_found_as(:no_channel),
-         {:ok, member?} <- member?(headers, room["_id"], cred) do
+         {:ok, member?} <- member?(cred, room["_id"]) do
       if member? do
         kind = if room["t"] == "p", do: "group", else: "channel"
         {:ok, %{id: room["_id"], label: "#" <> name, path: "#{kind}/#{name}"}}
@@ -122,8 +129,8 @@ defmodule Switchboard.RocketChat do
   end
 
   # The person has a subscription to the room exactly when they are a member of it.
-  defp member?(headers, room_id, _cred) do
-    case request(headers, url: "/api/v1/subscriptions.getOne", params: [roomId: room_id]) do
+  defp member?(cred, room_id) do
+    case request(cred, url: "/api/v1/subscriptions.getOne", params: [roomId: room_id]) do
       {:ok, %{"subscription" => sub}} when is_map(sub) -> {:ok, true}
       {:ok, _} -> {:ok, false}
       {:error, :not_found} -> {:ok, false}
@@ -146,10 +153,10 @@ defmodule Switchboard.RocketChat do
 
   @doc "A Rocket.Chat user by username, as the bot sees it (`username`, `name`, `active`)."
   def user_info(username) do
-    with {:ok, headers} <- bot(),
+    with {:ok, cred} <- bot(),
          :ok <- valid_name(username),
          {:ok, %{"user" => user}} <-
-           request(headers, url: "/api/v1/users.info", params: [username: username]) do
+           request(cred, url: "/api/v1/users.info", params: [username: username]) do
       {:ok, user}
     end
   end
@@ -169,12 +176,12 @@ defmodule Switchboard.RocketChat do
   it twice). Watch notices use it so a retry never duplicates a DM.
   """
   def deliver(username, text) do
-    with {:ok, headers} <- bot() |> stage(:not_sent),
+    with {:ok, cred} <- bot() |> stage(:not_sent),
          :ok <- valid_name(username) |> stage(:not_sent),
          {:ok, room} <-
-           request(headers, method: :post, url: "/api/v1/im.create", json: %{username: username})
+           request(cred, method: :post, url: "/api/v1/im.create", json: %{username: username})
            |> room_or_error() do
-      request(headers,
+      request(cred,
         method: :post,
         url: "/api/v1/chat.postMessage",
         json: %{roomId: room["_id"] || room["rid"], text: text}
@@ -199,7 +206,7 @@ defmodule Switchboard.RocketChat do
   ## Reading as the person (GET only; nothing here changes read state)
 
   defp get(cred, url, params),
-    do: request(personal(cred), method: :get, url: url, params: params)
+    do: request(cred, method: :get, url: url, params: params)
 
   @doc "The person's subscriptions updated since `since` (`update` list)."
   def subscriptions(cred, %DateTime{} = since) do
