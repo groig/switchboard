@@ -10,6 +10,7 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/switchboard"
 import topbar from "../vendor/topbar"
+import Dropdown from "./dropdown"
 
 const html = document.documentElement
 
@@ -142,7 +143,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken, timezone},
-  hooks: {...colocatedHooks},
+  hooks: {...colocatedHooks, Dropdown},
   dom: {
     // Smooth cross-fade on live navigation only; regular patches stay instant.
     onDocumentPatch(start) {

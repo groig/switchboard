@@ -270,14 +270,24 @@ defmodule SwitchboardWeb.Dev.DesignLive do
             <.button phx-click={open_dialog("demo-dialog")}>Open dialog</.button>
             <.button phx-click={open_dialog("demo-sheet")}>Open sheet</.button>
             <.dropdown id="demo-dropdown" align="start">
-              <:trigger>
-                <.button trailing_icon="hero-chevron-down-mini">Dropdown</.button>
+              <:trigger :let={trigger}>
+                <.button trailing_icon="hero-chevron-down-mini" {trigger}>Dropdown</.button>
               </:trigger>
               <:item label>Document</:item>
               <:item icon="hero-pencil-square-mini" shortcut="R">Rename</:item>
               <:item icon="hero-link-mini">Copy link</:item>
               <:item separator />
               <:item icon="hero-trash-mini" danger>Delete</:item>
+            </.dropdown>
+            <.dropdown id="demo-row-actions" label={gettext("Actions")}>
+              <:item icon="hero-pencil-square-mini">{gettext("Replace token")}</:item>
+              <:item
+                icon="hero-trash-mini"
+                danger
+                data-confirm={gettext("Disconnect this example connection?")}
+              >
+                {gettext("Disconnect")}
+              </:item>
             </.dropdown>
             <.button phx-click="toast" phx-value-kind="info">Server toast</.button>
             <.button phx-click="toast" phx-value-kind="error">Error toast</.button>

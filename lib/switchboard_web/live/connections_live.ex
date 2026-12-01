@@ -191,24 +191,40 @@ defmodule SwitchboardWeb.ConnectionsLive do
   attr :scope, :any, required: true
 
   defp system_card(assigns) do
+    system = assigns.mod.system()
+    oauth_path = OAuthClient.connect_path(system)
+    connection = assigns.connection
+    token_link? = assigns.mod.fields() != []
+    needs_reconnect? = match?(%{status: "needs_reconnect"}, connection)
+
+    connect_path =
+      oauth_path ||
+        if(function_exported?(assigns.mod, :connect_path, 0), do: assigns.mod.connect_path())
+
     assigns =
       assign(assigns,
-        system: assigns.mod.system(),
-        oauth_path: OAuthClient.connect_path(assigns.mod.system()),
-        connect_path:
-          OAuthClient.connect_path(assigns.mod.system()) ||
-            if(function_exported?(assigns.mod, :connect_path, 0), do: assigns.mod.connect_path())
+        system: system,
+        oauth_path: oauth_path,
+        connect_path: connect_path,
+        token_link?: token_link?,
+        needs_reconnect?: needs_reconnect?,
+        oauth_in_menu?: connection && connect_path && !needs_reconnect?,
+        token_in_menu?:
+          token_link? &&
+            if(connection, do: !needs_reconnect? || connect_path, else: oauth_path),
+        disconnect?: connection && system != "forgejo",
+        owner: connection && identity_label(connection.identity)
       )
 
     ~H"""
     <section
       id={"connection-#{@system}"}
       class={[
-        "flex scroll-mt-20 flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs sm:flex-row sm:items-center",
+        "grid scroll-mt-20 gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center",
         "transition-shadow duration-(--duration-base) target:border-accent target:ring-2 target:ring-accent/25"
       ]}
     >
-      <div class="flex min-w-0 flex-1 items-start gap-3">
+      <div class="flex min-w-0 items-start gap-3">
         <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-inset text-fg-muted">
           <.icon name={system_icon(@system)} class="size-4.5" />
         </div>
@@ -228,14 +244,10 @@ defmodule SwitchboardWeb.ConnectionsLive do
               </span>
             </div>
           </div>
-          <p class="mt-0.5 text-sm text-fg-muted">
+          <p id={"connection-owner-#{@system}"} class="mt-0.5 text-sm wrap-anywhere text-fg-muted">
             <%= cond do %>
-              <% @connection && @connection.identity["email"] -> %>
-                {gettext("Belongs to %{who}",
-                  who: identity_label(@connection.identity)
-                )}
-              <% @connection && @connection.identity["username"] -> %>
-                {gettext("Belongs to %{who}", who: identity_label(@connection.identity))}
+              <% @owner -> %>
+                {gettext("Belongs to %{who}", who: @owner)}
               <% @connection -> %>
                 {gettext("Linked")}
               <% @oauth_path -> %>
@@ -264,87 +276,97 @@ defmodule SwitchboardWeb.ConnectionsLive do
               href={Switchboard.GitHub.app_settings_url()}
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 font-medium text-accent-fg hover:underline"
+              class="font-medium text-accent-fg hover:underline"
             >
               {gettext("Request the organization's approval in GitHub")}
-              <.icon name="hero-arrow-top-right-on-square-micro" class="size-3.5" />
+              <.icon name="hero-arrow-top-right-on-square-micro" class="size-3.5 align-text-bottom" />
             </.link>
           </p>
         </div>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2">
-        <%= if @connection do %>
-          <.button
-            :if={@connection.status != "needs_reconnect"}
-            id={"test-#{@system}"}
-            size="sm"
-            icon="hero-bolt-mini"
-            loading={@testing == :test}
-            disabled={@testing == :unlink}
-            phx-disable-with={gettext("Checking…")}
-            phx-click="test"
-            phx-value-system={@system}
-          >
-            {gettext("Test")}
-          </.button>
-          <.button
-            :if={@connect_path}
+      <div class="grid grid-cols-[8rem_1.75rem] items-center justify-self-end gap-2">
+        <div id={"primary-#{@system}"} class="flex justify-end">
+          <%= cond do %>
+            <% @connection && !@needs_reconnect? -> %>
+              <.button
+                id={"test-#{@system}"}
+                size="sm"
+                icon="hero-bolt-mini"
+                loading={@testing == :test}
+                disabled={!!@testing}
+                phx-disable-with={gettext("Checking…")}
+                phx-click="test"
+                phx-value-system={@system}
+              >
+                {gettext("Test")}
+              </.button>
+            <% @connect_path || @system == "forgejo" -> %>
+              <.button
+                id={if(@needs_reconnect?, do: "reconnect-#{@system}", else: "connect-#{@system}")}
+                size="sm"
+                variant="primary"
+                href={@connect_path || ~p"/auth/forgejo"}
+              >
+                {if(@needs_reconnect?, do: gettext("Reconnect"), else: gettext("Connect"))}
+              </.button>
+            <% @token_link? -> %>
+              <.button
+                id={"link-#{@system}"}
+                size="sm"
+                variant="primary"
+                disabled={!!@testing}
+                phx-click="start_link"
+                phx-value-system={@system}
+              >
+                {if(@needs_reconnect?, do: gettext("Reconnect"), else: gettext("Connect"))}
+              </.button>
+          <% end %>
+        </div>
+        <.dropdown
+          :if={@oauth_in_menu? || @token_in_menu? || @disconnect?}
+          id={"actions-#{@system}"}
+          label={gettext("%{system} actions", system: @mod.label())}
+          disabled={!!@testing}
+        >
+          <:item
+            :if={@oauth_in_menu?}
             id={
               if(@connection.kind == "oauth", do: "reconnect-#{@system}", else: "connect-#{@system}")
             }
-            variant={if(@connection.status == "needs_reconnect", do: "primary", else: "secondary")}
-            size="sm"
+            icon="hero-arrow-path-mini"
             href={@connect_path}
           >
-            {if(@connection.kind == "oauth", do: gettext("Reconnect"), else: gettext("Connect"))}
-          </.button>
-          <.button
-            :if={@mod.fields() != []}
-            id={"replace-#{@system}"}
-            size="sm"
-            variant={if(@oauth_path, do: "ghost", else: "secondary")}
-            disabled={!!@testing}
+            {if(@connection.kind == "oauth",
+              do: gettext("Reconnect"),
+              else: gettext("Use OAuth instead")
+            )}
+          </:item>
+          <:item
+            :if={@token_in_menu?}
+            id={if(@connection, do: "replace-#{@system}", else: "link-#{@system}")}
+            icon="hero-key-mini"
             phx-click="start_link"
             phx-value-system={@system}
           >
-            {if(@oauth_path, do: gettext("Use a token instead"), else: gettext("Replace"))}
-          </.button>
-          <.icon_button
-            :if={@system != "forgejo"}
+            {if(!@connection || @connection.kind == "oauth",
+              do: gettext("Use a token instead"),
+              else: gettext("Replace token")
+            )}
+          </:item>
+          <:item :if={@disconnect? && (@oauth_in_menu? || @token_in_menu?)} separator />
+          <:item
+            :if={@disconnect?}
             id={"remove-#{@system}"}
             icon="hero-trash-mini"
-            label={
-              if(@connection.kind == "oauth", do: gettext("Disconnect"), else: gettext("Remove"))
-            }
-            variant="ghost"
-            disabled={!!@testing}
+            danger
             phx-click="unlink"
             phx-value-system={@system}
             data-confirm={unlink_confirmation(@connection.kind, @system, @mod.label())}
-          />
-        <% else %>
-          <.button
-            :if={@connect_path}
-            id={"connect-#{@system}"}
-            size="sm"
-            variant="primary"
-            icon="hero-link-mini"
-            href={@connect_path}
           >
-            {gettext("Connect %{system}", system: @mod.label())}
-          </.button>
-          <.button
-            :if={@mod.fields() != []}
-            id={"link-#{@system}"}
-            size="sm"
-            variant={if(@oauth_path, do: "ghost", else: "primary")}
-            phx-click="start_link"
-            phx-value-system={@system}
-          >
-            {if(@oauth_path, do: gettext("Use a token instead"), else: gettext("Link"))}
-          </.button>
-        <% end %>
+            {gettext("Disconnect")}
+          </:item>
+        </.dropdown>
       </div>
     </section>
     """
@@ -382,12 +404,16 @@ defmodule SwitchboardWeb.ConnectionsLive do
   end
 
   defp identity_label(identity) do
-    [identity["name"], identity["email"] || identity["username"]]
-    |> Enum.reject(&(&1 in [nil, ""]))
-    |> case do
-      [name, handle] when name != handle -> "#{name} (#{handle})"
-      [one | _] -> one
-    end
+    Enum.find_value(~w(email username name), fn key ->
+      case identity[key] do
+        value when is_binary(value) ->
+          trimmed = String.trim(value)
+          if trimmed != "", do: trimmed
+
+        _ ->
+          nil
+      end
+    end)
   end
 
   @doc false

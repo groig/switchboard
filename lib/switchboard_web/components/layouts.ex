@@ -234,9 +234,10 @@ defmodule SwitchboardWeb.Layouts do
     >
       <div class="flex h-(--topbar-height) shrink-0 items-center px-2.5">
         <.dropdown id="account-menu" align="start" class="w-full" menu_class="w-56">
-          <:trigger>
+          <:trigger :let={trigger}>
             <button
               type="button"
+              {trigger}
               class="flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-hover active:bg-active"
             >
               <.logo class="size-5.5 shrink-0" />

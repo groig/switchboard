@@ -513,6 +513,19 @@
     animation: var(--animate-shimmer);
   }
 
+  .ui-dropdown {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: max-content;
+    min-width: min(12rem, calc(100% - 16px));
+    max-width: calc(100% - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   /* Tooltips: pure CSS, shown on hover (after a beat) and keyboard focus. */
   .ui-tooltip {
     position: absolute;

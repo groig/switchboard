@@ -157,12 +157,11 @@ defmodule SwitchboardWeb.OverlayComponents do
 
   @doc """
   A dropdown menu. Items are buttons (pass `phx-click`), or links when given
-  `navigate`, `patch` or `href`. Closes on click away and Esc.
+  `navigate`, `patch` or `href`. Spread the trigger slot's attributes on
+  its button to bind the native popover and expose the menu state. Supply a
+  label with no trigger slot to use the compact row actions button.
 
-      <.dropdown id="row-1-menu">
-        <:trigger>
-          <.icon_button icon="hero-ellipsis-horizontal" label={gettext("Actions")} />
-        </:trigger>
+      <.dropdown id="row-1-actions" label={gettext("Actions")}>
         <:item icon="hero-pencil-square-mini" phx-click="rename">Rename</:item>
         <:item separator />
         <:item icon="hero-trash-mini" danger phx-click="delete">Delete</:item>
@@ -172,7 +171,9 @@ defmodule SwitchboardWeb.OverlayComponents do
   attr :align, :string, default: "end", values: ~w(start end)
   attr :class, :any, default: nil
   attr :menu_class, :any, default: nil
-  slot :trigger, required: true
+  attr :label, :string, default: nil
+  attr :disabled, :boolean, default: false
+  slot :trigger
 
   # Item keys: icon, danger, separator, label (a non-interactive heading),
   # shortcut, navigate/patch/href/method for links, and any phx-* attribute
@@ -183,26 +184,29 @@ defmodule SwitchboardWeb.OverlayComponents do
     ~H"""
     <div
       id={@id}
-      class={["relative inline-flex", @class]}
-      phx-click-away={close_dropdown(@id)}
-      phx-window-keydown={close_dropdown(@id)}
-      phx-key="Escape"
+      class={["inline-flex", @class]}
+      phx-hook="Dropdown"
+      data-align={@align}
     >
-      <div
-        phx-click={toggle_dropdown(@id)}
-        aria-haspopup="menu"
-        aria-controls={"#{@id}-menu"}
-        class="inline-flex"
-      >
-        {render_slot(@trigger)}
-      </div>
+      <%= if @trigger == [] do %>
+        <.icon_button
+          icon="hero-ellipsis-horizontal-mini"
+          label={@label}
+          tooltip={false}
+          disabled={@disabled}
+          {dropdown_trigger(@id)}
+        />
+      <% else %>
+        {render_slot(@trigger, dropdown_trigger(@id))}
+      <% end %>
       <div
         id={"#{@id}-menu"}
         role="menu"
-        hidden
+        aria-labelledby={"#{@id}-trigger"}
+        popover="auto"
+        phx-mounted={JS.ignore_attributes(["style"])}
         class={[
-          "absolute top-full z-50 mt-1 min-w-48 origin-top rounded-lg border border-border bg-raised p-1 shadow-lg",
-          if(@align == "end", do: "right-0 origin-top-right", else: "left-0 origin-top-left"),
+          "ui-dropdown rounded-lg border border-border bg-raised p-1 text-left shadow-lg",
           @menu_class
         ]}
       >
@@ -216,7 +220,9 @@ defmodule SwitchboardWeb.OverlayComponents do
               </div>
             <% item[:navigate] || item[:patch] || item[:href] -> %>
               <.link
+                id={item[:id]}
                 role="menuitem"
+                tabindex="-1"
                 navigate={item[:navigate]}
                 patch={item[:patch]}
                 href={item[:href]}
@@ -232,6 +238,7 @@ defmodule SwitchboardWeb.OverlayComponents do
               <button
                 type="button"
                 role="menuitem"
+                tabindex="-1"
                 class={menu_item_class(item[:danger])}
                 {menu_item_attrs(item, @id)}
               >
@@ -261,7 +268,7 @@ defmodule SwitchboardWeb.OverlayComponents do
 
     click =
       case click do
-        %JS{} = js -> close_dropdown(js, id)
+        %JS{} = js -> close_dropdown(id) |> JS.concat(js)
         event when is_binary(event) -> close_dropdown(id) |> JS.push(event, value: values(attrs))
         nil -> close_dropdown(id)
       end
@@ -289,34 +296,18 @@ defmodule SwitchboardWeb.OverlayComponents do
     ]
   end
 
-  @doc false
-  def toggle_dropdown(js \\ %JS{}, id) do
-    js
-    |> JS.toggle(
-      to: "##{id}-menu",
-      time: 160,
-      in:
-        {"transition-[opacity,transform] duration-(--duration-fast) ease-(--ease-out)",
-         "opacity-0 scale-[0.97] -translate-y-0.5", "opacity-100 scale-100 translate-y-0"},
-      out:
-        {"transition-[opacity,transform] duration-(--duration-fast) ease-(--ease-in)",
-         "opacity-100 scale-100", "opacity-0 scale-[0.97]"}
-    )
-    |> JS.toggle_attribute({"data-open", ""}, to: "##{id}")
+  defp dropdown_trigger(id) do
+    [
+      id: "#{id}-trigger",
+      popovertarget: "#{id}-menu",
+      "aria-haspopup": "menu",
+      "aria-controls": "#{id}-menu",
+      "aria-expanded": "false",
+      "phx-mounted": JS.ignore_attributes(["aria-expanded"])
+    ]
   end
 
-  @doc false
-  def close_dropdown(js \\ %JS{}, id) do
-    js
-    |> JS.hide(
-      to: "##{id}-menu",
-      time: 120,
-      transition:
-        {"transition-[opacity,transform] duration-(--duration-fast) ease-(--ease-in)",
-         "opacity-100 scale-100", "opacity-0 scale-[0.97]"}
-    )
-    |> JS.remove_attribute("data-open", to: "##{id}")
-  end
+  defp close_dropdown(id), do: JS.dispatch("switchboard:dropdown-close", to: "##{id}")
 
   ## Tooltip
 

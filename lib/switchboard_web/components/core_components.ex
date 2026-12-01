@@ -83,7 +83,8 @@ defmodule SwitchboardWeb.CoreComponents do
   attr :for, :string, default: nil, doc: "render as a <label> for this input (e.g. a file input)"
 
   attr :rest, :global,
-    include: ~w(href navigate patch method download name value disabled form replace target rel)
+    include:
+      ~w(href navigate patch method download name value disabled form replace target rel popovertarget)
 
   slot :inner_block, required: true
 
@@ -162,7 +163,9 @@ defmodule SwitchboardWeb.CoreComponents do
   attr :tooltip_side, :string, default: "bottom", values: ~w(top bottom left right)
   attr :class, :any, default: nil
   attr :type, :string, default: "button"
-  attr :rest, :global, include: ~w(href navigate patch method disabled form name value)
+
+  attr :rest, :global,
+    include: ~w(href navigate patch method disabled form name value popovertarget)
 
   def icon_button(assigns) do
     {size_class, icon_class} = Map.fetch!(@icon_button_sizes, assigns.size)

@@ -1,7 +1,11 @@
 defmodule SwitchboardWeb.ConnectionsLiveTest do
-  use SwitchboardWeb.ConnCase, async: true
+  use SwitchboardWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
+  import Switchboard.UpstreamOAuthFixtures
+
+  alias Switchboard.Connections.Connection
+  alias Switchboard.{Repo, UpstreamStubs}
 
   setup %{conn: conn} do
     user = user_fixture(%{email: "ana@example.com"})
@@ -12,16 +16,102 @@ defmodule SwitchboardWeb.ConnectionsLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/connections")
   end
 
-  test "lists every system, with Forgejo already connected", %{conn: conn} do
+  test "each disconnected row shows one connect action and only offers configured alternatives",
+       %{
+         conn: conn
+       } do
+    enable_oauth([:argus, :outline, :rocketchat])
     {:ok, view, _} = live(conn, ~p"/connections")
     render_async(view, 2_000)
 
-    for system <- ~w(forgejo plane argus outline rocketchat),
-        do: assert(has_element?(view, "#connection-#{system}"))
+    assert_primary(view, "forgejo", "test-forgejo")
+    assert_primary(view, "plane", "link-plane")
+    assert_primary(view, "github", "connect-github")
 
-    assert has_element?(view, "#test-forgejo")
-    assert has_element?(view, "#link-plane")
-    refute has_element?(view, "#link-forgejo")
+    for system <- ~w(argus outline rocketchat) do
+      assert_primary(view, system, "connect-#{system}")
+
+      assert has_element?(
+               view,
+               "#actions-#{system}-menu > #link-#{system}[role=menuitem]:only-child"
+             )
+    end
+
+    for system <- ~w(forgejo plane github), do: refute(has_element?(view, "#actions-#{system}"))
+  end
+
+  test "linked rows keep testing visible and put secondary actions in the menu", %{
+    conn: conn,
+    user: user
+  } do
+    enable_oauth([:argus, :outline, :rocketchat])
+    UpstreamStubs.link_github(user)
+    user = user |> Ecto.Changeset.change(locale: "en") |> Repo.update!()
+
+    for {system, kind, status} <- [
+          {"plane", "personal", "ok"},
+          {"argus", "oauth", "ok"},
+          {"outline", "personal", "ok"},
+          {"rocketchat", "oauth", "needs_reconnect"}
+        ] do
+      Repo.insert!(%Connection{
+        user_id: user.id,
+        system: system,
+        kind: kind,
+        status: status,
+        secret: %{"token" => "demo"},
+        identity: %{"email" => "operator@example.test", "name" => "Example User"}
+      })
+    end
+
+    {:ok, view, _} = live(log_in_user(conn, user), ~p"/connections")
+    render_async(view, 2_000)
+
+    for system <- ~w(forgejo plane argus outline github) do
+      assert_primary(view, system, "test-#{system}")
+    end
+
+    assert_primary(view, "rocketchat", "reconnect-rocketchat")
+    refute has_element?(view, "#actions-rocketchat-menu #reconnect-rocketchat")
+    assert has_element?(view, "#actions-plane-menu #replace-plane", "Replace token")
+
+    assert has_element?(
+             view,
+             "#actions-argus-menu #reconnect-argus[href='/connections/argus/connect']"
+           )
+
+    assert has_element?(view, "#actions-argus-menu #replace-argus", "Use a token instead")
+    assert has_element?(view, "#actions-outline-menu #connect-outline", "Use OAuth instead")
+    assert has_element?(view, "#actions-outline-menu #replace-outline", "Replace token")
+
+    assert has_element?(
+             view,
+             "#actions-rocketchat-menu #replace-rocketchat",
+             "Use a token instead"
+           )
+
+    assert has_element?(view, "#actions-github-menu #reconnect-github[href='/auth/github']")
+    assert has_element?(view, "#connection-github #github-org-access")
+    assert has_element?(view, "#connection-owner-argus", "Belongs to operator@example.test")
+    refute has_element?(view, "#connection-owner-argus", "Example User")
+
+    for system <- ~w(plane argus outline rocketchat github) do
+      assert has_element?(
+               view,
+               "#actions-#{system}-trigger[aria-haspopup=menu][aria-expanded=false]"
+             )
+
+      selector =
+        "#actions-#{system}-menu #remove-#{system}[role=menuitem][data-confirm]:last-child"
+
+      assert has_element?(view, selector, "Disconnect")
+    end
+
+    refute has_element?(view, "#actions-forgejo")
+  end
+
+  defp assert_primary(view, system, action) do
+    assert has_element?(view, "#connection-#{system} #primary-#{system} > ##{action}:only-child")
   end
 
   test "Plane checks the pasted key and workspace before storing it", %{conn: conn, user: user} do
@@ -122,7 +212,8 @@ defmodule SwitchboardWeb.ConnectionsLiveTest do
              )
 
     render_async(view, 2_000)
-    assert has_element?(view, "#reconnect-github")
+    assert_primary(view, "github", "test-github")
+    assert has_element?(view, "#actions-github-menu #reconnect-github")
     assert has_element?(view, "#linked-cue-github")
     refute has_element?(view, "#connect-github")
   end
