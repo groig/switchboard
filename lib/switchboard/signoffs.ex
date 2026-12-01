@@ -1,0 +1,324 @@
+defmodule Switchboard.Signoffs do
+  @moduledoc "Freezes Plane scope and requests a single signature on the configured template."
+
+  import Ecto.Query
+
+  alias Switchboard.{Audit, Controls, DocuSeal, Plane, RateLimit, Repo, Scope, Upstreams}
+  alias Switchboard.Signoffs.{ScopeText, Signoff}
+  alias Switchboard.Tools.RequestSignoff
+
+  @request_action "signoff.requested"
+  @max_detail_length 5_000
+
+  def enabled?, do: DocuSeal.enabled?()
+
+  def preview(%Scope{} = scope, id) do
+    with {:ok, _settings} <- DocuSeal.settings(),
+         {:ok, preview, _cred, _item} <- load(scope, id) do
+      {:ok, preview}
+    end
+  end
+
+  @doc "Checks the web write controls and audits the confirmed form submission."
+  def request_from_web(%Scope{} = scope, args, expected_hash) do
+    result =
+      with :ok <- web_policy(scope) do
+        request(scope, args, expected_hash)
+      end
+
+    outcome = if match?({:ok, _, _}, result), do: "ok", else: "error"
+    Audit.log_web(scope, @request_action, %{task_id: args["id"]}, outcome: outcome)
+    result
+  end
+
+  @doc "Requests a signature or returns the pending version for the same scope."
+  def request(%Scope{user: user} = scope, %{"id" => id} = args, expected_hash \\ nil) do
+    with {:ok, settings} <- DocuSeal.settings(),
+         {:ok, signer} <- signer(args),
+         {:ok, preview, cred, item} <- load(scope, id),
+         true <- expected_hash in [nil, preview.hash] || {:error, :scope_changed},
+         {:ok, values} <- values(preview, args) do
+      case pending(preview.id, preview.hash) do
+        nil ->
+          with {:ok, role} <- docuseal(DocuSeal.signer_role(settings)),
+               {:ok, signoff, :new} <- reserve(user.id, signer, preview, item, settings) do
+            send_request(signoff, settings, role, signer, values, cred, item)
+          end
+
+        signoff ->
+          {:ok, signoff, :pending}
+      end
+    end
+  end
+
+  def list_own(%Scope{user: %{id: user_id}}) do
+    if enabled?() do
+      from(s in Signoff,
+        where: s.requested_by_id == ^user_id,
+        order_by: [desc: s.inserted_at, desc: s.id],
+        limit: 50
+      )
+      |> Repo.all()
+    else
+      []
+    end
+  end
+
+  defp web_policy(scope) do
+    cond do
+      not Controls.tool_enabled?(RequestSignoff.name()) ->
+        {:error, :disabled}
+
+      Controls.read_only?() ->
+        {:error, :read_only}
+
+      not enabled?() ->
+        {:error, :not_configured}
+
+      true ->
+        case RateLimit.take(
+               {scope.user.id, RequestSignoff.name()},
+               Controls.rate_limit(RequestSignoff)
+             ) do
+          :ok -> :ok
+          {:error, _} -> {:error, :rate_limited}
+        end
+    end
+  end
+
+  def task_id(id) when is_binary(id) do
+    id = id |> String.trim() |> String.upcase()
+    if Plane.identifier?(id), do: {:ok, id}, else: {:error, :invalid_task}
+  end
+
+  def task_id(_), do: {:error, :invalid_task}
+
+  defp load(scope, id) do
+    with {:ok, id} <- task_id(id),
+         {:ok, cred} <- plane(Upstreams.credential(scope, :plane)),
+         {:ok, %{"id" => item_id, "project" => project, "name" => title} = item}
+         when is_binary(item_id) and is_binary(project) and is_binary(title) <-
+           plane(Plane.fresh_item(cred, id)) do
+      text = ScopeText.canonical(item)
+
+      {:ok,
+       %{
+         id: id,
+         title: title,
+         url: Plane.browse_url(id),
+         text: text,
+         readable: ScopeText.readable(item),
+         hash: ScopeText.hash(text),
+         defaults: ScopeText.defaults(item)
+       }, cred, item}
+    else
+      {:ok, _} -> {:error, {:plane, :unexpected_response}}
+      error -> error
+    end
+  end
+
+  defp signer(args) do
+    email = trim(args["signer_email"])
+    name = trim(args["signer_name"])
+
+    if byte_size(email) <= 254 and email =~ ~r/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/u and
+         String.length(name) <= 200 and not String.contains?(name, ["\r", "\n"]) do
+      {:ok, %{email: email, name: if(name != "", do: name)}}
+    else
+      {:error, :invalid_signer}
+    end
+  end
+
+  defp values(preview, args) do
+    details =
+      Map.new(preview.defaults, fn {key, fallback} ->
+        value = trim(args[key])
+        {key, if(value == "", do: fallback, else: value)}
+      end)
+
+    if Enum.all?(details, fn {_key, text} -> String.length(text) <= @max_detail_length end) do
+      {:ok,
+       Map.merge(details, %{
+         "task_id" => preview.id,
+         "title" => preview.title,
+         "link" => preview.url,
+         "hash" => preview.hash
+       })}
+    else
+      {:error, :details_too_long}
+    end
+  end
+
+  defp trim(value) when is_binary(value), do: String.trim(value)
+  defp trim(_), do: ""
+
+  defp pending(task_id, hash) do
+    from(s in Signoff,
+      where: s.task_id == ^task_id and s.scope_hash == ^hash and s.status == "sent",
+      order_by: [desc: s.scope_version],
+      limit: 1
+    )
+    |> Repo.one()
+  end
+
+  defp reserve(user_id, signer, preview, item, settings) do
+    Repo.transact(fn ->
+      lock_task(preview.id)
+
+      case pending(preview.id, preview.hash) do
+        nil ->
+          version = next_version(preview.id)
+
+          signoff =
+            Repo.insert!(%Signoff{
+              task_id: preview.id,
+              task_project: task_project(preview.id),
+              plane_project_id: item["project"],
+              plane_item_id: item["id"],
+              task_url: preview.url,
+              requested_by_id: user_id,
+              signer_email: signer.email,
+              signer_name: signer.name,
+              scope_version: version,
+              document_version: version,
+              scope_hash: preview.hash,
+              scope_text: preview.text,
+              expires_at: DateTime.add(DateTime.utc_now(), settings.expiry_days, :day)
+            })
+
+          {:ok, {signoff, :new}}
+
+        signoff ->
+          {:ok, {signoff, :pending}}
+      end
+    end)
+    |> case do
+      {:ok, {signoff, state}} -> {:ok, signoff, state}
+      error -> error
+    end
+  end
+
+  # Share the same transaction lock when allocating versions to manually created submissions.
+  def lock_task(id),
+    do: Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["signoff:" <> id])
+
+  def next_version(id) do
+    query = from(s in Signoff, where: s.task_id == ^id)
+    (Repo.aggregate(query, :max, :scope_version) || 0) + 1
+  end
+
+  def task_project(id), do: id |> String.split("-", parts: 2) |> hd()
+
+  def external_id(%Signoff{id: id}), do: "switchboard-signoff:" <> id
+
+  # Reserve before sending email. A definite refusal releases the reservation. An uncertain
+  # response keeps it so a retry can't email another copy; reconciliation looks up external_id.
+  defp send_request(signoff, settings, role, signer, values, cred, item) do
+    values = Map.put(values, "version", Integer.to_string(signoff.scope_version))
+
+    case DocuSeal.create(settings, role, signer, values, external_id(signoff), signoff.expires_at) do
+      {:ok, id} ->
+        signoff = attach(signoff, id)
+        result = request_comment(signoff, cred, item)
+        {:ok, signoff, if(result == :ok, do: :sent, else: :comment_unconfirmed)}
+
+      {:error, reason} ->
+        if refused?(reason) do
+          Repo.delete_all(
+            from(s in Signoff, where: s.id == ^signoff.id and is_nil(s.submission_id))
+          )
+
+          docuseal({:error, reason})
+        else
+          {:ok, signoff, :send_unconfirmed}
+        end
+    end
+  end
+
+  defp refused?(reason)
+       when reason in [
+              :not_configured,
+              :unauthorized,
+              :forbidden,
+              :not_found,
+              :rate_limited,
+              :busy,
+              :circuit_open
+            ],
+       do: true
+
+  defp refused?({:status, status}) when status in [400, 405, 415, 422], do: true
+  defp refused?(_), do: false
+
+  def attach(signoff, submission_id) do
+    from(s in Signoff, where: s.id == ^signoff.id and is_nil(s.submission_id))
+    |> Repo.update_all(set: [submission_id: submission_id, updated_at: DateTime.utc_now()])
+
+    Repo.get!(Signoff, signoff.id)
+  end
+
+  def request_comment(%Signoff{} = signoff, cred, item) do
+    deliver_once(signoff, "request_comment", fn ->
+      who =
+        if signoff.signer_name,
+          do: "#{signoff.signer_name} <#{signoff.signer_email}>",
+          else: signoff.signer_email
+
+      Plane.comment(
+        cred,
+        item,
+        "Signature requested from #{who}, scope v#{signoff.scope_version}, hash #{signoff.scope_hash}."
+      )
+    end)
+  end
+
+  @doc false
+  def deliver_once(%Signoff{id: id}, key, fun) do
+    query = from(s in Signoff, where: s.id == ^id)
+
+    {n, _} =
+      from(s in query, where: is_nil(fragment("? ->> ?", s.deliveries, ^key)))
+      |> set_delivery(key, "sending")
+
+    if n == 1 do
+      case fun.() do
+        {:ok, _} ->
+          set_delivery(query, key, "sent")
+          :ok
+
+        {:skip, reason} ->
+          set_delivery(query, key, "skipped:#{reason}")
+          :ok
+
+        {:error, reason} ->
+          set_delivery(query, key, "failed:#{delivery_reason(reason)}")
+          {:error, reason}
+      end
+    else
+      :ok
+    end
+  end
+
+  defp set_delivery(query, key, value) do
+    from(s in query,
+      update: [
+        set: [
+          deliveries:
+            fragment("? || jsonb_build_object(?::text, ?::text)", s.deliveries, ^key, ^value)
+        ]
+      ]
+    )
+    |> Repo.update_all([])
+  end
+
+  defp delivery_reason(reason) when is_atom(reason), do: Atom.to_string(reason)
+  defp delivery_reason({:status, status}) when is_integer(status), do: "http_#{status}"
+  defp delivery_reason({:rate_limited, _}), do: "rate_limited"
+  defp delivery_reason(_), do: "unconfirmed"
+
+  defp plane({:error, reason}), do: {:error, {:plane, reason}}
+  defp plane(other), do: other
+
+  defp docuseal({:error, reason}), do: {:error, {:docuseal, reason}}
+  defp docuseal(other), do: other
+end

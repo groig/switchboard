@@ -32,6 +32,7 @@ defmodule Switchboard.Tools do
     # Writes (confirm first) and notifications.
     Switchboard.Tools.PlaneComment,
     Switchboard.Tools.PlaneSetState,
+    Switchboard.Tools.RequestSignoff,
     Switchboard.Tools.ErrorResolve,
     Switchboard.Tools.ErrorIgnore,
     Switchboard.Tools.DocsDraft,
@@ -61,7 +62,8 @@ defmodule Switchboard.Tools do
     read_only? = Controls.read_only?()
 
     Enum.filter(all(), fn mod ->
-      Controls.tool_enabled?(mod.name()) and (not read_only? or mod.annotations()[:read_only])
+      Controls.tool_enabled?(mod.name()) and (not read_only? or mod.annotations()[:read_only]) and
+        (not function_exported?(mod, :available?, 0) or mod.available?())
     end)
   end
 

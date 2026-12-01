@@ -60,5 +60,8 @@ defmodule Switchboard.Tool do
   """
   @callback aliases() :: %{String.t() => String.t()}
 
-  @optional_callbacks sensitive_args: 0, example: 0, aliases: 0
+  @doc "Whether a deployment-dependent tool should appear in discovery."
+  @callback available?() :: boolean()
+
+  @optional_callbacks sensitive_args: 0, example: 0, aliases: 0, available?: 0
 end

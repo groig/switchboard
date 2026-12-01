@@ -139,6 +139,7 @@ defmodule Switchboard.UpstreamStubs do
   defp route(%{host: "argus.test"} = conn), do: argus(conn, conn.request_path)
   defp route(%{host: "outline.test"} = conn), do: outline(conn, conn.request_path)
   defp route(%{host: "releases.test"} = conn), do: releases(conn)
+  defp route(%{host: "sign.example.test"} = conn), do: docuseal(conn)
   defp route(%{host: host} = conn) when host in @github_hosts, do: github(conn)
 
   # Plane: workspace "acme", two projects (one the user is a member of).
@@ -181,6 +182,8 @@ defmodule Switchboard.UpstreamStubs do
       "updated_at" => "2026-11-25T10:00:00Z"
     })
   end
+
+  defp plane(conn, @ws <> "/work-items/PROJ-123/"), do: Req.Test.json(conn, signoff_item())
 
   # DEMO-20 has screenshots; each asset id below answers differently (see plane_asset/2).
   defp plane(conn, @ws <> "/work-items/DEMO-20/") do
@@ -930,6 +933,9 @@ defmodule Switchboard.UpstreamStubs do
   defp plane_write(conn, @ws <> "/projects/p-demo/work-items/i-12/"),
     do: Req.Test.json(conn, %{"id" => "i-12", "state" => conn.private.json_body["state"]})
 
+  defp plane_write(conn, @ws <> "/projects/p-proj/work-items/i-123/comments/"),
+    do: conn |> put_status(201) |> Req.Test.json(%{"id" => "c-signoff"})
+
   # Argus writes.
   defp argus_write(conn, "/api/v1/projects/demo-api/issues/7/" <> action)
        when action in ["resolve", "ignore"],
@@ -1058,4 +1064,39 @@ defmodule Switchboard.UpstreamStubs do
       }
     ]
   end
+
+  def signoff_item do
+    %{
+      "id" => "i-123",
+      "project" => "p-proj",
+      "name" => "Export invoices",
+      "description_html" =>
+        "<p>Add CSV export.</p><h2>Acceptance criteria</h2><p>Include the invoice number.</p>" <>
+          "<h2>Out of scope</h2><p>PDF export</p><h2>Risks</h2><p>Large exports</p>",
+      "labels" => [%{"id" => "existing-label", "name" => "Existing label"}]
+    }
+  end
+
+  def docuseal_template do
+    %{
+      "id" => 42,
+      "submitters" => [%{"name" => "Requester", "uuid" => "requester-role"}],
+      "fields" =>
+        for name <-
+              ~w(task_id title summary criteria out_of_scope risks link hash version decision decision_comment) do
+          %{
+            "name" => name,
+            "submitter_uuid" => "requester-role",
+            "type" => "text",
+            "areas" => [%{"page" => 0}]
+          }
+        end
+    }
+  end
+
+  defp docuseal(%{method: "GET", request_path: "/api/templates/42"} = conn),
+    do: Req.Test.json(conn, docuseal_template())
+
+  defp docuseal(%{method: "POST", request_path: "/api/submissions"} = conn),
+    do: Req.Test.json(conn, [%{"id" => 19, "submission_id" => 801}])
 end

@@ -60,9 +60,21 @@ config :switchboard, Switchboard.Upstreams,
     route_budget: 100_000
   ],
   releases: [url: "http://releases.test", token: "releases-token"],
+  docuseal: [url: "http://sign.example.test"],
   # Generous limits so async tests never trip each other's breakers; guard tests set their own.
   guard: [max_concurrency: 1_000, acquire_timeout: 1_000, threshold: 1_000, cooldown: 1_000],
   req_options: [plug: {Req.Test, Switchboard.Upstreams}]
+
+config :switchboard, Switchboard.DocuSeal,
+  api_key: "docuseal-test-key",
+  template_id: 42,
+  webhook_header: "X-Signoff-Secret",
+  webhook_secret: "docuseal-hook-secret",
+  field_map:
+    Map.new(
+      ~w(task_id title summary criteria out_of_scope risks link hash version decision decision_comment),
+      &{&1, &1}
+    )
 
 config :switchboard, Switchboard.Forgejo,
   url: "http://forgejo.test",

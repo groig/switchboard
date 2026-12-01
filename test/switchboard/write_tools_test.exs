@@ -35,6 +35,8 @@ defmodule Switchboard.WriteToolsTest do
   @writes %{
     "plane_comment" => {%{"id" => "DEMO-12", "text" => "Ready for QA"}, :plane},
     "plane_set_state" => {%{"id" => "DEMO-12", "state" => "in review"}, :plane},
+    "request_signoff" =>
+      {%{"id" => "PROJ-123", "signer_email" => "requester@example.com"}, :plane},
     "error_resolve" => {%{"project" => "demo-api", "id" => "7"}, :argus},
     "error_ignore" => {%{"project" => "demo-api", "id" => "7"}, :argus},
     "docs_draft" => {%{"title" => "QA handoff", "text" => "## Steps"}, :outline},
@@ -105,6 +107,12 @@ defmodule Switchboard.WriteToolsTest do
              %{scope: scope, user: user} do
           stub()
           assert {:ok, _} = Tools.run(scope, unquote(tool), unquote(Macro.escape(args)))
+
+          if unquote(tool) == "request_signoff" do
+            assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _,
+                             _}
+          end
+
           assert_received {:upstream_write, host, _method, _path, creds, body}
 
           case unquote(system) do
