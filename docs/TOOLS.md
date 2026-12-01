@@ -63,7 +63,7 @@ audit row. In read-only mode a workflow still runs but offers no writes.
 | [`standup`](#workflow-standup) | `channel` (optional) | plane, forgejo, github | `send_message` | 10/min |
 | [`next`](#workflow-next) | none | plane, forgejo, github, argus, rocketchat, releases | nothing | 10/min |
 | [`inbox`](#workflow-inbox) | none | rocketchat, forgejo, github, plane | `send_message` | 10/min |
-| [`pickup`](#workflow-pickup) | `task` | plane, forgejo, github, outline, argus, releases | `plane_set_state`, `watch_task` | 10/min |
+| [`pickup`](#workflow-pickup) | `task` | plane, forgejo, github, outline, argus, releases | `request_signoff`, `plane_set_state`, `watch_task` | 10/min |
 | [`triage`](#workflow-triage) | `issue` | argus, forgejo, releases | `error_resolve`, `error_ignore` | 10/min |
 | [`handoff`](#workflow-handoff) | `task`, `channel` (optional) | plane, forgejo, github, releases | `send_message`, `plane_comment`, `plane_set_state` | 10/min |
 | [`help`](#workflow-help) | none |  | nothing | 10/min |
@@ -135,7 +135,7 @@ May propose (each after the user's OK): `send_message`.
 <a id="workflow-pickup"></a>
 ### pickup
 
-**Start working on a task.** Start working on a task: what's asked and what's unclear, where the change probably goes in the local code, a branch name, and an offer to move it to In Progress and watch it.
+**Start working on a task.** Start working on a task: what's asked and what's unclear, where the change probably goes in the local code, a branch name, and whether to move it to In Progress or watch it. When sign-offs are configured, start with scope approval and offer a signature request or In Progress as appropriate
 
 Arguments:
 
@@ -144,11 +144,12 @@ Arguments:
 Prefetches:
 
 - the Plane item with its description, comments, links and image list (`plane_get_item`)
+- the task's scope sign-off when sign-offs are configured
 - its pull requests, CI, releases and errors (`task_status`)
 - wiki pages matching its title (`docs_search`)
 - unresolved Argus issues that mention it
 
-May propose (each after the user's OK): `plane_set_state`, `watch_task`.
+May propose (each after the user's OK): `request_signoff`, `plane_set_state`, `watch_task`.
 
 - Claude Code: `/mcp__switchboard__pickup DEMO-12`
 - Any client: `workflow` with `{"args":{"task":"DEMO-12"},"name":"pickup"}`, or just say "Let's pick up DEMO-12"
@@ -1179,7 +1180,7 @@ Connect the missing ones at https://switchboard.example.com/start (or run the `h
 
 ## workflow
 
-**Team workflow.** Runs a team workflow: Switchboard fetches the facts with the user's own credentials and returns step-by-step instructions for you to follow. Use it when the user asks for one of these (in any words, e.g. "do my standup"), then follow the returned steps: standup [channel]: Draft my standup (yesterday, today, blockers) from Plane, Forgejo (and GitHub) and my local commits; optionally post it to a channel after I confirm.; next: What should I work on now? Ranks at most 5 things (reviews and failures that block others first, then due dates and priority), each with one line saying why.; inbox: Everything waiting for me in one place: DMs I need to answer, DMs waiting for a reply, mentions and threads, review requests, Plane items that changed and watches that fired, oldest first, with draft replies to approve.; pickup <task>: Start working on a task: what's asked and what's unclear, where the change probably goes in the local code, a branch name, and an offer to move it to In Progress and watch it.; triage <issue>: Why is this Argus error happening and what do we do? Reads the error, the release where it appeared and the commits that touched its stack frames, then explains and suggests a fix.; handoff <task> [channel]: Hand a task over to QA: drafts what changed, how to test it, the risks and where it's deployed; offers to post it, comment on the task and move it to QA, each after I confirm.; help: What can Switchboard do for me? Shows who you are, which accounts are linked or missing (with the link to fix them), the team commands and how to run them here, and three things to try next.. The workflow itself changes nothing; any write it suggests is proposed to the user and needs their OK first.
+**Team workflow.** Runs a team workflow: Switchboard fetches the facts with the user's own credentials and returns step-by-step instructions for you to follow. Use it when the user asks for one of these (in any words, e.g. "do my standup"), then follow the returned steps: standup [channel]: Draft my standup (yesterday, today, blockers) from Plane, Forgejo (and GitHub) and my local commits; optionally post it to a channel after I confirm.; next: What should I work on now? Ranks at most 5 things (reviews and failures that block others first, then due dates and priority), each with one line saying why.; inbox: Everything waiting for me in one place: DMs I need to answer, DMs waiting for a reply, mentions and threads, review requests, Plane items that changed and watches that fired, oldest first, with draft replies to approve.; pickup <task>: Start working on a task: what's asked and what's unclear, where the change probably goes in the local code, a branch name, and whether to move it to In Progress or watch it. When sign-offs are configured, start with scope approval and offer a signature request or In Progress as appropriate; triage <issue>: Why is this Argus error happening and what do we do? Reads the error, the release where it appeared and the commits that touched its stack frames, then explains and suggests a fix.; handoff <task> [channel]: Hand a task over to QA: drafts what changed, how to test it, the risks and where it's deployed; offers to post it, comment on the task and move it to QA, each after I confirm.; help: What can Switchboard do for me? Shows who you are, which accounts are linked or missing (with the link to fix them), the team commands and how to run them here, and three things to try next.. The workflow itself changes nothing; any write it suggests is proposed to the user and needs their OK first.
 
 - Connections: plane, forgejo, github, argus, outline, rocketchat
 - Annotations: `readOnlyHint: true`, `openWorldHint: true`

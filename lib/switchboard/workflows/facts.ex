@@ -47,9 +47,12 @@ defmodule Switchboard.Workflows.Facts do
   A tool's own output as a section, two heading levels down. Refused when an administrator
   switched the tool off; the tool's errors become the section's note.
   """
-  def tool(scope, mod, args) do
+  def tool(scope, mod, args), do: tool(mod, fn -> mod.call(scope, args) end)
+
+  @doc "Renders a tool's output from a custom call, applying the same kill switch."
+  def tool(mod, call) do
     if Controls.tool_enabled?(mod.name()) do
-      case mod.call(scope, args) do
+      case call.() do
         {:ok, md} when is_binary(md) -> {:ok, demote(md)}
         # Workflows are text (prompts): a tool's images stay out of them.
         {:ok, %{text: md}} -> {:ok, demote(md)}

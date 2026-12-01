@@ -258,8 +258,11 @@ defmodule Switchboard.Workflows do
 
   ## The text the agent gets
 
-  defp frame(mod, scope, context, %{steps: steps, facts: facts, notes: notes}) do
+  defp frame(mod, scope, context, %{steps: steps, facts: facts, notes: notes} = built) do
     user = scope.user
+    declared_writes = mod.writes()
+    proposed_writes = Map.get(built, :proposed_writes, declared_writes)
+    writes = Enum.filter(declared_writes, &(&1 in proposed_writes))
 
     who =
       if user.name in [nil, ""], do: "@#{user.username}", else: "#{user.name} (@#{user.username})"
@@ -292,7 +295,7 @@ defmodule Switchboard.Workflows do
 
          ## Rules
 
-         #{rules(mod, context)}
+         #{rules(declared_writes, writes, context)}
 
          ## Facts
 
@@ -304,24 +307,30 @@ defmodule Switchboard.Workflows do
     Switchboard.Markdown.cap(text, @max_text)
   end
 
-  defp rules(mod, context) do
+  defp rules(declared, proposed, context) do
+    available = Enum.filter(context.writes, &(&1 in proposed))
+
     writes =
       cond do
-        mod.writes() == [] ->
+        declared == [] ->
           "- This workflow proposes no writes. Don't call any write tool."
 
         context.read_only ->
           "- Switchboard is in read-only mode: write tools are unavailable. Don't offer any write; " <>
             "say so if the user asks for one."
 
-        context.writes == [] ->
+        proposed == [] ->
+          "- This run proposes no writes. Any separate write the user requests still needs their " <>
+            "explicit OK of the exact change."
+
+        available == [] ->
           "- The write tools this workflow would use are switched off right now. Don't offer any write."
 
         true ->
-          off = mod.writes() -- context.writes
+          off = proposed -- available
 
           "- **Never write anything on your own.** Switchboard wrote nothing; you may only *propose* " <>
-            "these writes: #{Enum.map_join(context.writes, ", ", &"`#{&1}`")}. For each one, show the " <>
+            "these writes: #{Enum.map_join(available, ", ", &"`#{&1}`")}. For each one, show the " <>
             "user the exact text or change and where it goes, then wait for their explicit OK of " <>
             "that exact write before calling the tool. Each write needs its own OK; approving one " <>
             "doesn't approve another, and editing the text means asking again." <>

@@ -20,7 +20,8 @@ defmodule Switchboard.Workflow do
 
   It returns `{:ok, %{steps: [...], facts: markdown, notes: [...]}}`: the numbered instructions for
   the agent, the prefetched facts (upstream text already wrapped as untrusted) and the notes for
-  systems that failed. `{:error, message}` is for a bad argument.
+  systems that failed. A result can include `:proposed_writes` to narrow `writes/0` for this run.
+  `{:error, message}` is for a bad argument.
   """
 
   alias Switchboard.Scope
@@ -35,7 +36,12 @@ defmodule Switchboard.Workflow do
           now: DateTime.t()
         }
 
-  @type built :: %{steps: [String.t()], facts: String.t(), notes: [String.t()]}
+  @type built :: %{
+          required(:steps) => [String.t()],
+          required(:facts) => String.t(),
+          required(:notes) => [String.t()],
+          optional(:proposed_writes) => [String.t()]
+        }
 
   @callback name() :: String.t()
   @callback title() :: String.t()

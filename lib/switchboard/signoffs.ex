@@ -82,6 +82,21 @@ defmodule Switchboard.Signoffs do
 
   def history(_task_id, _item), do: []
 
+  @doc "The requester, recorded sign-offs and current scope hash for a readable Plane item."
+  def task_details(task_id, item) do
+    %{
+      requester: Requester.from_item(item),
+      history: history(task_id, item),
+      scope_hash: item |> ScopeText.canonical() |> ScopeText.hash()
+    }
+  end
+
+  @doc "Whether a recorded signature covers the current scope."
+  def scope_freshness(%Signoff{signed_at: nil}, _hash), do: :unsigned
+  def scope_freshness(%Signoff{scope_hash: nil}, _hash), do: :unknown
+  def scope_freshness(%Signoff{scope_hash: hash}, hash), do: :current
+  def scope_freshness(%Signoff{}, _hash), do: :stale
+
   defp web_policy(scope) do
     cond do
       not Controls.tool_enabled?(RequestSignoff.name()) ->

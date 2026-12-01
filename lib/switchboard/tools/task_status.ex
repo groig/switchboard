@@ -6,7 +6,7 @@ defmodule Switchboard.Tools.TaskStatus do
   use Switchboard.Tools.Support
 
   alias Switchboard.{FanOut, Plane, Releases, Repos, Signoffs}
-  alias Switchboard.Signoffs.{Requester, ScopeText}
+  alias Switchboard.Signoffs.Requester
   alias Switchboard.Tools.{ForgejoRender, ReleaseRender}
 
   @max_prs 4
@@ -83,20 +83,29 @@ defmodule Switchboard.Tools.TaskStatus do
     if Plane.identifier?(id) do
       tracked? = Signoffs.tracked?(id)
 
-      results =
-        FanOut.run(
-          [
-            {:plane, :plane, fn -> plane(scope, id, tracked?) end},
-            {:prs, Repos.systems(scope), fn -> prs(scope, id) end},
-            {:releases, :releases, fn -> Releases.list(limit: 200) end}
-          ],
-          timeout: 9_000
-        )
-
-      {:ok, render(scope, id, results, tracked?) |> Markdown.cap()}
+      status(scope, id, fn -> plane(scope, id, tracked?) end, tracked? or Signoffs.enabled?())
     else
       {:error, "id must look like PROJECT-123"}
     end
+  end
+
+  @doc "Task status for a workflow that has already read Plane and presents sign-off separately."
+  def related(scope, id, plane_result) do
+    status(scope, id, fn -> plane_result end, false)
+  end
+
+  defp status(scope, id, read_plane, show_signoffs?) do
+    results =
+      FanOut.run(
+        [
+          {:plane, :plane, read_plane},
+          {:prs, Repos.systems(scope), fn -> prs(scope, id) end},
+          {:releases, :releases, fn -> Releases.list(limit: 200) end}
+        ],
+        timeout: 9_000
+      )
+
+    {:ok, render(scope, id, results, show_signoffs?) |> Markdown.cap()}
   end
 
   defp plane(scope, id, tracked?) do
@@ -166,9 +175,9 @@ defmodule Switchboard.Tools.TaskStatus do
     end
   end
 
-  defp render(scope, id, results, tracked?) do
+  defp render(scope, id, results, show_signoffs?) do
     {head, notes} = plane_section(id, results.plane)
-    signoffs = signoff_section(scope, id, results.plane, tracked?)
+    signoffs = signoff_section(scope, id, results.plane, show_signoffs?)
     {pr_md, pr_notes} = pr_section(results.prs)
     {prod_md, errors_md, rel_notes} = release_section(scope, id, results.releases)
 
@@ -202,20 +211,15 @@ defmodule Switchboard.Tools.TaskStatus do
 
   defp plane_section(id, {:error, reason}), do: {"## #{id}", [problem(:plane, reason)]}
 
-  defp signoff_section(scope, id, {:ok, item}, tracked?) do
-    if tracked? or Signoffs.enabled?() do
-      requester = Requester.from_item(item)
-      history = if tracked?, do: Signoffs.history(id, item), else: []
+  defp signoff_section(scope, id, {:ok, item}, true) do
+    %{requester: requester, history: history, scope_hash: hash} = Signoffs.task_details(id, item)
 
-      "\n### Sign-off\n\n" <>
-        requester_status(requester, id) <>
-        "\n\n" <> signoff_history(history, scope, id, item, requester) <> "\n"
-    else
-      ""
-    end
+    "\n### Sign-off\n\n" <>
+      requester_status(requester, id) <>
+      "\n\n" <> signoff_history(history, scope, id, hash, requester) <> "\n"
   end
 
-  defp signoff_section(_scope, _id, _plane_result, _tracked?), do: ""
+  defp signoff_section(_scope, _id, _plane_result, _show_signoffs?), do: ""
 
   defp requester_status(nil, _id), do: "No requester listed on the task."
   defp requester_status(:ambiguous, _id), do: "The task lists different requester emails."
@@ -225,11 +229,9 @@ defmodule Switchboard.Tools.TaskStatus do
       untrusted(Requester.format(requester), "plane", item: id)
   end
 
-  defp signoff_history([], _scope, _id, _item, _requester), do: "No sign-off requested."
+  defp signoff_history([], _scope, _id, _hash, _requester), do: "No sign-off requested."
 
-  defp signoff_history(history, scope, id, item, requester) do
-    hash = item |> ScopeText.canonical() |> ScopeText.hash()
-
+  defp signoff_history(history, scope, id, hash, requester) do
     rows =
       Enum.map(history, fn signoff ->
         [
@@ -249,7 +251,7 @@ defmodule Switchboard.Tools.TaskStatus do
     latest = Enum.find(history, & &1.signed_at)
 
     reminder =
-      if latest && freshness(latest, hash) == "Stale",
+      if latest && Signoffs.scope_freshness(latest, hash) == :stale,
         do: "\n\nScope changed after signing: request a new signature.",
         else: ""
 
@@ -277,10 +279,14 @@ defmodule Switchboard.Tools.TaskStatus do
   defp signoff_status(%{status: "expired"}), do: "Expired"
   defp signoff_status(%{status: "cancelled"}), do: "Cancelled"
 
-  defp freshness(%{signed_at: nil}, _hash), do: "–"
-  defp freshness(%{scope_hash: nil}, _hash), do: "Unknown"
-  defp freshness(%{scope_hash: hash}, hash), do: "Current"
-  defp freshness(_signoff, _hash), do: "Stale"
+  defp freshness(signoff, hash) do
+    case Signoffs.scope_freshness(signoff, hash) do
+      :unsigned -> "–"
+      :unknown -> "Unknown"
+      :current -> "Current"
+      :stale -> "Stale"
+    end
+  end
 
   defp pr_section({:ok, [], notes}), do: {"No pull request mentions it.", notes}
 

@@ -5,7 +5,7 @@ defmodule Switchboard.SignoffsTest do
   import Switchboard.OAuthFixtures
   import Switchboard.UpstreamStubs
 
-  alias Switchboard.{Audit, DocuSeal, Markdown, Scope, Signoffs, Tools}
+  alias Switchboard.{Audit, DocuSeal, Markdown, Scope, Signoffs, Tools, Workflows}
   alias Switchboard.Signoffs.{Deliver, Requester, ScopeText, Signoff}
 
   @args %{"id" => " proj-123 ", "signer_email" => "requester@example.com"}
@@ -222,7 +222,7 @@ defmodule Switchboard.SignoffsTest do
     refute_received {:upstream_write, _, _, _, _, _}
   end
 
-  test "disabled configuration hides the tool and refuses a direct call", %{scope: scope} do
+  test "disabled configuration hides the tool and leaves pickup unchanged", %{scope: scope} do
     config = Application.fetch_env!(:switchboard, DocuSeal)
     Application.delete_env(:switchboard, DocuSeal)
     on_exit(fn -> Application.put_env(:switchboard, DocuSeal, config) end)
@@ -230,6 +230,20 @@ defmodule Switchboard.SignoffsTest do
     refute Enum.any?(Tools.available(scope), &(&1.name() == "request_signoff"))
     assert {:error, message} = Tools.run(scope, "request_signoff", @args)
     assert message =~ "not configured"
+
+    stub_requester_task("<p>Solicitante: Example Requester &lt;ana@example.com&gt;</p>")
+    assert {:ok, pickup} = Workflows.run(scope, "pickup", %{"task" => "PROJ-123"})
+    assert pickup =~ "## What to do\n\n1. Summarize in a few lines what PROJ-123 asks for"
+    assert pickup =~ "\n4. Propose a branch name like `proj-123-<short-slug>`"
+
+    assert pickup =~
+             "\n5. Offer, as separate questions, to move PROJ-123 to its In Progress state"
+
+    assert pickup =~ "these writes: `plane_set_state`, `watch_task`."
+    assert pickup =~ "## Facts\n\n### The task"
+    refute pickup =~ "Sign-off"
+    refute pickup =~ "`request_signoff`"
+
     assert Repo.all(Signoff) == []
     refute_received {:upstream_write, _, _, _, _, _}
   end
