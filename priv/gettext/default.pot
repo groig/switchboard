@@ -11,7 +11,7 @@
 msgid ""
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:267
+#: lib/switchboard_web/live/clients_live.ex:281
 #, elixir-autogen, elixir-format
 msgid "%{count} day"
 msgid_plural "%{count} days"
@@ -200,7 +200,7 @@ msgstr ""
 msgid "Calls per person per minute"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:252
+#: lib/switchboard_web/live/clients_live.ex:266
 #: lib/switchboard_web/live/connections_live.ex:169
 #: lib/switchboard_web/live/watches_live.ex:125
 #, elixir-autogen, elixir-format
@@ -227,19 +227,19 @@ msgstr ""
 msgid "Check again"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:347
+#: lib/switchboard_web/live/clients_live.ex:361
 #, elixir-autogen, elixir-format
 msgid "Choose an expiry from the list."
 msgstr ""
 
 #: lib/switchboard_web/controllers/oauth_html/consent.html.heex:40
 #: lib/switchboard_web/live/admin/stats_live.ex:293
-#: lib/switchboard_web/live/clients_live.ex:100
+#: lib/switchboard_web/live/clients_live.ex:97
 #, elixir-autogen, elixir-format
 msgid "Client"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:283
+#: lib/switchboard_web/live/clients_live.ex:297
 #, elixir-autogen, elixir-format
 msgid "Client disconnected."
 msgstr ""
@@ -270,23 +270,18 @@ msgstr ""
 msgid "Connect %{client}?"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:153
-#, elixir-autogen, elixir-format
-msgid "Connect Claude Code or Codex with one of the commands above."
-msgstr ""
-
-#: lib/switchboard_web/live/clients_live.ex:90
+#: lib/switchboard_web/live/clients_live.ex:88
 #, elixir-autogen, elixir-format
 msgid "Connect an agent"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:116
+#: lib/switchboard_web/live/clients_live.ex:117
 #: lib/switchboard_web/live/connections_live.ex:393
 #, elixir-autogen, elixir-format
 msgid "Connected"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:98
+#: lib/switchboard_web/live/clients_live.ex:86
 #, elixir-autogen, elixir-format
 msgid "Connected clients"
 msgstr ""
@@ -318,7 +313,7 @@ msgstr ""
 msgid "Controls saved."
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:226
+#: lib/switchboard_web/live/clients_live.ex:240
 #: lib/switchboard_web/live/start_live.ex:592
 #: lib/switchboard_web/live/start_live.ex:607
 #: lib/switchboard_web/live/start_live.ex:783
@@ -326,14 +321,14 @@ msgstr ""
 msgid "Copied"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:225
+#: lib/switchboard_web/live/clients_live.ex:239
 #: lib/switchboard_web/live/start_live.ex:591
 #: lib/switchboard_web/live/start_live.ex:780
 #, elixir-autogen, elixir-format
 msgid "Copy"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:217
+#: lib/switchboard_web/live/clients_live.ex:231
 #, elixir-autogen, elixir-format
 msgid "Copy it now: Switchboard can't show it again."
 msgstr ""
@@ -363,7 +358,7 @@ msgstr ""
 msgid "Create a key in %{system}"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:253
+#: lib/switchboard_web/live/clients_live.ex:267
 #, elixir-autogen, elixir-format
 msgid "Create token"
 msgstr ""
@@ -408,7 +403,7 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:145
+#: lib/switchboard_web/live/clients_live.ex:150
 #, elixir-autogen, elixir-format
 msgid "Disconnect this client? It will have to sign in again."
 msgstr ""
@@ -424,7 +419,7 @@ msgstr ""
 msgid "Dismiss"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:231
+#: lib/switchboard_web/live/clients_live.ex:245
 #: lib/switchboard_web/live/start_live.ex:567
 #: lib/switchboard_web/live/watches_live.ex:152
 #, elixir-autogen, elixir-format
@@ -469,8 +464,8 @@ msgstr ""
 msgid "Everything that can call Switchboard as you. Revoke anything you don't recognise."
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:181
-#: lib/switchboard_web/live/clients_live.ex:247
+#: lib/switchboard_web/live/clients_live.ex:190
+#: lib/switchboard_web/live/clients_live.ex:261
 #, elixir-autogen, elixir-format
 msgid "Expires"
 msgstr ""
@@ -480,7 +475,7 @@ msgstr ""
 msgid "Fill in every field."
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:164
+#: lib/switchboard_web/live/clients_live.ex:169
 #, elixir-autogen, elixir-format
 msgid "For MCP clients without OAuth. Send it as an Authorization: Bearer header."
 msgstr ""
@@ -505,7 +500,7 @@ msgstr ""
 msgid "General"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:345
+#: lib/switchboard_web/live/clients_live.ex:359
 #, elixir-autogen, elixir-format
 msgid "Give the token a name."
 msgstr ""
@@ -551,8 +546,8 @@ msgstr ""
 msgid "Last sign-in"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:119
-#: lib/switchboard_web/live/clients_live.ex:188
+#: lib/switchboard_web/live/clients_live.ex:120
+#: lib/switchboard_web/live/clients_live.ex:197
 #, elixir-autogen, elixir-format
 msgid "Last used"
 msgstr ""
@@ -624,34 +619,34 @@ msgstr ""
 msgid "My activity"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:177
-#: lib/switchboard_web/live/clients_live.ex:239
+#: lib/switchboard_web/live/clients_live.ex:184
+#: lib/switchboard_web/live/clients_live.ex:253
 #, elixir-autogen, elixir-format
 msgid "Name"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:185
-#: lib/switchboard_web/live/clients_live.ex:269
+#: lib/switchboard_web/live/clients_live.ex:194
+#: lib/switchboard_web/live/clients_live.ex:283
 #, elixir-autogen, elixir-format
 msgid "Never"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:211
+#: lib/switchboard_web/live/clients_live.ex:225
 #, elixir-autogen, elixir-format
 msgid "New personal token"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:173
+#: lib/switchboard_web/live/clients_live.ex:178
 #, elixir-autogen, elixir-format
 msgid "New token"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:152
+#: lib/switchboard_web/live/clients_live.ex:157
 #, elixir-autogen, elixir-format
 msgid "No clients yet"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:204
+#: lib/switchboard_web/live/clients_live.ex:218
 #, elixir-autogen, elixir-format
 msgid "No personal tokens"
 msgstr ""
@@ -696,7 +691,7 @@ msgstr ""
 msgid "Person"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:162
+#: lib/switchboard_web/live/clients_live.ex:167
 #, elixir-autogen, elixir-format
 msgid "Personal tokens"
 msgstr ""
@@ -768,8 +763,8 @@ msgstr ""
 msgid "Returns to"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:147
-#: lib/switchboard_web/live/clients_live.ex:200
+#: lib/switchboard_web/live/clients_live.ex:152
+#: lib/switchboard_web/live/clients_live.ex:213
 #, elixir-autogen, elixir-format
 msgid "Revoke"
 msgstr ""
@@ -779,7 +774,7 @@ msgstr ""
 msgid "Revoke all"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:198
+#: lib/switchboard_web/live/clients_live.ex:211
 #, elixir-autogen, elixir-format
 msgid "Revoke this token? Clients using it stop working at once."
 msgstr ""
@@ -958,7 +953,7 @@ msgstr ""
 msgid "Toggle sidebar"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:312
+#: lib/switchboard_web/live/clients_live.ex:326
 #, elixir-autogen, elixir-format
 msgid "Token revoked."
 msgstr ""
@@ -994,6 +989,7 @@ msgstr ""
 
 #: lib/switchboard_web/live/admin/onboarding_live.ex:142
 #: lib/switchboard_web/live/clients_live.ex:102
+#: lib/switchboard_web/live/clients_live.ex:126
 #, elixir-autogen, elixir-format
 msgid "Unnamed client"
 msgstr ""
@@ -1033,7 +1029,7 @@ msgstr ""
 msgid "Web"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:346
+#: lib/switchboard_web/live/clients_live.ex:360
 #, elixir-autogen, elixir-format
 msgid "You have too many tokens. Revoke one first."
 msgstr ""
@@ -1068,7 +1064,7 @@ msgstr ""
 msgid "default %{n}"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:240
+#: lib/switchboard_web/live/clients_live.ex:254
 #, elixir-autogen, elixir-format
 msgid "e.g. Zed on my laptop"
 msgstr ""
@@ -1889,7 +1885,7 @@ msgstr ""
 msgid "pull requests, checks and Actions logs of repositories on GitHub"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:104
+#: lib/switchboard_web/live/clients_live.ex:106
 #, elixir-autogen, elixir-format
 msgid "%{count} connection"
 msgid_plural "%{count} connections"
@@ -1993,7 +1989,7 @@ msgstr ""
 msgid "Days"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:131
+#: lib/switchboard_web/live/clients_live.ex:135
 #, elixir-autogen, elixir-format
 msgid "Disconnect the older connection of this client? The most recently used one stays."
 msgid_plural "Disconnect the %{count} older connections of this client? The most recently used one stays."
@@ -2098,14 +2094,14 @@ msgstr ""
 msgid "Releases feed"
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:138
+#: lib/switchboard_web/live/clients_live.ex:142
 #, elixir-autogen, elixir-format
 msgid "Remove %{count} older"
 msgid_plural "Remove %{count} older"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/switchboard_web/live/clients_live.ex:297
+#: lib/switchboard_web/live/clients_live.ex:311
 #, elixir-autogen, elixir-format
 msgid "Removed %{count} older connection."
 msgid_plural "Removed %{count} older connections."
@@ -2140,11 +2136,6 @@ msgstr ""
 #: lib/switchboard_web/live/admin/stats_live.ex:302
 #, elixir-autogen, elixir-format
 msgid "Systems touched"
-msgstr ""
-
-#: lib/switchboard_web/live/clients_live.ex:111
-#, elixir-autogen, elixir-format
-msgid "The client registered itself again on each sign-in. Only the most recently used connection is likely still in use."
 msgstr ""
 
 #: lib/switchboard_web/live/admin/stats_live.ex:334
@@ -2604,7 +2595,7 @@ msgstr ""
 msgid "Couldn’t load this section."
 msgstr ""
 
-#: lib/switchboard_web/live/clients_live.ex:253
+#: lib/switchboard_web/live/clients_live.ex:267
 #, elixir-autogen, elixir-format
 msgid "Creating…"
 msgstr ""
@@ -2663,7 +2654,6 @@ msgid "Retrying…"
 msgstr ""
 
 #: lib/switchboard_web/live/admin/people_live.ex:134
-#: lib/switchboard_web/live/clients_live.ex:196
 #, elixir-autogen, elixir-format
 msgid "Revoking…"
 msgstr ""
@@ -2866,4 +2856,20 @@ msgstr ""
 #: lib/switchboard_web/live/start_live.ex:235
 #, elixir-autogen, elixir-format
 msgid "You have no active watches. Ask your agent, “Tell me when CI finishes.”"
+msgstr ""
+
+#: lib/switchboard_web/live/clients_live.ex:126
+#: lib/switchboard_web/live/clients_live.ex:203
+#, elixir-autogen, elixir-format
+msgid "Actions for %{name}"
+msgstr ""
+
+#: lib/switchboard_web/live/clients_live.ex:109
+#, elixir-autogen, elixir-format
+msgid "Repeated sign-ins"
+msgstr ""
+
+#: lib/switchboard_web/live/clients_live.ex:158
+#, elixir-autogen, elixir-format
+msgid "Use the setup commands to connect Claude Code or Codex."
 msgstr ""

@@ -81,50 +81,54 @@ defmodule SwitchboardWeb.ClientsLive do
         }
       />
 
-      <div class="mb-5">
-        <.link
-          id="connect-help"
-          navigate={~p"/start"}
-          class="text-sm font-medium text-accent-fg hover:underline"
-        >
-          {gettext("Connect an agent")}
-        </.link>
-      </div>
+      <section id="grants" class="mb-10">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 class="text-md font-semibold text-fg">{gettext("Connected clients")}</h2>
+          <.button id="connect-help" size="sm" navigate={~p"/start"}>
+            {gettext("Connect an agent")}
+          </.button>
+        </div>
 
-      <.loading_rows :if={@feed.loading} id="clients-loading" />
-      <.load_error :if={@feed.failed} id="clients-error" />
-
-      <section :if={@feed.ok?} id="grants" class="mb-10">
-        <h2 class="mb-3 text-md font-semibold text-fg">{gettext("Connected clients")}</h2>
-        <.table id="grants-table" rows={@streams.grant_groups} row_item={&elem(&1, 1)}>
-          <:col :let={group} label={gettext("Client")}>
-            <div class="flex items-center gap-2">
-              <span class="font-medium text-fg">{group.name || gettext("Unnamed client")}</span>
-              <.badge :if={length(group.grants) > 1} id={"grant-count-#{group_dom_id(group.key)}"}>
-                {ngettext("%{count} connection", "%{count} connections", length(group.grants))}
-              </.badge>
+        <.loading_rows :if={@feed.loading} id="clients-loading" />
+        <.load_error :if={@feed.failed} id="clients-error" />
+        <.table :if={@feed.ok?} id="grants-table" rows={@streams.grant_groups} row_item={&elem(&1, 1)}>
+          <:col
+            :let={group}
+            label={gettext("Client")}
+            class="w-full min-w-28 max-w-0 py-2 whitespace-normal"
+          >
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="font-medium wrap-anywhere text-fg">
+                {group.name || gettext("Unnamed client")}
+              </span>
+              <%= if length(group.grants) > 1 do %>
+                <.badge id={"grant-count-#{group_dom_id(group.key)}"}>
+                  {ngettext("%{count} connection", "%{count} connections", length(group.grants))}
+                </.badge>
+                <span id={"grant-hint-#{group_dom_id(group.key)}"} class="text-xs text-fg-muted">
+                  {gettext("Repeated sign-ins")}
+                </span>
+              <% end %>
             </div>
-            <div class="max-w-sm truncate font-mono text-2xs text-fg-subtle">
+            <div class="truncate font-mono text-2xs text-fg-subtle" title={group.latest.client_id}>
               {group.latest.client_id}
             </div>
-            <p :if={length(group.grants) > 1} class="mt-1 text-xs text-fg-subtle">
-              {gettext(
-                "The client registered itself again on each sign-in. Only the most recently used connection is likely still in use."
-              )}
-            </p>
           </:col>
-          <:col :let={group} label={gettext("Connected")}>
+          <:col :let={group} label={gettext("Connected")} class="sm:min-w-28 lg:min-w-32">
             <.relative_time at={group.latest.inserted_at} scope={@current_scope} />
           </:col>
-          <:col :let={group} label={gettext("Last used")}>
+          <:col :let={group} label={gettext("Last used")} class="sm:min-w-28 lg:min-w-32">
             <.relative_time at={group.latest.last_used_at} scope={@current_scope} />
           </:col>
           <:action :let={group}>
-            <div class="flex justify-end gap-2">
-              <.button
+            <.dropdown
+              id={"grant-actions-#{group_dom_id(group.key)}"}
+              label={gettext("Actions for %{name}", name: group.name || gettext("Unnamed client"))}
+            >
+              <:item
                 :if={length(group.grants) > 1}
                 id={"remove-stale-#{group_dom_id(group.key)}"}
-                size="sm"
+                icon="hero-clock-mini"
                 phx-click="remove_stale"
                 phx-value-key={group.key}
                 data-confirm={
@@ -136,28 +140,29 @@ defmodule SwitchboardWeb.ClientsLive do
                 }
               >
                 {ngettext("Remove %{count} older", "Remove %{count} older", length(group.grants) - 1)}
-              </.button>
-              <.button
+              </:item>
+              <:item
                 id={"revoke-group-#{group_dom_id(group.key)}"}
-                size="sm"
+                icon="hero-trash-mini"
+                danger
                 phx-click="revoke_group"
                 phx-value-key={group.key}
                 data-confirm={gettext("Disconnect this client? It will have to sign in again.")}
               >
                 {gettext("Revoke")}
-              </.button>
-            </div>
+              </:item>
+            </.dropdown>
           </:action>
           <:empty>
             <.empty_state icon="hero-cpu-chip" title={gettext("No clients yet")}>
-              {gettext("Connect Claude Code or Codex with one of the commands above.")}
+              {gettext("Use the setup commands to connect Claude Code or Codex.")}
             </.empty_state>
           </:empty>
         </.table>
       </section>
 
       <section id="personal-tokens">
-        <div class="mb-3 flex items-end justify-between gap-4">
+        <div class="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div>
             <h2 class="text-md font-semibold text-fg">{gettext("Personal tokens")}</h2>
             <p class="text-sm text-fg-muted">
@@ -174,31 +179,40 @@ defmodule SwitchboardWeb.ClientsLive do
           </.button>
         </div>
         <.table :if={@feed.ok?} id="tokens-table" rows={@streams.tokens} row_item={&elem(&1, 1)}>
-          <:col :let={token} label={gettext("Name")}>
-            <div class="font-medium text-fg">{token.name}</div>
+          <:col
+            :let={token}
+            label={gettext("Name")}
+            class="w-full min-w-28 max-w-0 py-2 whitespace-normal"
+          >
+            <div class="font-medium wrap-anywhere text-fg">{token.name}</div>
             <div class="font-mono text-2xs text-fg-subtle">{token.hint}…</div>
           </:col>
-          <:col :let={token} label={gettext("Expires")}>
+          <:col :let={token} label={gettext("Expires")} class="sm:min-w-28 lg:min-w-32">
             <%= if token.expires_at do %>
               {Format.date(token.expires_at, @current_scope)}
             <% else %>
               <span class="text-fg-subtle">{gettext("Never")}</span>
             <% end %>
           </:col>
-          <:col :let={token} label={gettext("Last used")}>
+          <:col :let={token} label={gettext("Last used")} class="sm:min-w-28 lg:min-w-32">
             <.relative_time at={token.last_used_at} scope={@current_scope} />
           </:col>
           <:action :let={token}>
-            <.button
-              id={"revoke-token-#{token.id}"}
-              size="sm"
-              phx-click="revoke_token"
-              phx-disable-with={gettext("Revoking…")}
-              phx-value-id={token.id}
-              data-confirm={gettext("Revoke this token? Clients using it stop working at once.")}
+            <.dropdown
+              id={"token-actions-#{token.id}"}
+              label={gettext("Actions for %{name}", name: token.name)}
             >
-              {gettext("Revoke")}
-            </.button>
+              <:item
+                id={"revoke-token-#{token.id}"}
+                icon="hero-trash-mini"
+                danger
+                phx-click="revoke_token"
+                phx-value-id={token.id}
+                data-confirm={gettext("Revoke this token? Clients using it stop working at once.")}
+              >
+                {gettext("Revoke")}
+              </:item>
+            </.dropdown>
           </:action>
           <:empty>
             <.empty_state icon="hero-key" title={gettext("No personal tokens")} />

@@ -19,10 +19,20 @@ defmodule SwitchboardWeb.ClientsLiveTest do
 
     {:ok, view, _} = live(conn, ~p"/clients")
     render_async(view)
+    assert has_element?(view, "#grants #connect-help[href='/start'].ui-btn")
     assert has_element?(view, "#grant-group-#{id}")
+
+    assert has_element?(
+             view,
+             "#grant-actions-#{id}-trigger[aria-haspopup=menu][aria-expanded=false]"
+           )
+
     refute has_element?(view, "#remove-stale-#{id}")
 
-    view |> element("#revoke-group-#{id}") |> render_click()
+    view
+    |> element("#grant-actions-#{id}-menu #revoke-group-#{id}[role=menuitem][data-confirm]")
+    |> render_click()
+
     render_async(view)
     refute has_element?(view, "#grant-group-#{id}")
     assert {:error, :invalid_token} = OAuth.verify_access_token(access)
@@ -45,10 +55,18 @@ defmodule SwitchboardWeb.ClientsLiveTest do
     render_async(view)
     assert view |> element("#grant-count-#{id}") |> render() =~ ~r/2 (connections|conexiones)/
 
-    view |> element("#remove-stale-#{id}") |> render_click()
+    assert has_element?(view, "#grant-hint-#{id}")
+
+    view
+    |> element("#grant-actions-#{id}-menu #remove-stale-#{id}[role=menuitem][data-confirm]")
+    |> render_click()
+
     render_async(view)
     assert has_element?(view, "#grant-group-#{id}")
     refute has_element?(view, "#grant-count-#{id}")
+    refute has_element?(view, "#grant-hint-#{id}")
+    refute has_element?(view, "#remove-stale-#{id}")
+    assert has_element?(view, "#grant-actions-#{id}-menu #revoke-group-#{id}")
     assert [%{id: kept}] = OAuth.list_grants(user)
     assert kept == latest.id
 
@@ -77,7 +95,16 @@ defmodule SwitchboardWeb.ClientsLiveTest do
 
     render_async(view)
     [record] = PersonalTokens.list(Scope.for_user(user))
-    view |> element("#revoke-token-#{record.id}") |> render_click()
+
+    assert has_element?(
+             view,
+             "#tokens-table #token-actions-#{record.id}-trigger[aria-haspopup=menu]"
+           )
+
+    view
+    |> element("#token-actions-#{record.id}-menu #revoke-token-#{record.id}[data-confirm]")
+    |> render_click()
+
     assert {:error, :invalid_token} = PersonalTokens.verify(token)
   end
 end
