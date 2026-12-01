@@ -4,7 +4,7 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
   import Phoenix.LiveViewTest
   import Switchboard.UpstreamStubs
 
-  alias Switchboard.{Audit, Controls, DocuSeal, Repo, Scope}
+  alias Switchboard.{Audit, Controls, DocuSeal, Markdown, Repo, Scope}
   alias Switchboard.Signoffs.{ScopeText, Signoff}
 
   defp task_path, do: ~p"/signoffs/new?task=PROJ-123"
@@ -21,10 +21,24 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     end
   end
 
-  test "the request page presents scope, sends edited details and lists only the user's sign-offs",
+  test "the request page prefills the requester, sends edited details and lists the user's sign-offs",
        %{conn: conn, user: user} do
     conn = log_in_user(conn, user)
     other = user_fixture()
+
+    item =
+      Map.update!(
+        signoff_item(),
+        "description_html",
+        &("<p>Solicitante: Ana Pérez &lt;ana@example.com&gt;</p>" <> &1)
+      )
+
+    stub(%{
+      "plane.test" => fn
+        %{method: "GET"} = conn -> Req.Test.json(conn, item)
+        %{method: "POST"} = conn -> Req.Test.json(conn, %{"id" => "c-signoff"})
+      end
+    })
 
     theirs =
       Repo.insert!(%Signoff{
@@ -46,7 +60,7 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     assert has_element?(
              view,
              "#signoff-hash",
-             signoff_item() |> ScopeText.canonical() |> ScopeText.hash()
+             item |> ScopeText.canonical() |> ScopeText.hash()
            )
 
     assert has_element?(
@@ -55,10 +69,9 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
              "Add CSV export."
            )
 
-    assert has_element?(
-             view,
-             "#signoff-request-form input[name='signoff[signer_email]']:not([value])"
-           )
+    assert has_element?(view, "#signoff_signer_email[value='ana@example.com']")
+    assert has_element?(view, "#signoff_signer_name[value='Ana Pérez']")
+    assert has_element?(view, "#signoff-requester-source", "from the task's Solicitante line")
 
     assert {:ok, list, _} =
              view
@@ -80,12 +93,37 @@ defmodule SwitchboardWeb.SignoffsLiveTest do
     assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _,
                      %{"submitters" => [signer]}}
 
+    assert signer["email"] == "requester@example.com"
+    assert signer["name"] == "Requester"
+
+    assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
+    assert Markdown.html_to_text(comment) =~ "signer differs from the task's Solicitante"
+
     fields = Map.new(signer["fields"], &{&1["name"], &1["default_value"]})
     assert fields["summary"] == "Export invoice rows."
     assert fields["criteria"] == "Include one row per invoice."
 
     assert [%{action: "signoff.requested", args: %{"task_id" => "PROJ-123"}}] =
              Audit.list(%{user_id: user.id, action: "signoff.requested"})
+  end
+
+  test "the request page shows the line to add when the task has no requester", %{
+    conn: conn,
+    user: user
+  } do
+    assert {:ok, view, _} = live(log_in_user(conn, user), task_path())
+    render_async(view)
+
+    assert has_element?(view, "#signoff_signer_email:not([value])")
+    assert has_element?(view, "#signoff_signer_name:not([value])")
+
+    assert has_element?(
+             view,
+             "#signoff-requester-hint",
+             "Solicitante: Ana Pérez <ana@example.com>"
+           )
+
+    refute has_element?(view, "#signoff-requester-source")
   end
 
   test "a scope edit during review refreshes the preview without sending", %{

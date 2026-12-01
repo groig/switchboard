@@ -11,18 +11,22 @@ defmodule Switchboard.Tools.RequestSignoff do
 
   @impl true
   def description do
-    "Emails one explicitly chosen signer through DocuSeal and comments on the Plane item as you. " <>
+    "Emails one signer through DocuSeal and comments on the Plane item as you. By default, " <>
+      "use task_status to find the signer on the task's Solicitante or Requester line. " <>
       "Show the user the exact task, signer and document details and get their explicit OK " <>
-      "(confirm first). The document links the task and includes the hash and version of its " <>
-      "current title and description. Unspecified document details come from the task."
+      "(confirm first). You can pass signer_email to choose a different signer or when the task " <>
+      "has no clear requester. A different signer is flagged in the result and the Plane comment. " <>
+      "The document links the task and includes the hash and version of its current title and " <>
+      "description. Unspecified document details come from the task."
   end
 
   @impl true
   def input_schema do
     properties = %{
       "id" => "Plane work item identifier, e.g. PROJ-123.",
-      "signer_email" => "Email address explicitly supplied for the sole signer.",
-      "signer_name" => "Optional name of the signer.",
+      "signer_email" => "Email of the sole signer. Defaults to the task's requester.",
+      "signer_name" =>
+        "Name of the signer. Defaults to the task requester's name when signer_email is omitted.",
       "summary" => "Optional document summary.",
       "criteria" => "Optional acceptance criteria.",
       "out_of_scope" => "Optional exclusions.",
@@ -35,7 +39,7 @@ defmodule Switchboard.Tools.RequestSignoff do
         Map.new(properties, fn {key, description} ->
           {key, %{"type" => "string", "description" => description}}
         end),
-      "required" => ["id", "signer_email"]
+      "required" => ["id"]
     }
   end
 
@@ -57,7 +61,7 @@ defmodule Switchboard.Tools.RequestSignoff do
   @impl true
   def example do
     %{
-      args: %{"id" => "PROJ-123", "signer_email" => "requester@example.com"},
+      args: %{"id" => "PROJ-123"},
       output:
         "Requested a signature for PROJ-123, scope v1, SHA-256 " <>
           "`4d8e50a0eac657fa1fc04748d8e560262c6e7b4816bd4d1c448622a588a1612a`."
@@ -92,6 +96,11 @@ defmodule Switchboard.Tools.RequestSignoff do
               []
           end
 
+        notes =
+          if signoff.signer_source == :override,
+            do: ["The signer differs from the task's Solicitante." | notes],
+            else: notes
+
         {:ok, with_notes(text, notes)}
 
       {:error, reason} ->
@@ -104,6 +113,15 @@ defmodule Switchboard.Tools.RequestSignoff do
 
   defp message(:invalid_signer),
     do: "Enter a valid signer email and, optionally, a name up to 200 characters."
+
+  defp message(:missing_requester),
+    do:
+      "The task has no requester. Add `Solicitante: Nombre <correo>` to the task or pass `signer_email`."
+
+  defp message(:ambiguous_requester),
+    do:
+      "The task lists different requester emails. Use one `Solicitante: Nombre <correo>` line " <>
+        "on the task or pass `signer_email`."
 
   defp message(:details_too_long),
     do: "Document details must be at most 5,000 characters per field."

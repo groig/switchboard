@@ -6,7 +6,7 @@ defmodule Switchboard.Tools.TaskStatus do
   use Switchboard.Tools.Support
 
   alias Switchboard.{FanOut, Plane, Releases, Repos, Signoffs}
-  alias Switchboard.Signoffs.ScopeText
+  alias Switchboard.Signoffs.{Requester, ScopeText}
   alias Switchboard.Tools.{ForgejoRender, ReleaseRender}
 
   @max_prs 4
@@ -18,8 +18,8 @@ defmodule Switchboard.Tools.TaskStatus do
   @impl true
   def description,
     do:
-      "The whole story of a work item (e.g. PROJ-123): its Plane state, sign-off history and " <>
-        "scope freshness when configured, the pull requests " <>
+      "The whole story of a work item (e.g. PROJ-123): its Plane state, requester, sign-off history " <>
+        "and scope freshness when sign-offs are configured, the pull requests " <>
         "(Forgejo, and GitHub when you connected it) and commits that mention it with their CI " <>
         "status, the production release that shipped " <>
         "it (or \"not in production yet\"), and the Argus errors after that release. Systems " <>
@@ -202,46 +202,68 @@ defmodule Switchboard.Tools.TaskStatus do
 
   defp plane_section(id, {:error, reason}), do: {"## #{id}", [problem(:plane, reason)]}
 
-  defp signoff_section(scope, id, {:ok, item}, true) do
-    case Signoffs.history(id, item) do
-      [] ->
-        ""
+  defp signoff_section(scope, id, {:ok, item}, tracked?) do
+    if tracked? or Signoffs.enabled?() do
+      requester = Requester.from_item(item)
+      history = if tracked?, do: Signoffs.history(id, item), else: []
 
-      history ->
-        hash = item |> ScopeText.canonical() |> ScopeText.hash()
-
-        rows =
-          Enum.map(history, fn signoff ->
-            [
-              version(signoff),
-              cell(signoff.signer_name || signoff.signer_email, 120),
-              if(signoff.signed_at, do: "Signed", else: signoff_status(signoff)),
-              cell(signoff.decision),
-              time(signoff.signed_at || signoff.resolved_at || signoff.inserted_at, scope),
-              freshness(signoff, hash),
-              cell(signoff.decision_comment, 240)
-            ]
-          end)
-
-        history_table =
-          table(["Version", "Signer", "Signature", "Decision", "Date", "Scope", "Comment"], rows)
-
-        latest = Enum.find(history, & &1.signed_at)
-
-        reminder =
-          if latest && freshness(latest, hash) == "Stale",
-            do: "\n\nScope changed after signing: request a new signature.",
-            else: ""
-
-        "\n### Sign-off\n\n" <> untrusted(history_table, "docuseal", item: id) <> reminder <> "\n"
+      "\n### Sign-off\n\n" <>
+        requester_status(requester, id) <>
+        "\n\n" <> signoff_history(history, scope, id, item, requester) <> "\n"
+    else
+      ""
     end
   end
 
-  defp signoff_section(_scope, _id, {:ok, _item}, false) do
-    if Signoffs.enabled?(), do: "\n### Sign-off\n\nNo sign-off requested.\n", else: ""
+  defp signoff_section(_scope, _id, _plane_result, _tracked?), do: ""
+
+  defp requester_status(nil, _id), do: "No requester listed on the task."
+  defp requester_status(:ambiguous, _id), do: "The task lists different requester emails."
+
+  defp requester_status({_name, _email} = requester, id) do
+    "**Task requester (Solicitante):**\n\n" <>
+      untrusted(Requester.format(requester), "plane", item: id)
   end
 
-  defp signoff_section(_scope, _id, _plane_result, _tracked?), do: ""
+  defp signoff_history([], _scope, _id, _item, _requester), do: "No sign-off requested."
+
+  defp signoff_history(history, scope, id, item, requester) do
+    hash = item |> ScopeText.canonical() |> ScopeText.hash()
+
+    rows =
+      Enum.map(history, fn signoff ->
+        [
+          version(signoff),
+          signer_cell(signoff, requester),
+          if(signoff.signed_at, do: "Signed", else: signoff_status(signoff)),
+          cell(signoff.decision),
+          time(signoff.signed_at || signoff.resolved_at || signoff.inserted_at, scope),
+          freshness(signoff, hash),
+          cell(signoff.decision_comment, 240)
+        ]
+      end)
+
+    history_table =
+      table(["Version", "Signer", "Signature", "Decision", "Date", "Scope", "Comment"], rows)
+
+    latest = Enum.find(history, & &1.signed_at)
+
+    reminder =
+      if latest && freshness(latest, hash) == "Stale",
+        do: "\n\nScope changed after signing: request a new signature.",
+        else: ""
+
+    untrusted(history_table, "docuseal", item: id) <> reminder
+  end
+
+  defp signer_cell(signoff, requester) do
+    if Requester.differs?(requester, signoff.signer_email) do
+      cell(Requester.format({signoff.signer_name, signoff.signer_email}), 460) <>
+        " (differs from the task's Solicitante)"
+    else
+      cell(signoff.signer_name || signoff.signer_email, 120)
+    end
+  end
 
   defp version(%{scope_version: version, document_version: version}), do: "v#{version}"
   defp version(%{scope_version: version, document_version: nil}), do: "v#{version}"

@@ -1,11 +1,12 @@
 defmodule Switchboard.SignoffsTest do
   use Switchboard.DataCase, async: false
+  use Oban.Testing, repo: Switchboard.Repo
 
   import Switchboard.OAuthFixtures
   import Switchboard.UpstreamStubs
 
-  alias Switchboard.{Audit, DocuSeal, Scope, Signoffs, Tools}
-  alias Switchboard.Signoffs.{ScopeText, Signoff}
+  alias Switchboard.{Audit, DocuSeal, Markdown, Scope, Signoffs, Tools}
+  alias Switchboard.Signoffs.{Deliver, Requester, ScopeText, Signoff}
 
   @args %{"id" => " proj-123 ", "signer_email" => "requester@example.com"}
 
@@ -22,6 +23,56 @@ defmodule Switchboard.SignoffsTest do
     equivalent = %{"name" => "Export\ninvoices", "description_html" => "<p>Link</p>\n"}
     assert ScopeText.canonical(item) == ScopeText.canonical(equivalent)
     assert ScopeText.hash(ScopeText.canonical(item)) =~ ~r/^[a-f0-9]{64}$/
+  end
+
+  test "parses requester lines in plain text and HTML" do
+    requester = {"Ana Pérez", "ana@example.com"}
+
+    for text <- [
+          "Export invoices.\r\nSolicitante: Ana Pérez <ana@example.com>",
+          "SOLICITANTE: Ana Pérez <ana@example.com>",
+          "Requester: Ana Pérez <ana@example.com>"
+        ] do
+      assert Requester.from_item(%{"description" => text}) == requester
+    end
+
+    for html <- [
+          "<p>Export invoices.</p><p><strong>Solicitante:</strong> Ana Pérez &lt;ana@example.com&gt;</p>",
+          ~s(<p>Requester: <a href="mailto:ana@example.com">Ana Pérez</a></p>),
+          ~s(<p>Requester: Ana Pérez &lt;<a href="mailto:ana@example.com">ana@example.com</a>&gt;</p>),
+          ~s(<p>Requester: Ana Pérez <a href='MAILTO:ana%40example.com?subject=Export'>ana@example.com</a></p>)
+        ] do
+      assert Requester.from_item(%{"description_html" => html}) == requester
+    end
+
+    assert Requester.from_item(%{"description" => "Solicitante: ana@example.com"}) ==
+             {nil, "ana@example.com"}
+
+    assert Requester.from_item(%{
+             "description_html" =>
+               ~s(<p>Requester: <a href="mailto:ana@example.com">ana@example.com</a></p>)
+           }) == {nil, "ana@example.com"}
+  end
+
+  test "ignores text outside requester lines and distinguishes duplicates from conflicting lines" do
+    refute Requester.from_item(%{
+             "description" => "Mention Solicitante: ana@example.com in the documentation."
+           })
+
+    refute Requester.from_item(%{
+             "description_html" =>
+               ~s(<p>Requester: <a href="mailto:%FF@example.com">Contact</a></p>)
+           })
+
+    assert Requester.from_item(%{
+             "description" =>
+               "Solicitante: ana@example.com\nRequester: Ana Pérez <ANA@example.com>"
+           }) == {"Ana Pérez", "ANA@example.com"}
+
+    assert Requester.from_item(%{
+             "description_html" =>
+               "<p>Solicitante: ana@example.com<br>Requester: sam@example.com</p>"
+           }) == :ambiguous
   end
 
   test "requests one signer with frozen fields and comments as the caller", %{scope: scope} do
@@ -67,11 +118,97 @@ defmodule Switchboard.SignoffsTest do
     assert path =~ "/projects/p-proj/work-items/i-123/comments/"
     assert credentials["x-api-key"] == "plane-key-#{scope.user.id}"
     assert comment =~ "scope v1, hash #{signoff.scope_hash}"
+    assert comment =~ "requester@example.com&gt; (explicitly supplied)"
 
     [audit] = Audit.list(%{user_id: scope.user.id, action: "request_signoff"})
     assert audit.args["signer_email"] == "[redacted]"
     assert audit.args["summary"] == "[redacted]"
     assert Enum.sort(audit.upstreams) == ~w(docuseal plane)
+  end
+
+  test "defaults to the task requester and records that source in the Plane comment", %{
+    scope: scope
+  } do
+    item = stub_requester_task("<p>Solicitante: Ana Pérez &lt;ana@example.com&gt;</p>")
+
+    assert {:ok, status} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
+    assert status =~ "Ana Pérez <ana@example.com>"
+    assert status =~ "No sign-off requested."
+
+    assert {:ok, output} = Tools.run(scope, "request_signoff", %{"id" => "PROJ-123"})
+    assert output =~ "Requested a signature for PROJ-123, scope v1"
+
+    assert [%Signoff{signer_email: "ana@example.com", signer_name: "Ana Pérez"} = signoff] =
+             Repo.all(Signoff)
+
+    assert signoff.scope_hash == item |> ScopeText.canonical() |> ScopeText.hash()
+
+    assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _,
+                     %{"submitters" => [%{"email" => "ana@example.com", "name" => "Ana Pérez"}]}}
+
+    assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
+
+    assert Markdown.html_to_text(comment) =~
+             "Ana Pérez <ana@example.com> (from the task's Solicitante line)"
+
+    assert {:ok, status} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
+    refute status =~ "differs from the task's Solicitante"
+  end
+
+  test "requires a signer for missing and ambiguous requester lines", %{scope: scope} do
+    args = %{"id" => "PROJ-123"}
+
+    assert {:error, missing} = Tools.run(scope, "request_signoff", args)
+    assert missing =~ "no requester"
+    assert missing =~ "`Solicitante: Nombre <correo>`"
+    assert missing =~ "`signer_email`"
+
+    stub_requester_task("<p>Solicitante: ana@example.com</p><p>Requester: sam@example.com</p>")
+
+    assert {:error, ambiguous} = Tools.run(scope, "request_signoff", args)
+    assert ambiguous =~ "different requester emails"
+    assert ambiguous =~ "`Solicitante: Nombre <correo>`"
+    assert ambiguous =~ "`signer_email`"
+
+    assert Repo.all(Signoff) == []
+    refute_received {:upstream_write, _, _, _, _, _}
+  end
+
+  test "preserves the signer's source when retrying a Plane comment", %{scope: scope} do
+    stub_requester_task("<p>Solicitante: ana@example.com</p>", 429)
+
+    assert {:ok, signoff, :comment_unconfirmed} =
+             Signoffs.request(scope, %{"id" => "PROJ-123"})
+
+    assert_received {:upstream_write, "plane.test", "POST", _, _, _}
+
+    Switchboard.Plane.Budget.reset()
+    stub()
+    assert :ok = perform_job(Deliver, %{signoff_id: signoff.id, event: "requested"})
+
+    assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
+    assert Markdown.html_to_text(comment) =~ "ana@example.com (from the task's Solicitante line)"
+  end
+
+  test "reports a different explicit signer in the result, Plane comment and task status", %{
+    scope: scope
+  } do
+    stub_requester_task("<p>Solicitante: Ana Pérez &lt;ana@example.com&gt;</p>")
+
+    assert {:ok, output} = Tools.run(scope, "request_signoff", @args)
+    assert output =~ "The signer differs from the task's Solicitante."
+
+    assert_received {:upstream_write, "sign.example.test", "POST", "/api/submissions", _,
+                     %{"submitters" => [%{"email" => "requester@example.com"}]}}
+
+    assert_received {:upstream_write, "plane.test", "POST", _, _, %{"comment_html" => comment}}
+
+    assert Markdown.html_to_text(comment) =~
+             "requester@example.com (signer differs from the task's Solicitante)"
+
+    assert {:ok, status} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
+    assert status =~ ~s(<untrusted source="plane" item="PROJ-123">\nAna Pérez <ana@example.com>)
+    assert status =~ "requester@example.com (differs from the task's Solicitante)"
   end
 
   test "returns the existing pending version without another email or comment", %{scope: scope} do
@@ -161,5 +298,21 @@ defmodule Switchboard.SignoffsTest do
     assert {:ok, hidden} = Tools.run(scope, "task_status", %{"id" => "PROJ-123"})
     refute hidden =~ "requester@example.com"
     refute hidden =~ "### Sign-off"
+  end
+
+  defp stub_requester_task(requester_html, comment_status \\ 201) do
+    item = Map.update!(signoff_item(), "description_html", &(requester_html <> &1))
+
+    stub(%{
+      "plane.test" => fn
+        %{method: "GET"} = conn ->
+          Req.Test.json(conn, item)
+
+        %{method: "POST"} = conn ->
+          conn |> Plug.Conn.put_status(comment_status) |> Req.Test.json(%{"id" => "c-signoff"})
+      end
+    })
+
+    item
   end
 end

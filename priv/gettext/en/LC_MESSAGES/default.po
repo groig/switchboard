@@ -1229,7 +1229,7 @@ msgstr ""
 msgid "Cancel this watch? No notice will be sent."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:302
+#: lib/switchboard_web/live/signoffs_live.ex:332
 #: lib/switchboard_web/live/watches_live.ex:128
 #, elixir-autogen, elixir-format
 msgid "Cancelled"
@@ -1250,7 +1250,7 @@ msgstr ""
 msgid "Errors it introduced:"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:301
+#: lib/switchboard_web/live/signoffs_live.ex:331
 #: lib/switchboard_web/live/watches_live.ex:134
 #, elixir-autogen, elixir-format
 msgid "Expired"
@@ -1330,7 +1330,7 @@ msgstr ""
 msgid "Released"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:161
+#: lib/switchboard_web/live/signoffs_live.ex:172
 #: lib/switchboard_web/live/watches_live.ex:64
 #, elixir-autogen, elixir-format
 msgid "Status"
@@ -1351,7 +1351,7 @@ msgstr ""
 msgid "Stopped: no access"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:150
+#: lib/switchboard_web/live/signoffs_live.ex:161
 #: lib/switchboard_web/live/watches_live.ex:105
 #, elixir-autogen, elixir-format
 msgid "Task"
@@ -2275,125 +2275,125 @@ msgstr ""
 msgid "%{task}, scope v%{version}. %{message}\n%{url}"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:310
+#: lib/switchboard_web/live/signoffs_live.ex:340
 #, elixir-autogen, elixir-format
 msgid "A signature is already pending for scope v%{version}."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:267
+#: lib/switchboard_web/live/signoffs_live.ex:297
 #, elixir-autogen, elixir-format
 msgid "Acceptance criteria"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:145
+#: lib/switchboard_web/live/signoffs_live.ex:156
 #, elixir-autogen, elixir-format
 msgid "An administrator can enable DocuSeal for this Switchboard."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:240
-#: lib/switchboard_web/live/signoffs_live.ex:339
+#: lib/switchboard_web/live/signoffs_live.ex:251
+#: lib/switchboard_web/live/signoffs_live.ex:369
 #, elixir-autogen, elixir-format
 msgid "An administrator has paused new sign-off requests."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:297
+#: lib/switchboard_web/live/signoffs_live.ex:327
 #, elixir-autogen, elixir-format
 msgid "Approved"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:295
+#: lib/switchboard_web/live/signoffs_live.ex:325
 #, elixir-autogen, elixir-format
 msgid "Awaiting send confirmation"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:298
+#: lib/switchboard_web/live/signoffs_live.ex:328
 #, elixir-autogen, elixir-format
 msgid "Changes requested"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:299
+#: lib/switchboard_web/live/signoffs_live.ex:329
 #, elixir-autogen, elixir-format
 msgid "Declined"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:352
+#: lib/switchboard_web/live/signoffs_live.ex:382
 #, elixir-autogen, elixir-format
 msgid "DocuSeal could not confirm the request."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:271
+#: lib/switchboard_web/live/signoffs_live.ex:301
 #, elixir-autogen, elixir-format
 msgid "DocuSeal emails the signer. Switchboard posts a comment on the task as you."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:330
+#: lib/switchboard_web/live/signoffs_live.ex:360
 #, elixir-autogen, elixir-format
 msgid "Enter a Plane task ID, such as PROJ-123."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:331
+#: lib/switchboard_web/live/signoffs_live.ex:361
 #, elixir-autogen, elixir-format
 msgid "Enter a valid signer email and name."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:231
+#: lib/switchboard_web/live/signoffs_live.ex:242
 #, elixir-autogen, elixir-format
 msgid "Exact text used for the hash"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:344
+#: lib/switchboard_web/live/signoffs_live.ex:374
 #, elixir-autogen, elixir-format
 msgid "Link your Plane account to read the task."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:189
+#: lib/switchboard_web/live/signoffs_live.ex:200
 #, elixir-autogen, elixir-format
 msgid "Load task"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:209
+#: lib/switchboard_web/live/signoffs_live.ex:220
 #, elixir-autogen, elixir-format
 msgid "Loading task scope…"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:26
-#: lib/switchboard_web/live/signoffs_live.ex:122
+#: lib/switchboard_web/live/signoffs_live.ex:28
+#: lib/switchboard_web/live/signoffs_live.ex:133
 #, elixir-autogen, elixir-format
 msgid "My sign-offs"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:170
+#: lib/switchboard_web/live/signoffs_live.ex:181
 #, elixir-autogen, elixir-format
 msgid "No sign-offs yet"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:296
+#: lib/switchboard_web/live/signoffs_live.ex:326
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:204
+#: lib/switchboard_web/live/signoffs_live.ex:215
 #, elixir-autogen, elixir-format
 msgid "Plane connection"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:183
+#: lib/switchboard_web/live/signoffs_live.ex:194
 #, elixir-autogen, elixir-format
 msgid "Plane task"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:300
+#: lib/switchboard_web/live/signoffs_live.ex:330
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:35
-#: lib/switchboard_web/live/signoffs_live.ex:133
+#: lib/switchboard_web/live/signoffs_live.ex:37
+#: lib/switchboard_web/live/signoffs_live.ex:144
 #, elixir-autogen, elixir-format
 msgid "Request a sign-off"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:164
+#: lib/switchboard_web/live/signoffs_live.ex:175
 #, elixir-autogen, elixir-format
 msgid "Requested"
 msgstr ""
@@ -2403,32 +2403,32 @@ msgstr ""
 msgid "Requested a scope sign-off"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:325
+#: lib/switchboard_web/live/signoffs_live.ex:355
 #, elixir-autogen, elixir-format
 msgid "Requested a signature for scope v%{version}."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:320
+#: lib/switchboard_web/live/signoffs_live.ex:350
 #, elixir-autogen, elixir-format
 msgid "Requested a signature for scope v%{version}. The Plane comment is unconfirmed."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:224
+#: lib/switchboard_web/live/signoffs_live.ex:235
 #, elixir-autogen, elixir-format
 msgid "Scope SHA-256"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:155
+#: lib/switchboard_web/live/signoffs_live.ex:166
 #, elixir-autogen, elixir-format
 msgid "Scope version"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:284
+#: lib/switchboard_web/live/signoffs_live.ex:314
 #, elixir-autogen, elixir-format
 msgid "Send signature request"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:282
+#: lib/switchboard_web/live/signoffs_live.ex:312
 #, elixir-autogen, elixir-format
 msgid "Sending…"
 msgstr ""
@@ -2438,48 +2438,48 @@ msgstr ""
 msgid "Sign-offs"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:143
-#: lib/switchboard_web/live/signoffs_live.ex:341
+#: lib/switchboard_web/live/signoffs_live.ex:154
+#: lib/switchboard_web/live/signoffs_live.ex:371
 #, elixir-autogen, elixir-format
 msgid "Sign-offs are unavailable"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:238
+#: lib/switchboard_web/live/signoffs_live.ex:249
 #, elixir-autogen, elixir-format
 msgid "Signature request"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:158
+#: lib/switchboard_web/live/signoffs_live.ex:169
 #, elixir-autogen, elixir-format
 msgid "Signer"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:246
+#: lib/switchboard_web/live/signoffs_live.ex:276
 #, elixir-autogen, elixir-format
 msgid "Signer email"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:254
+#: lib/switchboard_web/live/signoffs_live.ex:284
 #, elixir-autogen, elixir-format
 msgid "Signer name (optional)"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:261
+#: lib/switchboard_web/live/signoffs_live.ex:291
 #, elixir-autogen, elixir-format
 msgid "Summary"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:314
+#: lib/switchboard_web/live/signoffs_live.ex:344
 #, elixir-autogen, elixir-format
 msgid "Switchboard is checking whether DocuSeal sent the request for scope v%{version}."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:214
+#: lib/switchboard_web/live/signoffs_live.ex:225
 #, elixir-autogen, elixir-format
 msgid "Task scope"
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:350
+#: lib/switchboard_web/live/signoffs_live.ex:380
 #, elixir-autogen, elixir-format
 msgid "The DocuSeal template is missing a required field or signer role."
 msgstr ""
@@ -2509,27 +2509,42 @@ msgstr ""
 msgid "The signer requested changes to the scope."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:347
+#: lib/switchboard_web/live/signoffs_live.ex:377
 #, elixir-autogen, elixir-format
 msgid "The task could not be found with your Plane account."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:328
+#: lib/switchboard_web/live/signoffs_live.ex:358
 #, elixir-autogen, elixir-format
 msgid "The task scope changed. Review it before sending again."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:355
+#: lib/switchboard_web/live/signoffs_live.ex:385
 #, elixir-autogen, elixir-format
 msgid "The task scope could not be loaded. Try again shortly."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:336
+#: lib/switchboard_web/live/signoffs_live.ex:366
 #, elixir-autogen, elixir-format
 msgid "Too many requests. Try again shortly."
 msgstr ""
 
-#: lib/switchboard_web/live/signoffs_live.ex:334
+#: lib/switchboard_web/live/signoffs_live.ex:364
 #, elixir-autogen, elixir-format
 msgid "Use up to 5,000 characters per document field."
+msgstr ""
+
+#: lib/switchboard_web/live/signoffs_live.ex:268
+#, elixir-autogen, elixir-format
+msgid "Add a line to the task description like %{line}."
+msgstr ""
+
+#: lib/switchboard_web/live/signoffs_live.ex:257
+#, elixir-autogen, elixir-format
+msgid "Signer details from the task's Solicitante line."
+msgstr ""
+
+#: lib/switchboard_web/live/signoffs_live.ex:261
+#, elixir-autogen, elixir-format
+msgid "The task lists different requester emails. Keep one line like %{line}."
 msgstr ""

@@ -4,7 +4,7 @@ defmodule Switchboard.Signoffs do
   import Ecto.Query
 
   alias Switchboard.{Audit, Controls, DocuSeal, Plane, RateLimit, Repo, Scope, Upstreams}
-  alias Switchboard.Signoffs.{Deliver, ScopeText, Signoff}
+  alias Switchboard.Signoffs.{Deliver, Requester, ScopeText, Signoff}
   alias Switchboard.Tools.RequestSignoff
 
   @request_action "signoff.requested"
@@ -34,9 +34,10 @@ defmodule Switchboard.Signoffs do
   @doc "Requests a signature or returns the pending version for the same scope."
   def request(%Scope{user: user} = scope, %{"id" => id} = args, expected_hash \\ nil) do
     with {:ok, settings} <- DocuSeal.settings(),
-         {:ok, signer} <- signer(args),
+         {:ok, supplied_signer} <- supplied_signer(args, expected_hash),
          {:ok, preview, cred, item} <- load(scope, id),
          true <- expected_hash in [nil, preview.hash] || {:error, :scope_changed},
+         {:ok, signer} <- select_signer(supplied_signer, args, preview.requester, expected_hash),
          {:ok, values} <- values(preview, args) do
       case pending(preview.id, preview.hash) do
         nil ->
@@ -126,7 +127,8 @@ defmodule Switchboard.Signoffs do
          text: text,
          readable: ScopeText.readable(item),
          hash: ScopeText.hash(text),
-         defaults: ScopeText.defaults(item)
+         defaults: ScopeText.defaults(item),
+         requester: Requester.from_item(item)
        }, cred, item}
     else
       {:ok, _} -> {:error, {:plane, :unexpected_response}}
@@ -134,9 +136,37 @@ defmodule Switchboard.Signoffs do
     end
   end
 
-  defp signer(args) do
-    email = trim(args["signer_email"])
-    name = trim(args["signer_name"])
+  defp supplied_signer(%{"signer_email" => email} = args, _expected_hash),
+    do: signer(email, args["signer_name"])
+
+  defp supplied_signer(_args, nil), do: {:ok, nil}
+  defp supplied_signer(_args, _expected_hash), do: {:error, :invalid_signer}
+
+  defp select_signer(nil, args, {name, email}, _expected_hash) do
+    with {:ok, signer} <- signer(email, Map.get(args, "signer_name", name)) do
+      {:ok, Map.put(signer, :source, :task)}
+    end
+  end
+
+  defp select_signer(nil, _args, nil, _expected_hash), do: {:error, :missing_requester}
+
+  defp select_signer(nil, _args, :ambiguous, _expected_hash),
+    do: {:error, :ambiguous_requester}
+
+  defp select_signer(signer, _args, requester, expected_hash) do
+    source =
+      cond do
+        Requester.differs?(requester, signer.email) -> :override
+        is_tuple(requester) and not is_nil(expected_hash) -> :task
+        true -> :explicit
+      end
+
+    {:ok, Map.put(signer, :source, source)}
+  end
+
+  defp signer(email, name) do
+    email = trim(email)
+    name = trim(name)
 
     if byte_size(email) <= 254 and email =~ ~r/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/u and
          String.length(name) <= 200 and not String.contains?(name, ["\r", "\n"]) do
@@ -195,6 +225,7 @@ defmodule Switchboard.Signoffs do
               requested_by_id: user_id,
               signer_email: signer.email,
               signer_name: signer.name,
+              signer_source: signer.source,
               scope_version: version,
               document_version: version,
               scope_hash: preview.hash,
@@ -287,15 +318,20 @@ defmodule Switchboard.Signoffs do
 
   def request_comment(%Signoff{} = signoff, cred, item) do
     deliver_once(signoff, "request_comment", fn ->
-      who =
-        if signoff.signer_name,
-          do: "#{signoff.signer_name} <#{signoff.signer_email}>",
-          else: signoff.signer_email
+      who = Requester.format({signoff.signer_name, signoff.signer_email})
+
+      source =
+        case signoff.signer_source do
+          :task -> " (from the task's Solicitante line)"
+          :override -> " (signer differs from the task's Solicitante)"
+          :explicit -> " (explicitly supplied)"
+          nil -> ""
+        end
 
       Plane.comment(
         cred,
         item,
-        "Signature requested from #{who}, scope v#{signoff.scope_version}, hash #{signoff.scope_hash}."
+        "Signature requested from #{who}#{source}, scope v#{signoff.scope_version}, hash #{signoff.scope_hash}."
       )
     end)
   end

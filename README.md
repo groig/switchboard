@@ -138,8 +138,14 @@ proxy rules already let it through.
 ### DocuSeal sign-off pilot (optional)
 
 `request_signoff` and `/signoffs/new?task=PROJ-123` email a single signer about a Plane task.
+Add a line such as `Solicitante: Ana Pérez <ana@example.com>` to the task description to set the
+default signer. The label also accepts `Requester:`, and the value can be a bare email or a
+`mailto:` link. When different requester emails are listed, choose a signer explicitly.
+The web form prefills the requester and lets you edit both fields. In the tool, pass `signer_email`
+to choose a different signer. The Plane request comment records how the signer was chosen.
 The PDF names the task, its scope version and the SHA-256 of the frozen title and description.
-`task_status` compares each completed signature to the current Plane scope and shows the decision history.
+`task_status` shows the current requester, flags signers with a different email and compares each
+completed signature to the current Plane scope.
 
 | Variable | Value |
 |---|---|

@@ -5,6 +5,8 @@ defmodule SwitchboardWeb.SignoffsLive do
   alias Switchboard.{Controls, Signoffs}
   alias SwitchboardWeb.Format
 
+  @requester_line "Solicitante: Ana Pérez <ana@example.com>"
+
   @impl true
   def mount(_params, _session, socket) do
     enabled? = Signoffs.enabled?()
@@ -68,10 +70,19 @@ defmodule SwitchboardWeb.SignoffsLive do
         {:ok, {:ok, preview}},
         %{assigns: %{live_action: :new, preview: :loading}} = socket
       ) do
+    defaults = Map.take(preview.defaults, ["summary", "criteria"])
+
+    defaults =
+      case preview.requester do
+        {name, email} -> Map.merge(defaults, %{"signer_name" => name, "signer_email" => email})
+        _ -> defaults
+      end
+
     {:noreply,
      socket
      |> assign(:preview, preview)
-     |> assign(:form, to_form(Map.take(preview.defaults, ["summary", "criteria"]), as: :signoff))}
+     |> assign(:requester_line, @requester_line)
+     |> assign(:form, to_form(defaults, as: :signoff))}
   end
 
   def handle_async(:preview, {:ok, {:error, reason}}, %{assigns: %{preview: :loading}} = socket),
@@ -240,6 +251,25 @@ defmodule SwitchboardWeb.SignoffsLive do
                 {gettext("An administrator has paused new sign-off requests.")}
               </p>
               <.form for={@form} id="signoff-request-form" phx-submit="request" class="space-y-4">
+                <%= case @preview.requester do %>
+                  <% {_name, _email} -> %>
+                    <p id="signoff-requester-source" class="text-sm text-fg-muted">
+                      {gettext("Signer details from the task's Solicitante line.")}
+                    </p>
+                  <% :ambiguous -> %>
+                    <p id="signoff-requester-hint" class="text-sm text-fg-muted">
+                      {gettext(
+                        "The task lists different requester emails. Keep one line like %{line}.",
+                        line: @requester_line
+                      )}
+                    </p>
+                  <% nil -> %>
+                    <p id="signoff-requester-hint" class="text-sm text-fg-muted">
+                      {gettext("Add a line to the task description like %{line}.",
+                        line: @requester_line
+                      )}
+                    </p>
+                <% end %>
                 <.input
                   field={@form[:signer_email]}
                   type="email"

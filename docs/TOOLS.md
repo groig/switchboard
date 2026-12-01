@@ -971,7 +971,7 @@ Example call: `{"query":"DEMO-12","state":"all"}`
 
 ## request_signoff
 
-**Request a signature on task scope.** Emails one explicitly chosen signer through DocuSeal and comments on the Plane item as you. Show the user the exact task, signer and document details and get their explicit OK (confirm first). The document links the task and includes the hash and version of its current title and description. Unspecified document details come from the task.
+**Request a signature on task scope.** Emails one signer through DocuSeal and comments on the Plane item as you. By default, use task_status to find the signer on the task's Solicitante or Requester line. Show the user the exact task, signer and document details and get their explicit OK (confirm first). You can pass signer_email to choose a different signer or when the task has no clear requester. A different signer is flagged in the result and the Plane comment. The document links the task and includes the hash and version of its current title and description. Unspecified document details come from the task.
 
 - Connections: plane
 - Annotations: `readOnlyHint: false`, `destructiveHint: false`, `openWorldHint: true`
@@ -981,16 +981,16 @@ Arguments:
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `id` | string | yes | Plane work item identifier, e.g. PROJ-123. |
-| `signer_email` | string | yes | Email address explicitly supplied for the sole signer. |
 | `criteria` | string | no | Optional acceptance criteria. |
 | `out_of_scope` | string | no | Optional exclusions. |
 | `risks` | string | no | Optional risks. |
-| `signer_name` | string | no | Optional name of the signer. |
+| `signer_email` | string | no | Email of the sole signer. Defaults to the task's requester. |
+| `signer_name` | string | no | Name of the signer. Defaults to the task requester's name when signer_email is omitted. |
 | `summary` | string | no | Optional document summary. |
 
 Aliases (renamed when the real name is absent): `identifier`, `issue`, `issue_id`, `item`, `key`, `task`, `task_id`, `work_item` → `id`.
 
-Example call: `{"id":"PROJ-123","signer_email":"requester@example.com"}`
+Example call: `{"id":"PROJ-123"}`
 
 ````markdown
 Requested a signature for PROJ-123, scope v1, SHA-256 `4d8e50a0eac657fa1fc04748d8e560262c6e7b4816bd4d1c448622a588a1612a`.
@@ -1020,7 +1020,7 @@ Sent to #demo-dev as you: https://chat.example.com/channel/demo-dev?msg=abc123
 
 ## task_status
 
-**Task status across systems.** The whole story of a work item (e.g. PROJ-123): its Plane state, sign-off history and scope freshness when configured, the pull requests (Forgejo, and GitHub when you connected it) and commits that mention it with their CI status, the production release that shipped it (or "not in production yet"), and the Argus errors after that release. Systems that are not connected or not answering are skipped with a note.
+**Task status across systems.** The whole story of a work item (e.g. PROJ-123): its Plane state, requester, sign-off history and scope freshness when sign-offs are configured, the pull requests (Forgejo, and GitHub when you connected it) and commits that mention it with their CI status, the production release that shipped it (or "not in production yet"), and the Argus errors after that release. Systems that are not connected or not answering are skipped with a note.
 
 - Connections: plane, forgejo, github
 - Annotations: `readOnlyHint: true`, `openWorldHint: true`

@@ -14,6 +14,7 @@ defmodule Switchboard.Signoffs.Signoff do
     belongs_to :requested_by, Switchboard.Accounts.User
     field :signer_email, :string, redact: true
     field :signer_name, :string, redact: true
+    field :signer_source, Ecto.Enum, values: [:task, :explicit, :override]
     field :scope_version, :integer
     field :document_version, :integer
     field :scope_hash, :string
