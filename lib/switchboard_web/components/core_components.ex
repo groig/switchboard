@@ -68,6 +68,10 @@ defmodule SwitchboardWeb.CoreComponents do
   clicks; submit buttons get the same automatically while their form submits,
   and `phx-click` buttons while their event is in flight.
 
+  `phx-disable-with` is dropped on buttons with an `icon` or `trailing_icon`:
+  LiveView restores only the button's text afterwards, which would lose the
+  icon. Those buttons rely on the shimmer (and `loading`) for busy feedback.
+
       <.button variant="primary" phx-click="save">Save</.button>
       <.button variant="secondary" icon="hero-plus-mini" navigate={~p"/documents"}>New</.button>
       <.button variant="danger" loading>Deleting</.button>
@@ -90,7 +94,9 @@ defmodule SwitchboardWeb.CoreComponents do
 
   def button(assigns) do
     assigns =
-      assign(assigns,
+      assigns
+      |> drop_disable_with_on_icon_buttons()
+      |> assign(
         classes: [
           @button_base,
           Map.fetch!(@button_variants, assigns.variant),
@@ -115,6 +121,11 @@ defmodule SwitchboardWeb.CoreComponents do
         button_element(assigns)
     end
   end
+
+  defp drop_disable_with_on_icon_buttons(%{icon: nil, trailing_icon: nil} = assigns), do: assigns
+
+  defp drop_disable_with_on_icon_buttons(assigns),
+    do: assign(assigns, :rest, Map.delete(assigns.rest, :"phx-disable-with"))
 
   defp button_link(assigns) do
     ~H"""
