@@ -515,7 +515,7 @@ Details: error_get with project and id.
 
 ## error_resolve
 
-**Resolve an Argus error.** Marks an Argus issue as resolved, as you. It reopens automatically if the error happens again, so resolve only after the fix is deployed. This writes to Argus: before calling it, show the user the issue (project, id, title) and get their explicit OK (confirm first).
+**Resolve Argus errors.** Marks Argus issues as resolved, as you. A resolved issue reopens automatically if the error happens again, so resolve only after the fix is deployed, or for stale errors that stopped firing. One issue: `project` + `id`; before calling, show the user the issue (project, id, title) and get their explicit OK (confirm first). Many issues: `project` + `before` (date or datetime, at least a day ago: resolves unresolved issues last seen before it, e.g. today minus 14 days for errors silent for two weeks) and/or `ids`. A bulk call without `confirm` is a dry run that changes nothing and returns the count and a sample: show them to the user, and only after their explicit OK call again with the same arguments plus `confirm: true`. Ignored issues are never touched.
 
 - Connections: argus
 - Annotations: `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: true`
@@ -524,10 +524,13 @@ Arguments:
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `id` | string | yes | Issue id. |
 | `project` | string | yes | Project slug. |
+| `before` | string | no | Bulk: resolve unresolved issues whose last event is older than this ISO 8601 date or datetime (UTC), e.g. 2026-11-18. Must be at least a day ago. |
+| `confirm` | boolean | no | Bulk only: true resolves for real, after the user approved the dry run's result. Default false: dry run. |
+| `id` | string | no | One issue id (single mode). |
+| `ids` | array | no | Bulk: issue ids to resolve (max 500). With `before`, an issue must match both. |
 
-Aliases (renamed when the real name is absent): `issue`, `issue_id` → `id`; `project_slug` → `project`.
+Aliases (renamed when the real name is absent): `last_seen_before` → `before`; `issue`, `issue_id` → `id`; `issue_ids` → `ids`; `project_slug` → `project`.
 
 Example call: `{"id":"7","project":"demo-api"}`
 

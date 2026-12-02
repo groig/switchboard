@@ -956,6 +956,33 @@ defmodule Switchboard.UpstreamStubs do
        when action in ["resolve", "ignore"],
        do: md(conn, "Issue 7 is now #{action}d.")
 
+  # Bulk resolve: two stale issues in demo-api; a dry run changes nothing.
+  defp argus_write(conn, "/api/v1/projects/demo-api/issues/resolve") do
+    dry_run? = conn.private.json_body["dry_run"] == true
+
+    md(conn, """
+    # #{if dry_run?, do: "Dry run: issues that would be resolved", else: "Issues resolved"}
+
+    Project: Demo API (`demo-api`)
+    Selection: unresolved issues last seen before 2026-11-18T00:00:00Z
+    Dry run: #{if dry_run?, do: "yes", else: "no"}
+    Matched: 2
+    Resolved: #{if dry_run?, do: 0, else: 2}
+    Remaining: 3
+
+    | ID | Title | Last seen | Details |
+    |---|---|---|---|
+    | 11 | KeyError: key :id not found | 2026-10-01T08:00:00Z | http://argus.test/api/v1/projects/demo-api/issues/11 |
+    | 12 | Timeout in nightly sync \\| retry | 2026-10-20T09:30:00Z | http://argus.test/api/v1/projects/demo-api/issues/12 |
+    """)
+  end
+
+  defp argus_write(conn, "/api/v1/projects/" <> _rest = path) do
+    if String.ends_with?(path, "/issues/resolve"),
+      do: conn |> put_status(404) |> md("# Not found\n\nProject not found.\n"),
+      else: conn |> put_status(404) |> md("Not found")
+  end
+
   defp argus_write(conn, _), do: conn |> put_status(404) |> md("Not found")
 
   # Rocket.Chat: channel #demo-dev (the person is a member), #secret (not a member).

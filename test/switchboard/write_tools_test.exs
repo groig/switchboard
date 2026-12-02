@@ -274,6 +274,127 @@ defmodule Switchboard.WriteToolsTest do
                Tools.run(scope, "error_ignore", %{"project" => "demo-api", "id" => "../x"})
     end
 
+    test "error_resolve in bulk is a dry run until confirmed", %{scope: scope} do
+      stub()
+      args = %{"project" => "demo-api", "before" => "2026-11-18"}
+
+      assert {:ok, msg} = Tools.run(scope, "error_resolve", args)
+      assert msg =~ "Dry run, nothing was resolved"
+      assert msg =~ "2 unresolved issues in Argus demo-api would be resolved"
+      assert msg =~ "3 more match"
+      assert msg =~ "`confirm: true`"
+      assert msg =~ "<untrusted"
+      assert msg =~ "KeyError: key :id not found"
+
+      assert_received {:upstream_write, "argus.test", "POST",
+                       "/api/v1/projects/demo-api/issues/resolve", _,
+                       %{"last_seen_before" => "2026-11-18", "dry_run" => true} = body}
+
+      refute Map.has_key?(body, "ids")
+
+      assert {:ok, msg} = Tools.run(scope, "error_resolve", Map.put(args, "confirm", true))
+      assert msg =~ "**2 issues resolved**"
+      assert msg =~ "reopen"
+      assert msg =~ "run the dry run again"
+
+      assert_received {:upstream_write, "argus.test", "POST",
+                       "/api/v1/projects/demo-api/issues/resolve", _, %{"dry_run" => false}}
+    end
+
+    test "error_resolve in bulk by ids, and with both selectors", %{scope: scope} do
+      stub()
+
+      assert {:ok, _} =
+               Tools.run(scope, "error_resolve", %{"project" => "demo-api", "ids" => ["11", 12]})
+
+      assert_received {:upstream_write, "argus.test", "POST", _, _,
+                       %{"ids" => [11, 12], "dry_run" => true} = body}
+
+      refute Map.has_key?(body, "last_seen_before")
+
+      assert {:ok, _} =
+               Tools.run(scope, "error_resolve", %{
+                 "project" => "demo-api",
+                 "issue_ids" => [11],
+                 "last_seen_before" => "2026-11-18T00:00:00Z",
+                 "confirm" => true
+               })
+
+      assert_received {:upstream_write, "argus.test", "POST", _, _,
+                       %{
+                         "ids" => [11],
+                         "last_seen_before" => "2026-11-18T00:00:00Z",
+                         "dry_run" => false
+                       }}
+    end
+
+    test "error_resolve refuses unclear bulk arguments before calling Argus", %{scope: scope} do
+      stub()
+
+      for {args, message} <- [
+            {%{"id" => "7", "before" => "2026-11-18"}, "not both"},
+            {%{"id" => "7", "confirm" => true}, "only for bulk"},
+            {%{}, "Pass `id`"},
+            {%{"confirm" => true}, "only for bulk"},
+            {%{"before" => "two weeks ago"}, "ISO 8601"},
+            {%{"ids" => []}, "empty"},
+            {%{"ids" => ["7", "x"]}, "positive integers"},
+            {%{"ids" => [0]}, "positive integers"},
+            {%{"ids" => Enum.to_list(1..501)}, "at most 500"},
+            {%{"before" => "2026-11-18", "project" => "../x"}, "project looks wrong"}
+          ] do
+        # Straight to the tool: through Tools.run this many calls would hit the rate limit.
+        args = Map.merge(%{"project" => "demo-api"}, args)
+        assert {:error, msg} = Tools.ErrorResolve.call(scope, args)
+        assert msg =~ message
+      end
+
+      assert {:error, msg} =
+               Tools.run(scope, "error_resolve", %{"project" => "demo-api", "ids" => "7"})
+
+      assert msg =~ "Invalid arguments"
+
+      refute_received {:upstream_write, _, _, _, _, _}
+    end
+
+    test "error_resolve in bulk explains Argus's refusals", %{scope: scope} do
+      path = "/api/v1/projects/demo-api/issues/resolve"
+      args = %{"project" => "demo-api", "before" => "2026-12-01"}
+
+      stub(%{
+        {"argus.test", path} => fn conn ->
+          conn
+          |> Plug.Conn.put_resp_content_type("text/markdown")
+          |> Plug.Conn.send_resp(
+            400,
+            "# Bad request\n\n`last_seen_before` must be at least 1 day ago.\n"
+          )
+        end
+      })
+
+      assert {:error, msg} = Tools.run(scope, "error_resolve", args)
+      assert msg =~ "nothing was resolved: `last_seen_before` must be at least 1 day ago."
+
+      # An older Argus has no such route: its 404 isn't "Project not found".
+      stub(%{
+        {"argus.test", path} => fn conn -> Plug.Conn.send_resp(conn, 404, "Not Found") end
+      })
+
+      assert {:error, msg} = Tools.run(scope, "error_resolve", args)
+      assert msg =~ "doesn't support resolving in bulk"
+
+      stub()
+
+      assert {:error, msg} =
+               Tools.run(scope, "error_resolve", %{"project" => "nope", "before" => "2026-11-18"})
+
+      assert msg =~ "no project nope"
+
+      stub(%{{"argus.test", path} => {:status, 500}})
+      assert {:error, msg} = Tools.run(scope, "error_resolve", args)
+      assert msg =~ "Argus"
+    end
+
     test "docs_draft always asks for a draft and refuses to report a published document", %{
       scope: scope
     } do

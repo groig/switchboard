@@ -1,6 +1,7 @@
 defmodule Switchboard.Argus do
   @moduledoc """
-  Read-only client for Argus's agent API (Markdown), with the caller's own `argus_` token.
+  Client for Argus's agent API (Markdown), with the caller's own `argus_` token. It reads, and
+  resolves or ignores issues (one, or many with `resolve_matching/4`).
 
   Issue text is trimmed (`trim_issue/2`, the same way the release bot trims it for triage): the User,
   Request, SDK, Contexts, Extra and Query Breadcrumbs sections, local variables and URL query
@@ -99,6 +100,79 @@ defmodule Switchboard.Argus do
       headers: [accept: "text/markdown"]
     )
     |> Upstreams.body()
+  end
+
+  @doc """
+  Resolves a project's unresolved issues in bulk (`POST /api/v1/projects/:slug/issues/resolve`).
+
+  `selection`: `"last_seen_before"` (ISO 8601 date or datetime) and/or `"ids"`. With `dry_run?`
+  Argus only reports what would change. Returns `{:ok, %{dry_run, matched, resolved, remaining,
+  skipped_ids, issues: [%{id, title, last_seen}], text}}`, or `{:error, reason}` where reason is
+  `{:bad_request, message}` (Argus refused the selection), `:not_found` (no such project, or
+  not visible), `:unsupported` (this Argus has no bulk endpoint) or an `Upstreams.body/1` reason.
+  """
+  def resolve_matching(credential, slug, selection, dry_run?) do
+    body =
+      selection
+      |> Map.take(["last_seen_before", "ids"])
+      |> Map.put("dry_run", dry_run?)
+
+    Upstreams.request_as(:argus, credential,
+      method: :post,
+      url: "/api/v1/projects/#{URI.encode(slug)}/issues/resolve",
+      json: body,
+      headers: [accept: "text/markdown"]
+    )
+    |> case do
+      {:ok, %Req.Response{status: status, body: text}} when status in 200..299 ->
+        {:ok, parse_bulk_resolve(to_string(text))}
+
+      {:ok, %Req.Response{status: 400, body: text}} ->
+        message =
+          text |> to_string() |> String.replace(~r/\A#[^\n]*\n+/, "") |> String.trim()
+
+        {:error, {:bad_request, message}}
+
+      # A project Argus can't show answers "Project not found."; an Argus without the route
+      # answers its generic 404.
+      {:ok, %Req.Response{status: 404, body: text}} ->
+        if to_string(text) =~ "Project not found",
+          do: {:error, :not_found},
+          else: {:error, :unsupported}
+
+      response ->
+        Upstreams.body(response)
+    end
+  end
+
+  defp parse_bulk_resolve(text) do
+    field = fn key ->
+      case Regex.run(~r/^#{key}:\s*(.*)$/m, text) do
+        [_, value] -> String.trim(value)
+        _ -> nil
+      end
+    end
+
+    skipped =
+      case field.("Skipped ids") do
+        nil -> []
+        "none" -> []
+        ids -> ids |> String.split(",") |> Enum.map(&String.trim/1)
+      end
+
+    %{
+      "dry_run" => field.("Dry run") == "yes",
+      "matched" => parse_int(field.("Matched")),
+      "resolved" => parse_int(field.("Resolved")),
+      "remaining" => parse_int(field.("Remaining")),
+      "skipped_ids" => skipped,
+      "issues" =>
+        for row <- table_rows(text), length(row) >= 3 do
+          [id, title, last_seen | _] = row
+          %{"id" => id, "title" => title, "last_seen" => last_seen}
+        end,
+      "text" => text
+    }
   end
 
   # Markdown table rows after the header and separator; cells trimmed.
