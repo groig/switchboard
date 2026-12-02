@@ -217,4 +217,119 @@ defmodule SwitchboardWeb.ConnectionsLiveTest do
     assert has_element?(view, "#linked-cue-github")
     refute has_element?(view, "#connect-github")
   end
+
+  describe "Plane through the token broker" do
+    setup %{conn: conn, user: user} do
+      Switchboard.PlaneBrokerStub.configure()
+      user = user |> Ecto.Changeset.change(locale: "en") |> Repo.update!()
+      {:ok, conn: log_in_user(conn, user), user: user}
+    end
+
+    defp open(conn) do
+      {:ok, view, _} = live(conn, ~p"/connections")
+      render_async(view, 2_000)
+      Req.Test.allow(Switchboard.Upstreams, self(), view.pid)
+      view
+    end
+
+    test "Connect asks first, then links the token in the person's name", %{
+      conn: conn,
+      user: user
+    } do
+      token = Switchboard.PlaneBrokerStub.stub(user.email)
+      view = open(conn)
+
+      assert_primary(view, "plane", "connect-plane")
+      assert has_element?(view, "#actions-plane-menu #link-plane", "Use a token instead")
+
+      view |> element("#connect-plane") |> render_click()
+      assert has_element?(view, "#broker-explainer", user.email)
+      assert has_element?(view, "#broker-explainer", "API tokens")
+      refute_received {:broker, _, _, _, _}
+
+      view |> element("#broker-confirm") |> render_click()
+      render_async(view, 2_000)
+      render_async(view, 2_000)
+
+      assert_received {:broker, "POST", "/tokens", _, %{"email" => "ana@example.com"}}
+      refute has_element?(view, "#broker-dialog")
+      assert_primary(view, "plane", "test-plane")
+      assert has_element?(view, "#actions-plane-menu #reconnect-plane", "Reconnect")
+      assert has_element?(view, "#actions-plane-menu #replace-plane", "Use a token instead")
+
+      assert has_element?(
+               view,
+               "#remove-plane[data-confirm*='deletes the token it created in Plane']"
+             )
+
+      assert %{kind: "broker", status: "ok"} = Switchboard.Connections.get(user, "plane")
+      refute render(view) =~ token
+    end
+
+    test "a refusal explains why and keeps the token path", %{conn: conn, user: user} do
+      Switchboard.PlaneBrokerStub.stub(user.email, {:refuse, "user_not_found"})
+      view = open(conn)
+      view |> element("#connect-plane") |> render_click()
+      view |> element("#broker-confirm") |> render_click()
+      render_async(view, 2_000)
+      assert has_element?(view, "#broker-error", "no Plane account with your email")
+
+      Switchboard.PlaneBrokerStub.stub(user.email, {:refuse, "not_workspace_member"})
+      view |> element("#broker-confirm") |> render_click()
+      render_async(view, 2_000)
+      assert has_element?(view, "#broker-error", "not a member of the workspace acme")
+
+      Switchboard.PlaneBrokerStub.stub(user.email, :down)
+      view |> element("#broker-confirm") |> render_click()
+      render_async(view, 2_000)
+      assert has_element?(view, "#broker-error", "can't be reached")
+      refute Switchboard.Connections.get(user, "plane")
+
+      view |> element("#broker-use-token") |> render_click()
+      refute has_element?(view, "#broker-dialog")
+      assert has_element?(view, "#link-form input[type='password']")
+    end
+
+    test "disconnecting revokes, and says so when the broker is down", %{conn: conn, user: user} do
+      Switchboard.PlaneBrokerStub.stub(user.email)
+      {:ok, _} = Switchboard.Connections.connect_plane(Switchboard.Scope.for_user(user))
+      view = open(conn)
+
+      view |> element("#remove-plane") |> render_click()
+      render_async(view, 2_000)
+      assert_received {:broker, "DELETE", "/tokens/" <> _, _, _}
+      assert_primary(view, "plane", "connect-plane")
+
+      {:ok, _} = Switchboard.Connections.connect_plane(Switchboard.Scope.for_user(user))
+      Switchboard.PlaneBrokerStub.stub(user.email, :down)
+      render_async(view, 2_000)
+      view |> element("#remove-plane") |> render_click()
+      assert render_async(view, 2_000) =~ "token couldn&#39;t be deleted now"
+      refute Switchboard.Connections.get(user, "plane")
+    end
+
+    test "a token close to expiry or rejected shows Reconnect", %{conn: conn, user: user} do
+      Switchboard.PlaneBrokerStub.stub(user.email)
+      {:ok, connection} = Switchboard.Connections.connect_plane(Switchboard.Scope.for_user(user))
+
+      connection
+      |> Ecto.Changeset.change(expires_at: DateTime.add(DateTime.utc_now(:second), 2, :day))
+      |> Repo.update!()
+
+      view = open(conn)
+      assert_primary(view, "plane", "reconnect-plane")
+      assert has_element?(view, "#connection-plane", "Expires soon")
+
+      Repo.update!(
+        Ecto.Changeset.change(Switchboard.Connections.get(user, "plane"),
+          status: "needs_reconnect",
+          expires_at: nil
+        )
+      )
+
+      view = open(conn)
+      assert_primary(view, "plane", "reconnect-plane")
+      assert has_element?(view, "#connection-plane", "Needs reconnection")
+    end
+  end
 end

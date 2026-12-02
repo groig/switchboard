@@ -53,7 +53,18 @@ defmodule Switchboard.Upstreams do
     do: system |> config() |> Keyword.fetch!(:url) |> String.trim_trailing("/")
 
   @doc "Every upstream system, as atoms (including the releases service)."
-  def atoms, do: [:forgejo, :plane, :argus, :outline, :rocketchat, :github, :releases, :docuseal]
+  def atoms,
+    do: [
+      :forgejo,
+      :plane,
+      :plane_broker,
+      :argus,
+      :outline,
+      :rocketchat,
+      :github,
+      :releases,
+      :docuseal
+    ]
 
   @doc """
   Performs a request against `system`. `opts` are Req options (`:url`, `:method`, `:headers`,
@@ -314,6 +325,7 @@ defmodule Switchboard.Upstreams do
   def label(:github), do: "GitHub"
   def label(:releases), do: "Releases"
   def label(:docuseal), do: "DocuSeal"
+  def label(:plane_broker), do: "Plane token broker"
 
   @doc """
   The person's row for a system on the Connections page (an anchor), or the page itself for a

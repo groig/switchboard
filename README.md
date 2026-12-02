@@ -93,6 +93,7 @@ Production boot reports missing required settings together.
 | `OUTLINE_OAUTH_CLIENT_ID`, `OUTLINE_OAUTH_CLIENT_SECRET` | Outline confidential OAuth application |
 | `ROCKETCHAT_OAUTH_CLIENT_ID`, `ROCKETCHAT_OAUTH_CLIENT_SECRET` | Rocket.Chat OAuth application |
 | `ARGUS_OAUTH_CLIENT_ID`, `ARGUS_OAUTH_CLIENT_SECRET` | Argus confidential OAuth client |
+| `PLANE_TOKEN_BROKER_URL`, `PLANE_TOKEN_BROKER_SECRET` | Plane token broker (below) for a one-button Plane connection. Both or neither; the secret must be at least 32 characters |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Switchboard's GitHub OAuth App (below). Without both, GitHub is off: no connection, and `owner/repo` always means Forgejo |
 | `GITHUB_OWNERS` | Comma-separated GitHub users or organizations whose repositories live on GitHub (`owner/repo` with one of these owners goes to GitHub). The joins (`my_work`, `task_status`, workflows) only search these on GitHub |
 | `GITHUB_ENTERPRISE_URL` | Only for GitHub Enterprise Server: its web origin (default `https://github.com`); the API is `<url>/api/v3` |
@@ -119,6 +120,40 @@ the local credentials and reports that provider limitation. [Outline OAuth route
 
 Plane uses a personal token from Profile Settings → Personal Access Tokens. Switchboard checks the
 identity and access to `PLANE_WORKSPACE` when the user pastes the token. [Plane API authentication](https://developers.plane.so/api-reference/introduction)
+
+### Plane token broker (optional)
+
+Plane's community edition has no OAuth provider, so by default people create a personal Plane token
+and paste it. A self-hosted Plane can offer **Connect** instead through a small *token broker*: an
+internal service next to Plane that creates a personal API token for a given Plane user. Set
+`PLANE_TOKEN_BROKER_URL` and `PLANE_TOKEN_BROKER_SECRET`; without them, Plane stays token-only.
+
+Connect shows a confirmation (Switchboard will create a Plane API token in the person's name,
+visible and deletable in their Plane settings), then asks the broker for a token for the **email
+the person signed in with** (never one they type). Switchboard checks the token against Plane like a
+pasted one (same account, access to `PLANE_WORKSPACE`), stores it encrypted, and keeps the broker's
+token id. Disconnect, reconnect, or pasting a token over it revokes the broker token; if the broker
+is down, disconnect still removes it from Switchboard and says so. A broker token that Plane rejects,
+or that expires within 14 days, shows **Reconnect**. Each connect, failure and disconnect is audited;
+the token never is.
+
+The broker must not be reachable from outside: put it on a private network shared only with
+Switchboard, and give it a random secret of at least 32 characters. Its contract, for anyone who
+wants to implement one (JSON bodies, every route but `/healthz` needs
+`Authorization: Bearer <PLANE_TOKEN_BROKER_SECRET>`, compared in constant time):
+
+| Request | Response |
+|---|---|
+| `POST /tokens` `{"email": "...", "label": "Switchboard", "expires_in_days": 180}` | `201 {"token": "...", "id": "...", "expires_at": "<ISO 8601>"}` for the active, non-bot Plane user with that email (case-insensitive) who is an active member of the workspace. Cap the expiry (e.g. 365 days). |
+| `DELETE /tokens/<id>` `{"email": "..."}` | `200` when that user's token, made by the broker, is revoked, also when it already was (idempotent). `404 {"error": "token_not_found"}` when there is no such token. |
+| `GET /healthz` | `200`, no secret, no data |
+
+Refusals are `4xx {"error": "<reason>"}`; Switchboard explains `user_not_found`, `user_inactive`,
+`user_is_bot` and `not_workspace_member` to the person and offers the personal-token path; anything
+else (`unauthorized`, `invalid_request`, a 5xx, a timeout) reads as "unavailable". Revoke the way
+Plane's own UI does (Plane soft-deletes API tokens), and mark the broker's tokens (for example in
+the description) so it never revokes a token the person made themselves. Log every create, revoke
+and refusal, never the token.
 
 ### GitHub OAuth App (optional)
 

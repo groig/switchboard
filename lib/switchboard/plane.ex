@@ -50,10 +50,17 @@ defmodule Switchboard.Plane do
           )
 
         Budget.record(kid, result)
+        rejected(result, cred)
         rate_limited(result, kid)
       end
     end)
   end
+
+  # A broker-made token Plane no longer accepts: ask the person to reconnect.
+  defp rejected({:ok, %Req.Response{status: 401}}, cred),
+    do: Switchboard.Connections.plane_rejected(cred)
+
+  defp rejected(_result, _cred), do: :ok
 
   # A 429 says when to retry (Budget recorded it): {:rate_limited, seconds}.
   defp rate_limited({:ok, %Req.Response{status: 429}}, kid),
@@ -74,6 +81,7 @@ defmodule Switchboard.Plane do
         )
 
       Budget.record(kid, result)
+      rejected(result, cred)
       rate_limited(result, kid)
     end
   end

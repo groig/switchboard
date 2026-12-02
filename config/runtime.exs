@@ -155,6 +155,26 @@ if config_env() != :test do
   end
 end
 
+# Optional Plane token broker (README "Plane token broker"): one-button Plane connections. Both
+# variables or neither; without them Plane links only with a pasted personal token.
+if config_env() != :test do
+  broker = Enum.map(~w(PLANE_TOKEN_BROKER_URL PLANE_TOKEN_BROKER_SECRET), &System.get_env/1)
+
+  case Enum.reject(broker, &(&1 in [nil, ""])) do
+    [] ->
+      :ok
+
+    [_url, secret] when byte_size(secret) < 32 ->
+      raise "PLANE_TOKEN_BROKER_SECRET must be at least 32 characters."
+
+    [url, secret] ->
+      config :switchboard, Switchboard.Upstreams, plane_broker: [url: url, secret: secret]
+
+    _ ->
+      raise "Set both PLANE_TOKEN_BROKER_URL and PLANE_TOKEN_BROKER_SECRET, or neither."
+  end
+end
+
 # Upstreams from the environment. In production every one is required (below); in development
 # they override the placeholders in dev.exs. (Config deep-merges keyword lists.)
 if config_env() == :dev do

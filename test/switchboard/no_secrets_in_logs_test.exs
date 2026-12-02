@@ -7,6 +7,7 @@ defmodule Switchboard.NoSecretsInLogsTest do
     * Forgejo sign-in (code exchange, tokens) and token refresh;
     * connecting GitHub (code, verifier, token), testing it, a tool call and disconnecting
       (the revoke sends the token and the app secret);
+    * connecting Plane through the token broker (its shared secret and the token it makes);
     * OAuth for MCP clients: registration, consent, code exchange, refresh, revocation, a tool
       call with the bearer;
     * personal tokens: creation (LiveView) and use;
@@ -159,6 +160,37 @@ defmodule Switchboard.NoSecretsInLogsTest do
       end)
 
     assert log =~ "QUERY OK"
+    assert_clean(log)
+  end
+
+  test "Plane through the token broker: connect, a read, reconnect and disconnect", %{conn: conn} do
+    Switchboard.PlaneBrokerStub.configure()
+    {user, _} = with_log(fn -> user_fixture() end)
+    scope = Scope.for_user(user)
+
+    log =
+      capture_log([level: :debug], fn ->
+        Switchboard.PlaneBrokerStub.stub(user.email, :ok, :ok, secret("broker-made"))
+        {:ok, view, _} = live(log_in_user(conn, user), ~p"/connections")
+        render_async(view, 2_000)
+        Req.Test.allow(Switchboard.Upstreams, self(), view.pid)
+        view |> element("#connect-plane") |> render_click()
+        view |> element("#broker-confirm") |> render_click()
+        render_async(view, 2_000)
+
+        {:ok, cred} = Connections.credential(user, "plane")
+        {:ok, _} = Switchboard.Plane.projects(cred, user.id)
+        {:ok, _} = Connections.test(scope, "plane")
+
+        Switchboard.PlaneBrokerStub.stub(user.email, :ok, :ok, secret("broker-again"))
+        {:ok, _} = Connections.connect_plane(scope)
+        :ok = Connections.unlink(scope, "plane")
+        Logger.flush()
+      end)
+
+    assert_received {:broker, "DELETE", _, _, _}
+    assert log =~ "QUERY OK"
+    refute log =~ Switchboard.PlaneBrokerStub.secret()
     assert_clean(log)
   end
 

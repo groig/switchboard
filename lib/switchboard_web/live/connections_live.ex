@@ -2,7 +2,9 @@ defmodule SwitchboardWeb.ConnectionsLive do
   @moduledoc """
   The person's upstream credentials: link a key (tested before it is stored), test it again,
   replace or remove it. GitHub is connected through its OAuth flow instead (a Connect button to
-  `/auth/github`) and disconnecting revokes the grant. Secrets never reach the socket: the page
+  `/auth/github`) and disconnecting revokes the grant. With a Plane token broker configured, Plane
+  gets a Connect button too: after a confirmation, Switchboard asks the broker for a Plane token in
+  the person's name (`Connections.connect_plane/1`). Secrets never reach the socket: the page
   only sees status and identity.
   """
   use SwitchboardWeb, :live_view
@@ -19,6 +21,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
      socket
      |> assign(:page_title, gettext("Connections"))
      |> assign(:linking, nil)
+     |> assign(:broker, nil)
      |> assign(:link_error, nil)
      |> assign(:link_pending, false)
      |> assign(:plane_check, nil)
@@ -97,6 +100,57 @@ defmodule SwitchboardWeb.ConnectionsLive do
           />
         </div>
       </.async_result>
+
+      <.dialog
+        :if={@broker}
+        id="broker-dialog"
+        show
+        title={gettext("Connect Plane")}
+        on_close={JS.push("cancel_broker")}
+      >
+        <div class="space-y-4">
+          <p id="broker-explainer" class="text-sm text-fg-muted">
+            {gettext(
+              "Switchboard will create a Plane API token in your name (%{email}), labelled “Switchboard” and valid for %{days} days. It acts as you, with your own workspace role. You can see and delete it in Plane under Profile settings → API tokens.",
+              email: @current_scope.user.email,
+              days: Switchboard.Plane.Broker.expires_in_days()
+            )}
+          </p>
+          <p
+            :if={match?({:error, _}, @broker)}
+            id="broker-error"
+            role="alert"
+            class="text-sm text-danger-fg"
+          >
+            {broker_error(elem(@broker, 1))}
+          </p>
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+            <.button
+              id="broker-use-token"
+              variant="ghost"
+              disabled={@broker == :pending}
+              phx-click="broker_use_token"
+            >
+              {gettext("Paste a token instead")}
+            </.button>
+            <.button phx-click={close_dialog("broker-dialog")} disabled={@broker == :pending}>
+              {gettext("Cancel")}
+            </.button>
+            <.button
+              id="broker-confirm"
+              variant="primary"
+              loading={@broker == :pending}
+              disabled={@broker == :pending}
+              phx-click="broker_connect"
+            >
+              {if(@broker == :pending,
+                do: gettext("Connecting…"),
+                else: gettext("Create token and connect")
+              )}
+            </.button>
+          </div>
+        </div>
+      </.dialog>
 
       <.dialog
         :if={@linking}
@@ -195,11 +249,19 @@ defmodule SwitchboardWeb.ConnectionsLive do
     oauth_path = OAuthClient.connect_path(system)
     connection = assigns.connection
     token_link? = assigns.mod.fields() != []
-    needs_reconnect? = match?(%{status: "needs_reconnect"}, connection)
+    expiring? = Connections.reconnect_soon?(connection || %{})
+    needs_reconnect? = match?(%{status: "needs_reconnect"}, connection) or expiring?
 
     connect_path =
       oauth_path ||
         if(function_exported?(assigns.mod, :connect_path, 0), do: assigns.mod.connect_path())
+
+    # Plane's one-button connect opens a confirmation in the page instead of following a link.
+    connect_event =
+      if system == "plane" and is_nil(connect_path) and Connections.plane_broker?(),
+        do: "start_broker"
+
+    can_connect? = !!(connect_path || connect_event)
 
     assigns =
       assign(assigns,
@@ -207,11 +269,17 @@ defmodule SwitchboardWeb.ConnectionsLive do
         oauth_path: oauth_path,
         connect_path: connect_path,
         token_link?: token_link?,
+        connect_event: connect_event,
+        expiring?: expiring?,
         needs_reconnect?: needs_reconnect?,
-        oauth_in_menu?: connection && connect_path && !needs_reconnect?,
+        managed?: connection && connection.kind in ["oauth", "broker"],
+        oauth_in_menu?: connection && can_connect? && !needs_reconnect?,
         token_in_menu?:
           token_link? &&
-            if(connection, do: !needs_reconnect? || connect_path, else: oauth_path),
+            if(connection,
+              do: !needs_reconnect? || can_connect?,
+              else: !!(oauth_path || connect_event)
+            ),
         disconnect?: connection && system != "forgejo",
         owner: connection && identity_label(connection.identity)
       )
@@ -232,7 +300,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-md font-semibold text-fg">{@mod.label()}</h2>
             <div aria-live="polite" class="flex items-center gap-1.5">
-              <.status_badge connection={@connection} />
+              <.status_badge connection={@connection} expiring={@expiring?} />
               <.badge :if={@oauth_path && @connection && @connection.kind == "oauth"}>OAuth</.badge>
               <span
                 :if={@just_linked && @connection && @connection.status == "ok"}
@@ -310,6 +378,16 @@ defmodule SwitchboardWeb.ConnectionsLive do
               >
                 {if(@needs_reconnect?, do: gettext("Reconnect"), else: gettext("Connect"))}
               </.button>
+            <% @connect_event -> %>
+              <.button
+                id={if(@needs_reconnect?, do: "reconnect-#{@system}", else: "connect-#{@system}")}
+                size="sm"
+                variant="primary"
+                disabled={!!@testing}
+                phx-click={@connect_event}
+              >
+                {if(@needs_reconnect?, do: gettext("Reconnect"), else: gettext("Connect"))}
+              </.button>
             <% @token_link? -> %>
               <.button
                 id={"link-#{@system}"}
@@ -330,17 +408,20 @@ defmodule SwitchboardWeb.ConnectionsLive do
           disabled={!!@testing}
         >
           <:item
-            :if={@oauth_in_menu?}
-            id={
-              if(@connection.kind == "oauth", do: "reconnect-#{@system}", else: "connect-#{@system}")
-            }
+            :if={@oauth_in_menu? && @connect_path}
+            id={if(@managed?, do: "reconnect-#{@system}", else: "connect-#{@system}")}
             icon="hero-arrow-path-mini"
             href={@connect_path}
           >
-            {if(@connection.kind == "oauth",
-              do: gettext("Reconnect"),
-              else: gettext("Use OAuth instead")
-            )}
+            {if(@managed?, do: gettext("Reconnect"), else: gettext("Use OAuth instead"))}
+          </:item>
+          <:item
+            :if={@oauth_in_menu? && @connect_event}
+            id={if(@managed?, do: "reconnect-#{@system}", else: "connect-#{@system}")}
+            icon="hero-arrow-path-mini"
+            phx-click={@connect_event}
+          >
+            {if(@managed?, do: gettext("Reconnect"), else: gettext("Connect automatically"))}
           </:item>
           <:item
             :if={@token_in_menu?}
@@ -349,7 +430,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
             phx-click="start_link"
             phx-value-system={@system}
           >
-            {if(!@connection || @connection.kind == "oauth",
+            {if(!@connection || @managed?,
               do: gettext("Use a token instead"),
               else: gettext("Replace token")
             )}
@@ -372,6 +453,12 @@ defmodule SwitchboardWeb.ConnectionsLive do
     """
   end
 
+  defp unlink_confirmation("broker", _, label),
+    do:
+      gettext("Disconnect %{system}? Switchboard deletes the token it created in %{system}.",
+        system: label
+      )
+
   defp unlink_confirmation("oauth", "rocketchat", label),
     do: gettext("Disconnect %{system} from Switchboard?", system: label)
 
@@ -383,10 +470,13 @@ defmodule SwitchboardWeb.ConnectionsLive do
     do: gettext("Remove the %{system} key from Switchboard?", system: label)
 
   attr :connection, :any, required: true
+  attr :expiring, :boolean, default: false
 
   defp status_badge(assigns) do
     ~H"""
-    <%= case @connection && @connection.status do %>
+    <%= case @connection && if(@expiring and @connection.status == "ok", do: "expiring", else: @connection.status) do %>
+      <% "expiring" -> %>
+        <.badge tone="warning" dot>{gettext("Expires soon")}</.badge>
       <% "needs_reconnect" -> %>
         <.badge tone="warning" dot>{gettext("Needs reconnection")}</.badge>
       <% "ok" -> %>
@@ -429,6 +519,44 @@ defmodule SwitchboardWeb.ConnectionsLive do
 
   def handle_event("start_link", %{"system" => system}, socket),
     do: {:noreply, open_link(socket, system)}
+
+  def handle_event("start_broker", _, socket) do
+    if Connections.plane_broker?() and is_nil(socket.assigns.testing["plane"]) and
+         !socket.assigns.link_pending,
+       do: {:noreply, assign(socket, broker: :confirm)},
+       else: {:noreply, socket}
+  end
+
+  def handle_event("cancel_broker", _, %{assigns: %{broker: :pending}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("cancel_broker", _, socket), do: {:noreply, assign(socket, broker: nil)}
+
+  def handle_event("broker_use_token", _, %{assigns: %{broker: :pending}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("broker_use_token", _, socket),
+    do: {:noreply, socket |> assign(broker: nil) |> open_link("plane")}
+
+  def handle_event("broker_connect", _, %{assigns: %{broker: broker}} = socket)
+      when broker == :confirm or (is_tuple(broker) and elem(broker, 0) == :error) do
+    scope = socket.assigns.current_scope
+
+    {:noreply,
+     socket
+     |> assign(broker: :pending)
+     |> start_async(:broker, fn ->
+       LiveWrite.run(fn ->
+         case Connections.connect_plane(scope) do
+           {:ok, connection} -> {:ok, connection.status}
+           {:error, reason} when is_atom(reason) -> {:error, reason}
+           {:error, _} -> {:error, :broker_unavailable}
+         end
+       end)
+     end)}
+  end
+
+  def handle_event("broker_connect", _, socket), do: {:noreply, socket}
 
   def handle_event("cancel_link", _, socket) do
     {:noreply,
@@ -563,6 +691,20 @@ defmodule SwitchboardWeb.ConnectionsLive do
 
   def handle_async(:plane_check, _, socket), do: {:noreply, socket}
 
+  def handle_async(:broker, {:ok, {:ok, _status}}, socket) do
+    {:noreply,
+     socket
+     |> assign(broker: nil, linked_system: "plane")
+     |> put_flash(:info, gettext("Plane connected."))
+     |> load()}
+  end
+
+  def handle_async(:broker, {:ok, {:error, reason}}, socket),
+    do: {:noreply, assign(socket, broker: {:error, reason})}
+
+  def handle_async(:broker, _, socket),
+    do: {:noreply, assign(socket, broker: {:error, :broker_unavailable})}
+
   def handle_async(:link, {:ok, {:ok, mod, status}}, socket) do
     {:noreply,
      socket
@@ -600,6 +742,13 @@ defmodule SwitchboardWeb.ConnectionsLive do
 
   defp action_message(:unlink, _, {:ok, :ok}), do: {:info, gettext("Key removed.")}
 
+  defp action_message(:unlink, "plane", {:ok, {:ok, :not_revoked}}),
+    do:
+      {:error,
+       gettext(
+         "Disconnected from Switchboard, but its Plane token couldn't be deleted now. Delete it in Plane under Profile settings → API tokens."
+       )}
+
   defp action_message(:unlink, _, {:ok, {:ok, :not_revoked}}),
     do:
       {:error,
@@ -616,6 +765,44 @@ defmodule SwitchboardWeb.ConnectionsLive do
        )}
 
   defp action_message(:unlink, _, _), do: {:error, gettext("Couldn't remove it.")}
+
+  defp broker_error(:plane_user_not_found),
+    do:
+      gettext(
+        "There is no Plane account with your email. Sign in to Plane once (or ask to be invited), or paste a personal token instead."
+      )
+
+  defp broker_error(:not_workspace_member),
+    do:
+      gettext(
+        "Your Plane account is not a member of the workspace %{workspace}. Ask a Plane admin to add you.",
+        workspace: Plane.workspace()
+      )
+
+  defp broker_error(:plane_user_inactive),
+    do: gettext("Your Plane account is deactivated. Ask a Plane admin to reactivate it.")
+
+  defp broker_error(:plane_user_is_bot),
+    do:
+      gettext(
+        "The Plane account with your email is a bot account. Paste a personal token instead."
+      )
+
+  defp broker_error(:no_email),
+    do:
+      gettext(
+        "Your Switchboard account has no email to find your Plane account by. Paste a personal token instead."
+      )
+
+  defp broker_error(:token_check_failed),
+    do:
+      gettext("Plane did not accept the new token. Try again, or paste a personal token instead.")
+
+  defp broker_error(_),
+    do:
+      gettext(
+        "Plane's token service can't be reached right now. Try again later, or paste a personal token instead."
+      )
 
   defp linked_message(mod, "ok"),
     do:

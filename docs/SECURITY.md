@@ -254,6 +254,26 @@ is meant to follow. The risk is that upstream text passes for part of those inst
 - **Rate limits:** GitHub's budget is per token (the person's), so one person can't spend
   another's; Switchboard stops calling with a token whose budget is used up until GitHub's reset.
 
+### Plane token broker (optional)
+
+- **A service credential that mints personal tokens.** `PLANE_TOKEN_BROKER_SECRET` lets
+  Switchboard ask the broker for a Plane API token for any active member of the workspace. It is
+  read only by `Switchboard.Plane.Broker`, sent only to the broker, and never logged; the broker
+  must be on a private network shared only with Switchboard (no public route).
+- **Only for the signed-in person.** `Connections.connect_plane/1` takes no email: it uses the
+  email of the signed-in account (from the Forgejo sign-in), after an explicit confirmation on
+  the Connections page. The new token is then checked against Plane like a pasted one (same
+  email, access to `PLANE_WORKSPACE`); one that fails is revoked again and not stored.
+- **Same reach as a pasted token.** Plane API tokens are per user, not per workspace or scope: a
+  broker token can do what the person can do in Plane, exactly like a personal token they create
+  themselves. It is visible and deletable in their Plane settings, and expires (180 days).
+- **Revocation:** disconnect, reconnect and pasting a token over it revoke the broker token (by
+  id and email; the broker only revokes tokens it made). If the broker can't be reached, the
+  local row is removed anyway and the person is told to delete the token in Plane. A token Plane
+  rejects (401) or that expires asks the person to reconnect; it is no longer used.
+- **Audit:** `connection.linked` (with `via: broker`), `connection.broker_failed` (with the
+  reason) and `connection.unlinked` (with `revoked`). The guard test covers the flow.
+
 ### Confused deputy
 
 - Personal upstream writes use the caller's credential (`Upstreams.credential/2` takes the

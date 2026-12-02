@@ -6,12 +6,17 @@ defmodule Switchboard.Connections do
   upstream adapters, and never logged, rendered or put in a tool result. Linking a key tests it
   first and records who it belongs to, so the page can warn when it isn't the person's own
   (matched by email, case-insensitive; by username when the upstream reports no email).
+
+  Connection kinds: `personal` (a pasted key), `oauth` (an upstream OAuth grant) and `broker`
+  (a Plane token made for the person by the optional token broker, `Switchboard.Plane.Broker`;
+  the secret also records the token's broker id and email so disconnecting can revoke it).
   """
   import Ecto.Query
 
   alias Switchboard.Accounts.User
   alias Switchboard.Connections.{Connection, OAuthClient, OAuthCredential}
   alias Switchboard.Forgejo.Login
+  alias Switchboard.Plane.Broker
   alias Switchboard.{Audit, Repo, Scope, Upstreams}
 
   require Logger
@@ -19,7 +24,10 @@ defmodule Switchboard.Connections do
   # Refresh rotating upstream tokens when it has less than this left.
   @refresh_margin 120
 
-  @metadata ~w(system kind status identity identity_matches last_error last_tested_at)a
+  # Ask people to reconnect a broker-made Plane token this long before it expires.
+  @broker_reconnect_days 14
+
+  @metadata ~w(system kind status identity identity_matches last_error last_tested_at expires_at)a
 
   def subscribe(user_id), do: Phoenix.PubSub.subscribe(Switchboard.PubSub, topic(user_id))
   defp topic(user_id), do: "connections:user:" <> user_id
@@ -93,6 +101,107 @@ defmodule Switchboard.Connections do
     end
   end
 
+  @doc "Whether Plane can be connected with one button (a token broker is configured)."
+  def plane_broker?, do: Broker.configured?()
+
+  @doc """
+  Connects Plane through the token broker: asks it for a Plane API token for the email the
+  person signed in with (never an email they type), verifies the token against Plane like a
+  pasted one, and stores it encrypted with the broker's token id. A token that fails the check
+  is revoked again. Replaces (and revokes) an earlier broker-made token.
+  """
+  def connect_plane(%Scope{user: user} = scope) do
+    result =
+      cond do
+        not Broker.configured?() -> {:error, :not_configured}
+        not present?(user.email) -> {:error, :no_email}
+        true -> broker_connect(user, String.trim(user.email))
+      end
+
+    case result do
+      {:ok, conn} ->
+        changed(user.id, "plane")
+
+        Audit.log_web(scope, "connection.linked", %{
+          system: "plane",
+          status: conn.status,
+          via: "broker"
+        })
+
+        result
+
+      {:error, reason} ->
+        Audit.log_web(scope, "connection.broker_failed", %{system: "plane"},
+          outcome: "error",
+          error: reason
+        )
+
+        result
+    end
+  end
+
+  defp broker_connect(user, email) do
+    with {:ok, made} <- Broker.create(email) do
+      secret = %{"token" => made.token, "broker_token_id" => made.id, "broker_email" => email}
+
+      stored =
+        with {:ok, _secret, identity} <- verified_plane(user, %{"token" => made.token}) do
+          attrs =
+            Map.merge(tested(user, identity), %{kind: "broker", expires_at: made.expires_at})
+
+          store(user, "plane", secret, attrs)
+        end
+
+      case stored do
+        {:ok, _conn} = ok ->
+          ok
+
+        {:error, reason} ->
+          Broker.revoke(email, made.id)
+
+          {:error,
+           if(reason == :wrong_workspace, do: :not_workspace_member, else: :token_check_failed)}
+      end
+    end
+  end
+
+  @doc """
+  Whether a broker-made connection should be reconnected now: Plane rejected it, or it expires
+  within #{@broker_reconnect_days} days.
+  """
+  def reconnect_soon?(%{kind: "broker", status: "needs_reconnect"}), do: true
+
+  def reconnect_soon?(%{kind: "broker", expires_at: %DateTime{} = at}),
+    do: DateTime.diff(at, DateTime.utc_now(), :day) < @broker_reconnect_days
+
+  def reconnect_soon?(_connection), do: false
+
+  @doc """
+  Called when Plane answers 401 to a broker-made token: marks that connection for reconnection
+  (only if it still holds the same token).
+  """
+  def plane_rejected(%{"connection_id" => id, "token" => token}) when is_binary(id) do
+    Repo.transact(fn ->
+      case Repo.one(from c in Connection, where: c.id == ^id, lock: "FOR UPDATE") do
+        %Connection{kind: "broker", secret: %{"token" => ^token}} = conn ->
+          conn
+          |> Ecto.Changeset.change(status: "needs_reconnect", last_error: "rejected by Plane")
+          |> Repo.update()
+
+        _ ->
+          {:error, :connection_changed}
+      end
+    end)
+    |> case do
+      {:ok, conn} -> changed(conn.user_id, "plane")
+      _ -> :ok
+    end
+
+    :ok
+  end
+
+  def plane_rejected(_cred), do: :ok
+
   defp fetch_linkable("forgejo"), do: {:error, :not_linkable}
   # Linked through its OAuth flow (`store_github/3`), never by pasting a token.
   defp fetch_linkable("github"), do: {:error, :not_linkable}
@@ -116,14 +225,15 @@ defmodule Switchboard.Connections do
     end
   end
 
+  # Systems whose earlier credential may be revocable when it is replaced.
   defp store(user, system, secret, attrs) do
-    if OAuthClient.supports?(system) do
+    if OAuthClient.supports?(system) or system == "plane" do
       Repo.transact(fn ->
         lock_slot(user.id, system)
         previous = locked_connection(user.id, system)
 
         with {:ok, updated} <- save_connection(previous, user, system, secret, attrs) do
-          if previous && previous.kind == "oauth", do: revoke(previous)
+          if previous && previous.kind in ["oauth", "broker"], do: revoke(previous)
           {:ok, updated}
         end
       end)
@@ -209,9 +319,13 @@ defmodule Switchboard.Connections do
           {:ok, identity} ->
             attrs = tested(user, identity)
 
-            if is_struct(secret, OAuthCredential) and attrs.identity_matches != true,
-              do: %{attrs | status: "needs_reconnect", last_error: "identity mismatch"},
-              else: attrs
+            if (is_struct(secret, OAuthCredential) or conn.kind == "broker") and
+                 attrs.identity_matches != true,
+               do: %{attrs | status: "needs_reconnect", last_error: "identity mismatch"},
+               else: attrs
+
+          {:error, :unauthorized} when conn.kind == "broker" ->
+            %{status: "needs_reconnect", last_error: "rejected by Plane"}
 
           {:error, :needs_reconnect} ->
             %{status: "needs_reconnect", last_error: "authorization expired"}
@@ -312,6 +426,12 @@ defmodule Switchboard.Connections do
   defp revoke(%Connection{system: "github", secret: %{"access_token" => token}}),
     do: Switchboard.GitHub.Login.revoke(token)
 
+  defp revoke(%Connection{
+         kind: "broker",
+         secret: %{"broker_token_id" => id, "broker_email" => email}
+       }),
+       do: Broker.revoke(email, id)
+
   defp revoke(%Connection{kind: "oauth", system: system, secret: secret}) do
     with {:ok, provider} <- OAuthClient.fetch(system), do: OAuthClient.revoke(provider, secret)
   end
@@ -327,6 +447,9 @@ defmodule Switchboard.Connections do
       %Connection{system: system, kind: "oauth"} when system != "github" ->
         {:error, :needs_reconnect}
 
+      %Connection{kind: "broker"} = connection ->
+        broker_credential(connection)
+
       %Connection{status: "rejected"} ->
         {:error, :rejected}
 
@@ -336,6 +459,17 @@ defmodule Switchboard.Connections do
       nil ->
         {:error, :not_connected}
     end
+  end
+
+  # The connection id lets `Switchboard.Plane` report a 401 (`plane_rejected/1`).
+  defp broker_credential(%Connection{status: status})
+       when status in ["needs_reconnect", "rejected"],
+       do: {:error, :needs_reconnect}
+
+  defp broker_credential(%Connection{secret: secret, expires_at: at} = conn) do
+    if at && DateTime.compare(at, DateTime.utc_now()) != :gt,
+      do: {:error, :needs_reconnect},
+      else: {:ok, Map.put(secret, "connection_id", conn.id)}
   end
 
   defp oauth_credential(%Connection{status: status, identity_matches: true} = conn)
