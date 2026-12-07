@@ -2,6 +2,8 @@
 
 Switchboard connects Claude Code and Codex to Plane, Forgejo, Argus, Outline, Rocket.Chat, a releases feed and (optionally) GitHub through one remote MCP endpoint. Developers link their own accounts. Switchboard checks permissions and records each tool call in the audit log.
 
+![Get started with Switchboard, showing sample tasks, a CI watch, and agent setup progress](docs/screenshots/get-started.png)
+
 ## Primeros pasos
 
 1. Conecta tu cliente con el bloque correspondiente (sustituye el dominio del ejemplo por el de tu organización). Se abrirá el navegador para iniciar sesión con Forgejo; en Claude Code, ejecuta el inicio de sesión desde una terminal interactiva.
@@ -26,6 +28,16 @@ claude mcp login switchboard
 ```sh
 codex mcp add switchboard --url https://switchboard.example.com/mcp
 ```
+
+## Screenshots
+
+**Connections** shows which accounts are linked and which still need to be connected.
+
+![Connections showing linked Forgejo, Plane, and Outline accounts and unlinked Argus and Rocket.Chat accounts](docs/screenshots/connections.png)
+
+**Usage** shows tool call volume, success rates, and activity by client and upstream system.
+
+![Admin usage dashboard with daily tool calls, active users, and breakdowns by tool, client, and system](docs/screenshots/usage-stats.png)
 
 ## Project status
 
