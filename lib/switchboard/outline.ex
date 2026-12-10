@@ -1,5 +1,5 @@
 defmodule Switchboard.Outline do
-  @moduledoc "Read-only client for Outline's API (1.x), with the caller's own API key."
+  @moduledoc "Client for Outline's API (1.x), with the caller's own API key. Writes: drafts, updates, publishing."
 
   alias Switchboard.Upstreams
 
@@ -42,10 +42,13 @@ defmodule Switchboard.Outline do
          {:ok, %{"data" => doc}} <- post(cred, "documents.info", params) do
       {:ok,
        %{
+         "id" => doc["id"],
          "title" => doc["title"],
          "url" => absolute(doc["url"]),
          "text" => doc["text"] || "",
-         "updated_at" => doc["updatedAt"]
+         "updated_at" => doc["updatedAt"],
+         "published_at" => doc["publishedAt"],
+         "created_by_id" => get_in(doc, ["createdBy", "id"])
        }}
     end
   end
@@ -73,6 +76,37 @@ defmodule Switchboard.Outline do
         error
     end
   end
+
+  @doc """
+  Updates a document with `documents.update`. `params` may carry `text`, `append`, `title`,
+  `publish` and `collectionId`; only what is passed changes (publish state and title stay as
+  they are otherwise). Returns `{:ok, %{title, url, updated_at, published_at}}`.
+  """
+  def update(cred, id, params) do
+    with {:ok, %{"data" => doc}} <- post(cred, "documents.update", Map.put(params, :id, id)) do
+      {:ok,
+       %{
+         "title" => doc["title"],
+         "url" => absolute(doc["url"]),
+         "updated_at" => doc["updatedAt"],
+         "published_at" => doc["publishedAt"]
+       }}
+    else
+      {:ok, _} -> {:error, :unexpected_response}
+      error -> error
+    end
+  end
+
+  @doc "The key's user id (`auth.info`), or `nil` when Outline doesn't say."
+  def user_id(cred) do
+    case post(cred, "auth.info", %{}) do
+      {:ok, %{"data" => %{"user" => %{"id" => id}}}} -> id
+      _ -> nil
+    end
+  end
+
+  @doc "A document's link without fetching it (`/doc/<urlId>` redirects in Outline)."
+  def doc_url(id), do: Upstreams.base_url(:outline) <> "/doc/" <> id
 
   @doc "Extracts a document id (urlId) from an Outline URL, or returns the input."
   def document_id(input) do
