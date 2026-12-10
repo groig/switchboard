@@ -17,7 +17,7 @@ defmodule Switchboard.Upstreams.Outline do
   def permissions,
     do:
       gettext(
-        "A personal API key. Read and write documents; Switchboard only creates drafts, never publishes."
+        "A personal API key. Read and write documents; Switchboard creates drafts, edits documents and publishes your drafts only when you confirm."
       )
 
   @impl true

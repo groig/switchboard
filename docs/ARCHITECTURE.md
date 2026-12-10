@@ -203,8 +203,8 @@ cross-system tool ──▶ FanOut.run/2 (one task per system, shared time budge
   whole), one work item's reads (the item, its comments and links) for 60 s, projects, states,
   members and `users/me` for 10 minutes. People's Plane keys are shared with their other tools
   (about 60 requests a minute), so repeated `my_work` calls and re-reads of a task don't burn the
-  budget. A Plane write (`plane_comment`, `plane_set_state`) drops that task's cached reads, its
-  project's item lists and `my_items`; other tasks stay cached.
+  budget. A Plane write (`plane_comment`, `plane_set_state`, `plane_create_item`) drops that task's
+  cached reads, its project's item lists and `my_items`; other tasks stay cached.
 - **Plane budget** (`Switchboard.Plane.Budget`): every uncached Plane request is counted per key
   (a sliding minute), and Plane's `X-RateLimit-Remaining`/`X-RateLimit-Reset` headers, when sent,
   lower the estimate (the person's other tools use the key too). After a 429 the key fails fast
@@ -224,8 +224,9 @@ cross-system tool ──▶ FanOut.run/2 (one task per system, shared time budge
 Writes go through the same `Tools.run/3` policy (kill switch, read-only mode, rate limit — 10 per
 person per minute by default —, audit) and the same guard, with two extra rules:
 
-- **Only the person's own credential.** `plane_comment`, `plane_set_state` (Plane key),
-  `error_resolve`, `error_ignore` (Argus token), `docs_draft` (Outline key) and `send_message`
+- **Only the person's own credential.** `plane_comment`, `plane_set_state`, `plane_create_item`
+  (Plane key),
+  `error_resolve`, `error_ignore` (Argus token), `docs_draft`, `docs_update`, `docs_publish` (Outline key) and `send_message`
   (Rocket.Chat token + user id) refuse when it's missing. There is no fallback to a service
   credential anywhere; the policy-matrix test (`test/switchboard/write_tools_test.exs`) checks it
   for every write tool, together with read-only mode and the kill switches.
@@ -239,6 +240,9 @@ person per minute by default —, audit) and the same guard, with two extra rule
 | `error_resolve`, `error_ignore` | `POST /api/v1/projects/{slug}/issues/{id}/resolve` / `ignore` | ignore only for errors that need no fix (description) |
 | `error_resolve` (bulk: `before` and/or `ids`) | `POST /api/v1/projects/{slug}/issues/resolve` with `last_seen_before`, `ids`, `dry_run` | a dry run unless `confirm: true`, so the agent shows the count and sample first; Argus refuses dates less than a day ago, caps each call and never touches ignored issues; a 404 without "Project not found" means an older Argus without the endpoint |
 | `docs_draft` | `POST /api/documents.create` with `publish: false` | refuses to report success if Outline says it was published |
+| `plane_create_item` | `POST .../projects/{id}/work-items/` (`name`, `description_html`, `priority`, `state`, `assignees`, `labels`) | project resolved by identifier among the person's projects; `state`, `assignees` (username or email, workspace members) and `labels` (existing names only, never created) must resolve or the call fails listing the valid choices, nothing is dropped silently; Markdown subset converted to escaped HTML; drops the project's cached reads |
+| `docs_update` | `POST /api/documents.info` (read), then `POST /api/documents.update` with `text` (and `append: true` for `append`) | modes `append`, `replace_section`, `insert_before`, `insert_after`, `replace_all`; a dry run (compact diff plus the document's `updatedAt` as `revision`) unless `confirm: true`; applying needs that revision and is refused when the document changed since; a heading (with its level) must match exactly once, headings inside code fences don't count; never sends `publish`, and `title` only when passed |
+| `docs_publish` | `POST /api/documents.info` (read), then `POST /api/documents.update` with `publish: true` (and `collectionId`) | refuses a document that is already published (with its link) or a draft someone else started; the description says publishing exposes it to the collection |
 | `send_message` | `rooms.info` + `subscriptions.getOne` for channels, `users.info` + `im.create` for DMs, then `chat.postMessage` | refuses `@all`, `@here`, `@everyone`, channels the person isn't in, > 4 000 characters; the text is redacted in the audit log |
 | `notify_me` | the bot user: `users.info`, `im.create`, `chat.postMessage` | DM to the caller only; ≤ 1 000 characters; 30 per hour; mentions defused; notice line in the person's language |
 

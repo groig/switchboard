@@ -35,11 +35,22 @@ defmodule Switchboard.WriteToolsTest do
   @writes %{
     "plane_comment" => {%{"id" => "DEMO-12", "text" => "Ready for QA"}, :plane},
     "plane_set_state" => {%{"id" => "DEMO-12", "state" => "in review"}, :plane},
+    "plane_create_item" =>
+      {%{"project" => "DEMO", "title" => "New thing", "description" => "Body"}, :plane},
     "request_signoff" =>
       {%{"id" => "PROJ-123", "signer_email" => "requester@example.com"}, :plane},
     "error_resolve" => {%{"project" => "demo-api", "id" => "7"}, :argus},
     "error_ignore" => {%{"project" => "demo-api", "id" => "7"}, :argus},
     "docs_draft" => {%{"title" => "QA handoff", "text" => "## Steps"}, :outline},
+    "docs_update" =>
+      {%{
+         "id" => "s3c710nDoc",
+         "mode" => "append",
+         "text" => "More",
+         "confirm" => true,
+         "revision" => "2026-11-02T10:00:00Z"
+       }, :outline},
+    "docs_publish" => {%{"id" => "x1Y2z3W4v5"}, :outline},
     "send_message" => {%{"to" => "#demo-dev", "text" => "Ready for QA"}, :rocketchat},
     "notify_me" => {%{"text" => "CI passed"}, nil}
   }

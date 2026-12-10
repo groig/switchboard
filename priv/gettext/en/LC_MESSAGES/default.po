@@ -49,17 +49,17 @@ msgstr ""
 msgid "%{m}m %{s}s"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:805
+#: lib/switchboard_web/live/connections_live.ex:809
 #, elixir-autogen, elixir-format
 msgid "%{system} linked. You can delete the key from your computer."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:814
+#: lib/switchboard_web/live/connections_live.ex:818
 #, elixir-autogen, elixir-format
 msgid "%{system} rejected this key. Check it and try again."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:809
+#: lib/switchboard_web/live/connections_live.ex:813
 #, elixir-autogen, elixir-format
 msgid "%{system} saved, but it couldn't be tested now. Test it again later."
 msgstr ""
@@ -71,7 +71,7 @@ msgstr ""
 
 #: lib/switchboard/upstreams/outline.ex:19
 #, elixir-autogen, elixir-format
-msgid "A personal API key. Read and write documents; Switchboard only creates drafts, never publishes."
+msgid "A personal API key. Read and write documents; Switchboard creates drafts, edits documents and publishes your drafts only when you confirm."
 msgstr ""
 
 #: lib/switchboard/upstreams/argus.ex:23
@@ -105,7 +105,7 @@ msgstr ""
 msgid "Access token"
 msgstr ""
 
-#: lib/switchboard_web/components/core_components.ex:1012
+#: lib/switchboard_web/components/core_components.ex:1023
 #: lib/switchboard_web/live/dev/design_live.ex:282
 #, elixir-autogen, elixir-format
 msgid "Actions"
@@ -334,7 +334,7 @@ msgstr ""
 msgid "Copy it now: Switchboard can't show it again."
 msgstr ""
 
-#: lib/switchboard_web/components/core_components.ex:1176
+#: lib/switchboard_web/components/core_components.ex:1187
 #, elixir-autogen, elixir-format
 msgid "Couldn't copy to the clipboard"
 msgstr ""
@@ -344,7 +344,7 @@ msgstr ""
 msgid "Couldn't reach the system. Try again later."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:834
+#: lib/switchboard_web/live/connections_live.ex:838
 #, elixir-autogen, elixir-format
 msgid "Couldn't save the key."
 msgstr ""
@@ -471,7 +471,7 @@ msgstr ""
 msgid "Expires"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:829
+#: lib/switchboard_web/live/connections_live.ex:833
 #, elixir-autogen, elixir-format
 msgid "Fill in every field."
 msgstr ""
@@ -801,7 +801,7 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: lib/switchboard_web/components/core_components.ex:540
+#: lib/switchboard_web/components/core_components.ex:551
 #, elixir-autogen, elixir-format
 msgid "Search"
 msgstr ""
@@ -902,7 +902,7 @@ msgstr ""
 msgid "Tested a key"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:832
+#: lib/switchboard_web/live/connections_live.ex:836
 #, elixir-autogen, elixir-format
 msgid "That doesn't look like a %{system} key."
 msgstr ""
@@ -1075,7 +1075,7 @@ msgstr ""
 msgid "just now"
 msgstr ""
 
-#: lib/switchboard_web/components/core_components.ex:1145
+#: lib/switchboard_web/components/core_components.ex:1156
 #: lib/switchboard_web/format.ex:144
 #, elixir-autogen, elixir-format
 msgid "never"
@@ -2593,7 +2593,7 @@ msgstr ""
 msgid "Couldn’t confirm the request. Check My sign-offs before trying again."
 msgstr ""
 
-#: lib/switchboard_web/components/core_components.ex:848
+#: lib/switchboard_web/components/core_components.ex:859
 #, elixir-autogen, elixir-format
 msgid "Couldn’t load this section."
 msgstr ""
@@ -2608,7 +2608,7 @@ msgstr ""
 msgid "Disconnect %{name}’s clients, revoke personal tokens and sign them out?"
 msgstr ""
 
-#: lib/switchboard_web/components/core_components.ex:827
+#: lib/switchboard_web/components/core_components.ex:838
 #: lib/switchboard_web/live/activity_live.ex:90
 #: lib/switchboard_web/live/admin/audit_live.ex:117
 #: lib/switchboard_web/live/admin/stats_live.ex:213
@@ -2651,7 +2651,7 @@ msgstr ""
 msgid "Request a signature when a task’s scope is ready for review."
 msgstr ""
 
-#: lib/switchboard_web/components/core_components.ex:858
+#: lib/switchboard_web/components/core_components.ex:869
 #, elixir-autogen, elixir-format
 msgid "Retrying…"
 msgstr ""
@@ -2687,7 +2687,7 @@ msgstr ""
 msgid "Switchboard couldn’t reach this service."
 msgstr ""
 
-#: lib/switchboard_web/components/core_components.ex:860
+#: lib/switchboard_web/components/core_components.ex:871
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr ""
@@ -2785,7 +2785,7 @@ msgstr ""
 msgid "Paste it below to check your account and access to %{workspace}."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:827
+#: lib/switchboard_web/live/connections_live.ex:831
 #, elixir-autogen, elixir-format
 msgid "Plane could not verify the token. Try again."
 msgstr ""
@@ -2795,7 +2795,7 @@ msgstr ""
 msgid "The %{system} account does not match your Switchboard account."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:817
+#: lib/switchboard_web/live/connections_live.ex:821
 #, elixir-autogen, elixir-format
 msgid "This Plane token belongs to a different account."
 msgstr ""
@@ -2805,7 +2805,7 @@ msgstr ""
 msgid "This connection request expired or came from another browser. Try again."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:821
+#: lib/switchboard_web/live/connections_live.ex:825
 #, elixir-autogen, elixir-format
 msgid "This token cannot access the Plane workspace %{workspace}."
 msgstr ""
@@ -2928,12 +2928,12 @@ msgstr ""
 msgid "Plane connection failed"
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:795
+#: lib/switchboard_web/live/connections_live.ex:799
 #, elixir-autogen, elixir-format
 msgid "Plane did not accept the new token. Try again, or paste a personal token instead."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:799
+#: lib/switchboard_web/live/connections_live.ex:803
 #, elixir-autogen, elixir-format
 msgid "Plane's token service can't be reached right now. Try again later, or paste a personal token instead."
 msgstr ""
@@ -2943,7 +2943,7 @@ msgstr ""
 msgid "Switchboard will create a Plane API token in your name (%{email}), labelled “Switchboard” and valid for %{days} days. It acts as you, with your own workspace role. You can see and delete it in Plane under Profile settings → API tokens."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:786
+#: lib/switchboard_web/live/connections_live.ex:787
 #, elixir-autogen, elixir-format
 msgid "The Plane account with your email is a bot account. Paste a personal token instead."
 msgstr ""
@@ -2963,7 +2963,7 @@ msgstr ""
 msgid "Your Plane account is not a member of the workspace %{workspace}. Ask a Plane admin to add you."
 msgstr ""
 
-#: lib/switchboard_web/live/connections_live.ex:790
+#: lib/switchboard_web/live/connections_live.ex:793
 #, elixir-autogen, elixir-format
 msgid "Your Switchboard account has no email to find your Plane account by. Paste a personal token instead."
 msgstr ""

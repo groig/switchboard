@@ -32,10 +32,13 @@ defmodule Switchboard.Tools do
     # Writes (confirm first) and notifications.
     Switchboard.Tools.PlaneComment,
     Switchboard.Tools.PlaneSetState,
+    Switchboard.Tools.PlaneCreateItem,
     Switchboard.Tools.RequestSignoff,
     Switchboard.Tools.ErrorResolve,
     Switchboard.Tools.ErrorIgnore,
     Switchboard.Tools.DocsDraft,
+    Switchboard.Tools.DocsUpdate,
+    Switchboard.Tools.DocsPublish,
     Switchboard.Tools.SendMessage,
     Switchboard.Tools.NotifyMe,
     # Watches: DMs to the caller when something finishes (writes that only affect the caller).

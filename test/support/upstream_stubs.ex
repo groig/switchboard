@@ -275,9 +275,18 @@ defmodule Switchboard.UpstreamStubs do
   defp plane(conn, @ws <> "/members/"),
     do:
       Req.Test.json(conn, [
-        %{"id" => "u-bruno", "display_name" => "bruno"},
-        %{"id" => @me, "display_name" => "ana"}
+        %{"id" => "u-bruno", "display_name" => "bruno", "email" => "bruno@example.com"},
+        %{"id" => @me, "display_name" => "ana", "email" => "ana@example.com"}
       ])
+
+  defp plane(conn, @ws <> "/projects/p-demo/labels/") do
+    Req.Test.json(conn, %{
+      "results" => [
+        %{"id" => "l-billing", "name" => "billing"},
+        %{"id" => "l-bug", "name" => "bug"}
+      ]
+    })
+  end
 
   defp plane(conn, @ws <> "/projects/p-demo/states/") do
     Req.Test.json(conn, %{
@@ -911,15 +920,61 @@ defmodule Switchboard.UpstreamStubs do
   end
 
   defp outline(conn, "/api/documents.info") do
-    %{"id" => "a1B2c3D4e5"} = conn.private.json_body
-    text = "# Before\n\n" <> String.duplicate("line of text\n", 1_000)
+    case conn.private.json_body do
+      %{"id" => "a1B2c3D4e5"} ->
+        text = "# Before\n\n" <> String.duplicate("line of text\n", 1_000)
+
+        Req.Test.json(conn, %{
+          "data" => %{
+            "id" => "doc-uuid-1",
+            "title" => "Deploy checklist",
+            "url" => "/doc/deploy-checklist-a1B2c3D4e5",
+            "text" => text,
+            "updatedAt" => "2026-11-02T10:00:00Z",
+            "publishedAt" => "2026-11-01T10:00:00Z"
+          }
+        })
+
+      # A published document with sections (and a fake heading inside a code block).
+      %{"id" => "s3c710nDoc"} ->
+        Req.Test.json(conn, %{
+          "data" => %{
+            "id" => "doc-uuid-2",
+            "title" => "Runbook",
+            "url" => "/doc/runbook-s3c710nDoc",
+            "text" => outline_sections_text(),
+            "updatedAt" => "2026-11-02T10:00:00Z",
+            "publishedAt" => "2026-11-01T10:00:00Z"
+          }
+        })
+
+      # A draft of the signed-in person.
+      %{"id" => "x1Y2z3W4v5"} ->
+        outline_draft(conn, "u-outline-ana")
+
+      # A draft somebody else started.
+      %{"id" => "d4Raft0thr"} ->
+        outline_draft(conn, "u-outline-other")
+    end
+  end
+
+  defp outline(conn, "/api/auth.info"),
+    do: Req.Test.json(conn, %{"data" => %{"user" => %{"id" => "u-outline-ana"}}})
+
+  defp outline(conn, "/api/documents.update") do
+    body = conn.private.json_body
 
     Req.Test.json(conn, %{
       "data" => %{
-        "title" => "Deploy checklist",
-        "url" => "/doc/deploy-checklist-a1B2c3D4e5",
-        "text" => text,
-        "updatedAt" => "2026-11-02T10:00:00Z"
+        "title" =>
+          body["title"] || if(body["id"] == "doc-uuid-3", do: "QA handoff", else: "Runbook"),
+        "url" =>
+          if(body["id"] == "doc-uuid-3",
+            do: "/doc/qa-handoff-x1Y2z3W4v5",
+            else: "/doc/runbook-s3c710nDoc"
+          ),
+        "updatedAt" => "2026-11-04T10:00:00Z",
+        "publishedAt" => "2026-11-01T10:00:00Z"
       }
     })
   end
@@ -938,7 +993,49 @@ defmodule Switchboard.UpstreamStubs do
     })
   end
 
+  defp outline_draft(conn, owner) do
+    Req.Test.json(conn, %{
+      "data" => %{
+        "id" => "doc-uuid-3",
+        "title" => "QA handoff",
+        "url" => "/doc/qa-handoff-x1Y2z3W4v5",
+        "text" => "## Steps\n",
+        "updatedAt" => "2026-11-03T10:00:00Z",
+        "publishedAt" => nil,
+        "createdBy" => %{"id" => owner}
+      }
+    })
+  end
+
+  @doc "The body of the `s3c710nDoc` fixture."
+  def outline_sections_text do
+    """
+    # Runbook
+
+    Intro.
+
+    ## Steps
+
+    1. Run it.
+
+    ```
+    ## Not a heading
+    ```
+
+    ### Details
+
+    Nested text.
+
+    ## Rollback
+
+    Last section.
+    """
+  end
+
   # Plane writes.
+  defp plane_write(conn, @ws <> "/projects/p-demo/work-items/"),
+    do: conn |> put_status(201) |> Req.Test.json(%{"id" => "i-13", "sequence_id" => 13})
+
   defp plane_write(conn, @ws <> "/projects/p-demo/work-items/i-12/comments/"),
     do: conn |> put_status(201) |> Req.Test.json(%{"id" => "c-new"})
 

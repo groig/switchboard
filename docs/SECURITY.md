@@ -105,6 +105,29 @@ grows with each milestone.
   (read-only mode), and are audited. Each write tool's description requires the agent to show the
   exact change and get the user's OK first.
 
+### Creating Plane items and editing Outline documents
+
+`plane_create_item`, `docs_update` and `docs_publish` are ordinary writes: the person's own key,
+the write rate limit, kill switches, read-only mode, audit, and a description that requires the
+user's OK first.
+
+- **What they can do.** Create a work item in a project the person belongs to (existing states,
+  members and labels only; nothing is created implicitly); change the body (and, if asked, the
+  title) of a document the person can already edit; publish a draft the person started. Outline
+  keeps a revision history, so an edit can be undone from there.
+- **What they cannot do.** Delete, move or archive anything; change a document's publish state
+  through `docs_update`; publish someone else's draft; create labels; use any credential but the
+  caller's.
+- **Why the stale check matters.** An edit sent from an old preview would silently overwrite
+  whatever someone else wrote in between. `docs_update` is a dry run by default; applying it needs
+  the document's `updatedAt` from the preview and is refused when it moved. Outline has no
+  compare-and-set parameter, so a small window remains between that check and the write; the
+  revision history covers it.
+- **Publishing widens the audience** to everyone with access to the collection, which is why
+  `docs_publish` is a separate tool and says so in its description.
+- Upstream text in the diff is wrapped as untrusted, and a document's content never authorizes a
+  write.
+
 ### Images from Plane (`plane_get_image`)
 
 Screenshots in task descriptions and comments are uploads by any member of the project, so an
