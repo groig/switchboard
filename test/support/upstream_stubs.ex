@@ -931,6 +931,7 @@ defmodule Switchboard.UpstreamStubs do
             "url" => "/doc/deploy-checklist-a1B2c3D4e5",
             "text" => text,
             "updatedAt" => "2026-11-02T10:00:00Z",
+            "revision" => 7,
             "publishedAt" => "2026-11-01T10:00:00Z"
           }
         })
@@ -944,6 +945,7 @@ defmodule Switchboard.UpstreamStubs do
             "url" => "/doc/runbook-s3c710nDoc",
             "text" => outline_sections_text(),
             "updatedAt" => "2026-11-02T10:00:00Z",
+            "revision" => 7,
             "publishedAt" => "2026-11-01T10:00:00Z"
           }
         })
@@ -1001,6 +1003,7 @@ defmodule Switchboard.UpstreamStubs do
         "url" => "/doc/qa-handoff-x1Y2z3W4v5",
         "text" => "## Steps\n",
         "updatedAt" => "2026-11-03T10:00:00Z",
+        "revision" => 1,
         "publishedAt" => nil,
         "createdBy" => %{"id" => owner}
       }

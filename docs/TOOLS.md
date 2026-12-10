@@ -467,7 +467,7 @@ Arguments:
 | `text` | string | yes | Markdown to add or put in place. |
 | `confirm` | boolean | no | true applies the change, after the user approved the dry run. Default false: dry run. |
 | `heading` | string | no | For the section modes: the exact heading with its level, `## Steps`. |
-| `revision` | string | no | The marker the dry run returned; required with `confirm: true`. |
+| `revision` | integer \| string | no | The marker the dry run returned; required with `confirm: true`. |
 | `title` | string | no | Optional new title. |
 
 Aliases (renamed when the real name is absent): `section` → `heading`; `doc`, `document_id`, `url` → `id`.
@@ -482,7 +482,7 @@ Example call: `{"id":"https://docs.example.com/doc/deploy-checklist-a1B2c3D4e5",
 + Run the previous release.
 ```
 
-Revision: `2026-11-02T10:00:00.000Z`. Show the user this diff and, after their OK, call docs_update again with the same arguments plus `confirm: true` and that revision.
+Revision: `7`. Show the user this diff and, after their OK, call docs_update again with the same arguments plus `confirm: true` and that revision.
 ````
 
 

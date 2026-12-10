@@ -48,7 +48,7 @@ defmodule Switchboard.WriteToolsTest do
          "mode" => "append",
          "text" => "More",
          "confirm" => true,
-         "revision" => "2026-11-02T10:00:00Z"
+         "revision" => 7
        }, :outline},
     "docs_publish" => {%{"id" => "x1Y2z3W4v5"}, :outline},
     "send_message" => {%{"to" => "#demo-dev", "text" => "Ready for QA"}, :rocketchat},

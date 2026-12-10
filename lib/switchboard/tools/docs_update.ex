@@ -52,7 +52,7 @@ defmodule Switchboard.Tools.DocsUpdate do
             "true applies the change, after the user approved the dry run. Default false: dry run."
         },
         "revision" => %{
-          "type" => "string",
+          "type" => ["integer", "string"],
           "description" => "The marker the dry run returned; required with `confirm: true`."
         }
       },
@@ -82,7 +82,7 @@ defmodule Switchboard.Tools.DocsUpdate do
       output:
         "**Dry run, nothing was changed.** Deploy checklist: append at the end.\n\n" <>
           "```diff\n+ ## Rollback\n+ Run the previous release.\n```\n\n" <>
-          "Revision: `2026-11-02T10:00:00.000Z`. Show the user this diff and, after their OK, " <>
+          "Revision: `7`. Show the user this diff and, after their OK, " <>
           "call docs_update again with the same arguments plus `confirm: true` and that revision."
     }
   end
@@ -92,7 +92,7 @@ defmodule Switchboard.Tools.DocsUpdate do
     confirm? = args["confirm"] == true
     heading = args["heading"]
     title = args["title"] && String.trim(args["title"])
-    revision = args["revision"] && String.trim(args["revision"])
+    revision = args["revision"] && args["revision"] |> to_string() |> String.trim()
 
     with true <- mode in @modes || {:error, "mode must be one of: #{Enum.join(@modes, ", ")}"},
          true <- String.trim(text) != "" || {:error, "text must not be empty"},
@@ -113,9 +113,13 @@ defmodule Switchboard.Tools.DocsUpdate do
          {:ok, doc} <- Outline.info(cred, input) |> outline_error(),
          {:ok, new_text} <- Sections.apply_edit(doc["text"], mode, heading, text) do
       cond do
-        confirm? and doc["updated_at"] != revision ->
+        not is_integer(doc["revision"]) ->
           {:error,
-           "The document changed since the preview (revision #{doc["updated_at"]}, you passed " <>
+           "Outline did not report this document's revision, so a safe edit can't be checked. Nothing was changed."}
+
+        confirm? and to_string(doc["revision"]) != revision ->
+          {:error,
+           "The document changed since the preview (revision #{doc["revision"]}, you passed " <>
              "#{revision}); nothing was changed. Run the dry run again, show the user the new diff and ask again. #{doc["url"]}"}
 
         new_text == doc["text"] and is_nil(title) ->
@@ -134,9 +138,13 @@ defmodule Switchboard.Tools.DocsUpdate do
   defp apply_edit(cred, doc, mode, new_text, title) do
     params =
       case mode do
-        "append" -> %{text: String.replace_prefix(new_text, doc["text"], ""), append: true}
-        _ -> %{text: new_text}
+        "append" ->
+          %{text: String.replace_prefix(new_text, doc["text"], ""), editMode: "append"}
+
+        _ ->
+          %{text: new_text}
       end
+      |> Map.put(:lastRevision, doc["revision"])
       |> then(&if(title, do: Map.put(&1, :title, title), else: &1))
 
     case Outline.update(cred, doc["id"] || Outline.document_id(doc["url"]), params) do
@@ -146,9 +154,18 @@ defmodule Switchboard.Tools.DocsUpdate do
            "Outline keeps the revision history, so the previous version can be restored: " <>
            "#{updated["url"] || doc["url"]}"}
 
+      {:error, {:status, status}} when status in [400, 409, 412] ->
+        {:error, stale_message(doc)}
+
       {:error, reason} ->
         {:error, problem(:outline, reason)}
     end
+  end
+
+  defp stale_message(doc) do
+    "Outline refused the update because the document changed since the preview (revision " <>
+      "#{doc["revision"]} was current a moment ago); nothing was changed. Run the dry run again, show the " <>
+      "user the new diff and ask again. #{doc["url"]}"
   end
 
   defp preview(doc, mode, heading, new_text, title) do
@@ -158,9 +175,9 @@ defmodule Switchboard.Tools.DocsUpdate do
     [
       "**Dry run, nothing was changed.** #{cell(doc["title"], 100)}: #{describe(mode)}#{where}.#{renamed}",
       untrusted(diff(doc["text"], new_text), "outline", doc: doc["url"]),
-      "Revision: `#{doc["updated_at"]}`. Show the user this diff and, after their explicit OK, " <>
+      "Revision: `#{doc["revision"]}`. Show the user this diff and, after their explicit OK, " <>
         "call docs_update again with the same arguments plus `confirm: true` and " <>
-        "`revision: \"#{doc["updated_at"]}\"`."
+        "`revision: #{doc["revision"]}`."
     ]
     |> Enum.join("\n\n")
   end

@@ -47,6 +47,7 @@ defmodule Switchboard.Outline do
          "url" => absolute(doc["url"]),
          "text" => doc["text"] || "",
          "updated_at" => doc["updatedAt"],
+         "revision" => doc["revision"],
          "published_at" => doc["publishedAt"],
          "created_by_id" => get_in(doc, ["createdBy", "id"])
        }}
@@ -78,8 +79,9 @@ defmodule Switchboard.Outline do
   end
 
   @doc """
-  Updates a document with `documents.update`. `params` may carry `text`, `append`, `title`,
-  `publish` and `collectionId`; only what is passed changes (publish state and title stay as
+  Updates a document with `documents.update`. `params` may carry `text`, `title`,
+  `editMode`, `lastRevision` (Outline rejects the update atomically when it isn't the document's
+  current revision), `publish` and `collectionId`; only what is passed changes (publish state and title stay as
   they are otherwise). Returns `{:ok, %{title, url, updated_at, published_at}}`.
   """
   def update(cred, id, params) do

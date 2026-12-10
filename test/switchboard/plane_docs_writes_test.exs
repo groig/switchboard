@@ -7,7 +7,7 @@ defmodule Switchboard.PlaneDocsWritesTest do
 
   alias Switchboard.{Scope, Tools}
 
-  @rev "2026-11-02T10:00:00Z"
+  @rev 7
 
   setup do
     user =
@@ -173,7 +173,9 @@ defmodule Switchboard.PlaneDocsWritesTest do
       stub()
       assert {:ok, _} = doc_update(scope, %{"confirm" => true, "revision" => @rev})
       assert_received {:upstream_write, "outline.test", "POST", "/api/documents.update", _, body}
-      assert body["append"] == true
+      assert body["editMode"] == "append"
+      refute Map.has_key?(body, "append")
+      assert body["lastRevision"] == 7
       assert body["text"] == "\n## Notes\nN\n"
     end
 
@@ -191,11 +193,25 @@ defmodule Switchboard.PlaneDocsWritesTest do
       stub()
 
       assert {:error, msg} =
-               doc_update(scope, %{"confirm" => true, "revision" => "2026-10-01T00:00:00Z"})
+               doc_update(scope, %{"confirm" => true, "revision" => 3})
 
       assert msg =~ "changed since the preview"
       assert msg =~ "dry run again"
       refute_received {:upstream_write, _, _, _, _, _}
+    end
+
+    test "Outline's own compare-and-set rejection becomes the preview-again refusal", %{
+      scope: scope
+    } do
+      stub(%{
+        {"outline.test", "/api/documents.update"} => fn conn ->
+          conn |> Plug.Conn.put_status(400) |> Req.Test.json(%{"ok" => false})
+        end
+      })
+
+      assert {:error, msg} = doc_update(scope, %{"confirm" => true, "revision" => @rev})
+      assert msg =~ "changed since the preview"
+      assert msg =~ "dry run again"
     end
 
     test "confirm without a revision is refused", %{scope: scope} do
@@ -227,7 +243,7 @@ defmodule Switchboard.PlaneDocsWritesTest do
               "title" => "Dup",
               "url" => "/doc/x",
               "text" => "## A\n1\n## A\n2\n",
-              "updatedAt" => @rev
+              "revision" => @rev
             }
           })
         end

@@ -120,9 +120,10 @@ user's OK first.
   caller's.
 - **Why the stale check matters.** An edit sent from an old preview would silently overwrite
   whatever someone else wrote in between. `docs_update` is a dry run by default; applying it needs
-  the document's `updatedAt` from the preview and is refused when it moved. Outline has no
-  compare-and-set parameter, so a small window remains between that check and the write; the
-  revision history covers it.
+  the document's `revision` number from the preview, which it checks before writing and sends as
+  `lastRevision`: Outline compares it under a row lock and rejects the update atomically when the
+  document moved, so there is no window to overwrite someone else's edit. Outline's revision
+  history still allows an undo.
 - **Publishing widens the audience** to everyone with access to the collection, which is why
   `docs_publish` is a separate tool and says so in its description.
 - Upstream text in the diff is wrapped as untrusted, and a document's content never authorizes a
