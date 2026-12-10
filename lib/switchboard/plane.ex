@@ -372,6 +372,30 @@ defmodule Switchboard.Plane do
     end)
   end
 
+  @doc "Workspace members as a list of `%{id, name, email}`, cached."
+  def member_list(cred, user_id) do
+    Cache.fetch({:plane_member_list, user_id, key_id(cred)}, @cache_ttl, fn ->
+      with {:ok, body} <- get(cred, ws_path("/members/")) do
+        list = if is_list(body), do: body, else: body["results"] || []
+
+        {:ok,
+         Enum.map(list, fn m ->
+           %{"id" => m["id"], "name" => m["display_name"], "email" => m["email"]}
+         end)}
+      end
+    end)
+  end
+
+  @doc "A project's labels (`id`, `name`), cached. Labels are only read, never created."
+  def labels(cred, user_id, project_id) do
+    Cache.fetch({:plane_labels, user_id, project_id, key_id(cred)}, @cache_ttl, fn ->
+      with {:ok, body} <- get(cred, ws_path("/projects/#{project_id}/labels/"), per_page: 100) do
+        list = if is_list(body), do: body, else: body["results"] || []
+        {:ok, Enum.map(list, &Map.take(&1, ~w(id name)))}
+      end
+    end)
+  end
+
   @doc "A project's states (`name`, `group`), cached."
   def states(cred, user_id, project_id) do
     Cache.fetch({:plane_states, user_id, project_id, key_id(cred)}, @cache_ttl, fn ->
@@ -405,6 +429,18 @@ defmodule Switchboard.Plane do
       "comment_html" => html <> link_html
     })
     |> tap(fn _ -> forget_item(cred, identifier(item), item) end)
+  end
+
+  @doc """
+  Creates a work item (`POST .../projects/{id}/work-items/`). `attrs` carries `"name"`,
+  `"description_html"` and optionally `"priority"`, `"state"` (id), `"assignees"` and `"labels"`
+  (ids). Drops the project's cached item lists and `my_items`. Returns the created item
+  (`id`, `sequence_id`).
+  """
+  def create_item(cred, project_id, attrs) do
+    cred
+    |> write(:post, ws_path("/projects/#{project_id}/work-items/"), attrs)
+    |> tap(fn _ -> forget_item(cred, "", %{"project" => project_id}) end)
   end
 
   @doc "Moves a work item to another state (by state id)."
