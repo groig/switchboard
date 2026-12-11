@@ -75,7 +75,7 @@ defmodule Switchboard.Plane.Images do
     text =
       parts
       |> Enum.join()
-      |> Markdown.html_to_text()
+      |> Markdown.html_to_text(rich: true)
       # One placeholder per line, without blank lines or indentation around it.
       |> String.replace(~r/\n+(?=\[image[\] ])/, "\n")
       |> String.replace(~r/^(\[image[^\]\n]*\])\n[ \t]+/m, "\\1\n")

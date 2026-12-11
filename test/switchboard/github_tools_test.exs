@@ -660,6 +660,8 @@ defmodule Switchboard.GitHubToolsTest do
                """
                Missing arguments: id. Unknown arguments: ticket. plane_get_item takes:
                - `id` (required, string): Work item identifier, e.g. PROJ-123.
+               - `comment` (optional, integer or string): Return only this comment, untruncated: its number as shown (e.g. 3 or "#3", 1 = oldest) or its comment id.
+               - `full_description` (optional, boolean): Return only the description, untruncated.
                Also accepted: `identifier`, `issue`, `issue_id`, `item`, `key`, `task`, `task_id`, `work_item` for `id`.
                Example: {"id":"DEMO-12"}\
                """

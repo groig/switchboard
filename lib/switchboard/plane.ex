@@ -298,8 +298,22 @@ defmodule Switchboard.Plane do
     )
   end
 
+  @comment_pages 4
+
+  @doc """
+  A work item's comments. Plane pages them newest first, so this follows the cursor for up to
+  #{@comment_pages} pages of 100 (`comment_limit/0`); past that the oldest are not read.
+  """
   def comments(cred, item),
-    do: list(cred, "/projects/#{item["project"]}/work-items/#{item["id"]}/comments/")
+    do:
+      list_pages(
+        cred,
+        "/projects/#{item["project"]}/work-items/#{item["id"]}/comments/",
+        @comment_pages
+      )
+
+  @doc "The most comments `comments/2` reads for one work item."
+  def comment_limit, do: @comment_pages * 100
 
   def links(cred, item),
     do: list(cred, "/projects/#{item["project"]}/work-items/#{item["id"]}/links/")
@@ -307,6 +321,21 @@ defmodule Switchboard.Plane do
   defp list(cred, path) do
     with {:ok, body} <- get(cred, ws_path(path), [per_page: 50], @item_ttl) do
       {:ok, if(is_list(body), do: body, else: body["results"] || [])}
+    end
+  end
+
+  # Follows Plane's cursor (`next_page_results`, `next_cursor`) for at most `pages` pages of 100.
+  defp list_pages(cred, path, pages, cursor \\ nil, acc \\ []) do
+    params = [per_page: 100] ++ if(cursor, do: [cursor: cursor], else: [])
+
+    with {:ok, body} <- get(cred, ws_path(path), params, @item_ttl) do
+      results = if is_list(body), do: body, else: body["results"] || []
+      acc = acc ++ results
+
+      if is_map(body) and body["next_page_results"] == true and is_binary(body["next_cursor"]) and
+           pages > 1,
+         do: list_pages(cred, path, pages - 1, body["next_cursor"], acc),
+         else: {:ok, acc}
     end
   end
 

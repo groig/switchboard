@@ -217,7 +217,16 @@ cross-system tool ──▶ FanOut.run/2 (one task per system, shared time budge
   deadline: the items first (2 or 4 at a time, depending on the budget), then their comments
   and links. Unknown and forbidden ids become notes; items not read in time (or after a 429)
   are listed in one note with when to retry; items whose comments or links were skipped say so.
-  Descriptions are cut at 700 characters with a pointer to `plane_get_item`.
+  Descriptions are cut at 700 characters and comments at 400, each cut labelled with how to read
+  it whole (`plane_get_item`, with `comment` for one comment); items that don't fit the 16 000
+  character result are listed in a note instead of being cut off.
+- **`plane_get_item`** returns one item's text whole up to generous caps (`PlaneGetItem.limits/0`):
+  a 40 000-character result (about 10k tokens), the description up to 12 000, the latest 20
+  comments (numbered #1 = oldest) up to 8 000 each, newest kept first when the total would pass
+  the cap. Every cut names what was cut and how to get it: `comment` (number or id) returns one
+  comment and `full_description: true` the description, each up to 60 000. Plane HTML becomes
+  text with `Markdown.html_to_text(html, rich: true)`: tables as Markdown rows, task lists as
+  `- [x]`, numeric entities decoded. Comments are paged (100 a page, up to 4 pages, newest first).
 
 ## The write path (milestone 4)
 
