@@ -1503,7 +1503,7 @@ msgstr "Crear una clave"
 msgid "Draft my standup for #demo-standup"
 msgstr "Prepara mi standup para #demo-standup"
 
-#: lib/switchboard/onboarding.ex:124
+#: lib/switchboard/onboarding.ex:131
 #, elixir-autogen, elixir-format
 msgid "Draft my standup."
 msgstr "Prepara mi standup."
@@ -1543,7 +1543,7 @@ msgstr "Pasa DEMO-12 a QA en #demo-qa"
 msgid "Hand a task over to QA with a test plan"
 msgstr "Pasar una tarea a QA con un plan de pruebas"
 
-#: lib/switchboard/onboarding.ex:138
+#: lib/switchboard/onboarding.ex:145
 #, elixir-autogen, elixir-format
 msgid "Hand off %{task} to QA."
 msgstr "Pasa %{task} a QA."
@@ -1639,7 +1639,7 @@ msgstr "Ejecútalos en una terminal (el inicio de sesión necesita una interacti
 msgid "Run this in a terminal. Codex opens your browser right away to sign in."
 msgstr "Ejecútalo en una terminal. Codex abre el navegador enseguida para iniciar sesión."
 
-#: lib/switchboard/onboarding.ex:117
+#: lib/switchboard/onboarding.ex:124
 #, elixir-autogen, elixir-format
 msgid "Search the wiki for how we deploy."
 msgstr "Busca en la wiki cómo desplegamos."
@@ -1669,12 +1669,12 @@ msgstr "Switchboard llama a cada sistema como tú, con tu propia clave. Crea la 
 msgid "Team workflows, ready-made"
 msgstr "Flujos de equipo listos para usar"
 
-#: lib/switchboard/onboarding.ex:110
+#: lib/switchboard/onboarding.ex:117
 #, elixir-autogen, elixir-format
 msgid "Tell me when CI finishes on this PR."
 msgstr "Avísame cuando termine la CI de esta PR."
 
-#: lib/switchboard/onboarding.ex:131
+#: lib/switchboard/onboarding.ex:138
 #, elixir-autogen, elixir-format
 msgid "Triage %{error} and suggest a fix."
 msgstr "Analiza %{error} y propón una solución."
@@ -1760,32 +1760,32 @@ msgstr "Trabajo"
 msgid "Wow"
 msgstr "Lo mejor"
 
-#: lib/switchboard/onboarding.ex:278
+#: lib/switchboard/onboarding.ex:285
 #, elixir-autogen, elixir-format
 msgid "errors in your projects"
 msgstr "los errores de tus proyectos"
 
-#: lib/switchboard/onboarding.ex:279
+#: lib/switchboard/onboarding.ex:286
 #, elixir-autogen, elixir-format
 msgid "wiki search and drafts"
 msgstr "buscar en la wiki y crear borradores"
 
-#: lib/switchboard/onboarding.ex:280
+#: lib/switchboard/onboarding.ex:287
 #, elixir-autogen, elixir-format
 msgid "your DMs and mentions, and messages you approve"
 msgstr "tus mensajes directos y menciones, y los mensajes que apruebes"
 
-#: lib/switchboard/onboarding.ex:276
+#: lib/switchboard/onboarding.ex:283
 #, elixir-autogen, elixir-format
 msgid "your pull requests, CI and reviews"
 msgstr "tus pull requests, CI y revisiones"
 
-#: lib/switchboard/onboarding.ex:277
+#: lib/switchboard/onboarding.ex:284
 #, elixir-autogen, elixir-format
 msgid "your tasks and their comments"
 msgstr "tus tareas y sus comentarios"
 
-#: lib/switchboard/onboarding.ex:103
+#: lib/switchboard/onboarding.ex:110
 #, elixir-autogen, elixir-format
 msgid "Show me the screenshots in %{task}."
 msgstr "Enséñame las capturas de %{task}."
@@ -1883,7 +1883,7 @@ msgstr "Solicita la aprobación de la organización en GitHub"
 msgid "The GitHub connection request expired or did not come from this browser. Try again."
 msgstr "La solicitud de conexión con GitHub caducó o no salió de este navegador. Inténtalo de nuevo."
 
-#: lib/switchboard/onboarding.ex:283
+#: lib/switchboard/onboarding.ex:290
 #, elixir-autogen, elixir-format
 msgid "pull requests, checks and Actions logs of repositories on GitHub"
 msgstr "pull requests, comprobaciones y registros de Actions de los repositorios en GitHub"
@@ -2967,3 +2967,8 @@ msgstr "Tu cuenta de Plane no es miembro del espacio de trabajo %{workspace}. Pi
 #, elixir-autogen, elixir-format
 msgid "Your Switchboard account has no email to find your Plane account by. Paste a personal token instead."
 msgstr "Tu cuenta de Switchboard no tiene correo para encontrar tu cuenta de Plane. Pega un token personal en su lugar."
+
+#: lib/switchboard/onboarding.ex:103
+#, elixir-autogen, elixir-format
+msgid "What's in the current cycle of my project, and how is it going?"
+msgstr "¿Qué hay en el ciclo actual de mi proyecto y cómo va?"

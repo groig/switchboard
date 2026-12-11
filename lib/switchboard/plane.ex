@@ -325,19 +325,83 @@ defmodule Switchboard.Plane do
   end
 
   # Follows Plane's cursor (`next_page_results`, `next_cursor`) for at most `pages` pages of 100.
-  defp list_pages(cred, path, pages, cursor \\ nil, acc \\ []) do
-    params = [per_page: 100] ++ if(cursor, do: [cursor: cursor], else: [])
+  # Returns `{:ok, results}`, or `{:ok, results, :more}` with `more: true` when pages remained.
+  defp list_pages(cred, path, pages, opts \\ [], cursor \\ nil, acc \\ []) do
+    params =
+      [per_page: 100] ++ (opts[:params] || []) ++ if(cursor, do: [cursor: cursor], else: [])
 
-    with {:ok, body} <- get(cred, ws_path(path), params, @item_ttl) do
+    with {:ok, body} <- get(cred, ws_path(path), params, opts[:ttl] || @item_ttl) do
       results = if is_list(body), do: body, else: body["results"] || []
       acc = acc ++ results
 
-      if is_map(body) and body["next_page_results"] == true and is_binary(body["next_cursor"]) and
-           pages > 1,
-         do: list_pages(cred, path, pages - 1, body["next_cursor"], acc),
-         else: {:ok, acc}
+      next? =
+        is_map(body) and body["next_page_results"] == true and is_binary(body["next_cursor"])
+
+      cond do
+        next? and pages > 1 -> list_pages(cred, path, pages - 1, opts, body["next_cursor"], acc)
+        next? and opts[:more] -> {:ok, acc, :more}
+        true -> {:ok, acc}
+      end
     end
   end
+
+  ## Cycles (read-only)
+
+  @cycle_item_pages 3
+
+  @doc """
+  A project's cycles (`GET .../projects/{id}/cycles/`, every view, up to 200), each with
+  `name`, `start_date`, `end_date`, `description` and, when Plane sends them, the progress
+  counts (`total_issues`, `completed_issues`, `started_issues`, `unstarted_issues`,
+  `backlog_issues`, `cancelled_issues`). Status is derived from the dates (`cycle_status/2`).
+  """
+  def cycles(cred, project_id) do
+    with {:ok, list} <-
+           list_pages(cred, "/projects/#{project_id}/cycles/", 2,
+             params: [cycle_view: "all"],
+             ttl: @read_ttl
+           ) do
+      {:ok, Enum.reject(list, &(&1["archived_at"] not in [nil, ""]))}
+    end
+  end
+
+  @doc """
+  The work items in a cycle (`GET .../cycles/{id}/cycle-issues/`, state expanded), up to
+  #{@cycle_item_pages * 100}. Returns `{:ok, items}` or `{:ok, items, :more}` when there were more.
+  """
+  def cycle_items(cred, project_id, cycle_id) do
+    list_pages(
+      cred,
+      "/projects/#{project_id}/cycles/#{cycle_id}/cycle-issues/",
+      @cycle_item_pages,
+      params: [expand: "state", fields: @item_fields],
+      ttl: @read_ttl,
+      more: true
+    )
+  end
+
+  @doc "The most work items `cycle_items/3` reads."
+  def cycle_item_limit, do: @cycle_item_pages * 100
+
+  @doc """
+  A cycle's status from its dates, as Plane shows it: `:draft` (no dates), `:upcoming`,
+  `:current` (today between start and end, inclusive) or `:completed`.
+  """
+  def cycle_status(cycle, today \\ Date.utc_today()) do
+    with {:ok, start} <- cycle_date(cycle["start_date"]),
+         {:ok, finish} <- cycle_date(cycle["end_date"]) do
+      cond do
+        Date.compare(today, start) == :lt -> :upcoming
+        Date.compare(today, finish) == :gt -> :completed
+        true -> :current
+      end
+    else
+      _ -> :draft
+    end
+  end
+
+  defp cycle_date(value) when is_binary(value), do: Date.from_iso8601(String.slice(value, 0, 10))
+  defp cycle_date(_), do: :error
 
   @doc """
   An uploaded asset (an image in a description or comment): `asset_url` (presigned, on the Plane

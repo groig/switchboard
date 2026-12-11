@@ -20,6 +20,8 @@ defmodule Switchboard.Tools do
     Switchboard.Tools.PlaneGetItems,
     Switchboard.Tools.PlaneGetImage,
     Switchboard.Tools.PlaneMyItems,
+    Switchboard.Tools.PlaneCycles,
+    Switchboard.Tools.PlaneCycleItems,
     Switchboard.Tools.PrStatus,
     Switchboard.Tools.CiFailure,
     Switchboard.Tools.RepoSearchPrs,

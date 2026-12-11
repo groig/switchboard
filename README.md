@@ -52,6 +52,7 @@ codex mcp add switchboard --url https://switchboard.example.com/mcp
 | 7. Onboarding | Implemented: the Get started page (`/start`), the `help` workflow and the admin Onboarding view |
 | GitHub repositories | Implemented (optional): per-person OAuth App connection, routing by owner, URL or prefix, PRs, checks, Actions logs and CI watches, GitHub in the joins and workflows; argument aliases and clearer argument errors for every tool |
 | Create and edit | `plane_create_item` (new Plane tasks), `docs_update` (dry run, then apply with a revision check) and `docs_publish` (publish your own draft); all confirm first |
+| Plane cycles and long text | `plane_cycles` (a project's sprints: dates, status, progress) and `plane_cycle_items` (one cycle's items, the current one by default); `plane_get_item` returns long comments whole, labels every cut and reads one comment or the description in full |
 | Pilot fixes | `plane_get_items` (batch reads paced to the Plane budget, per-person item cache), forgiving `release` repo names and `plane_set_state` state names, audited OAuth failures, collapsed duplicate clients, usage stats page (`/admin/stats`) |
 | Deployment | Release image, Compose example, health check and CI workflow included |
 

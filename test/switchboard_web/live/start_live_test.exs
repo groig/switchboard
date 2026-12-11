@@ -45,7 +45,7 @@ defmodule SwitchboardWeb.StartLiveTest do
     refute has_element?(view, "#prompt-pickup-copy")
     assert has_element?(view, "#prompt-ci[data-ready=true]")
     assert has_element?(view, "#prompt-ci-copy")
-    assert has_element?(view, "#tried-count", "0 of 14 tried")
+    assert has_element?(view, "#tried-count", "0 of 15 tried")
   end
 
   test "the connect commands use the public URL, per client tab", %{conn: conn} do
@@ -94,7 +94,7 @@ defmodule SwitchboardWeb.StartLiveTest do
     Audit.log_tool(claude(user), "chat_inbox", %{}, outcome: "ok")
     render_async(view, 2_000)
     assert has_element?(view, "#prompt-next[data-done=true]")
-    assert has_element?(view, "#tried-count", "2 of 14 tried")
+    assert has_element?(view, "#tried-count", "2 of 15 tried")
     refute done?(view, "step-prompts")
     assert done?(view, "step-commands")
 

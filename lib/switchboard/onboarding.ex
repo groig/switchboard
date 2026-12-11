@@ -98,6 +98,13 @@ defmodule Switchboard.Onboarding do
       done_by: ["plane_get_items"]
     },
     %{
+      id: "cycle",
+      group: :work,
+      text: gettext_noop("What's in the current cycle of my project, and how is it going?"),
+      needs: ["plane"],
+      done_by: ["plane_cycle_items", "plane_cycles"]
+    },
+    %{
       id: "image",
       group: :work,
       text: gettext_noop("Show me the screenshots in %{task}."),

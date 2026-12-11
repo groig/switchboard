@@ -284,6 +284,14 @@ contains no live @-mentions (a zero-width space follows every `@`).
   without the key. Not `/api/assets/v2/...` (session cookie only) nor `issue-attachments` (real
   attachments only from 1.5). A `plane_get_image` call costs up to three key requests (item and
   comments are usually cached from `plane_get_item`, the asset route) plus the keyless download.
+  Cycles (sprints) are `GET .../projects/{id}/cycles/?cycle_view=all` (paged; archived ones
+  skipped) with progress counts (`total_issues`, `completed_issues`, `started_issues`...), and a
+  cycle's items `GET .../cycles/{id}/cycle-issues/` (`expand=state`, up to 3 pages of 100).
+  `plane_cycles` costs one request, `plane_cycle_items` two or three (cycles, items, cached
+  members); the status (current, upcoming, completed, draft) comes from the dates
+  (`Plane.cycle_status/2`), so one list answers every view. `plane_get_item` doesn't show a
+  task's cycle: the item response we read doesn't carry it, and finding it would mean reading
+  every cycle's items.
 - **Forgejo** (16.0.7): PR search through `/repos/issues/search?type=pulls`; CI from the combined
   commit status and Actions runs/jobs; job logs mark steps with `⭐ Run Main <step>` and the failing
   step ends with `⚙️ [runner]: exitcode 'N': failure`. `ci_failure` keeps the lines of the failing
