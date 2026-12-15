@@ -5,7 +5,7 @@ defmodule SwitchboardWeb.Admin.ControlsLive do
   """
   use SwitchboardWeb, :live_view
 
-  alias Switchboard.{Controls, Tools, Workflows}
+  alias Switchboard.{Controls, Tools, Upstreams, Workflows}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -13,10 +13,18 @@ defmodule SwitchboardWeb.Admin.ControlsLive do
   end
 
   defp load(socket) do
+    # Keep cross-system controls when at least one of their systems is configured.
+    systems = Upstreams.systems()
+
+    tools =
+      Enum.filter(Tools.all(), fn mod ->
+        mod.connections() == [] or Enum.any?(mod.connections(), &(to_string(&1) in systems))
+      end)
+
     socket
     |> assign(:global, Controls.global())
     |> assign(:global_form, to_form(Controls.change_global()))
-    |> assign(:tools, Tools.all())
+    |> assign(:tools, tools)
     |> assign(:workflows, Workflows.all())
     |> assign(:tool_controls, Controls.tool_controls())
   end

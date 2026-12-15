@@ -33,7 +33,9 @@ defmodule Switchboard.Connections.OAuthClient do
   defp authority(:microsoft, config) do
     tenant = config[:tenant_id]
 
-    if is_binary(tenant) and Regex.match?(~r/\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z/, tenant) and
+    if String.trim(config[:oauth_client_id]) != "" and
+         String.trim(config[:oauth_client_secret]) != "" and
+         is_binary(tenant) and Regex.match?(~r/\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z/, tenant) and
          String.downcase(tenant) not in ~w(common organizations consumers) do
       {:ok, "https://login.microsoftonline.com/#{tenant}"}
     else

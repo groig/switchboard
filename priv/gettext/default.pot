@@ -113,7 +113,7 @@ msgstr ""
 
 #: lib/switchboard_web/components/layouts.ex:334
 #: lib/switchboard_web/live/admin/audit_live.ex:47
-#: lib/switchboard_web/live/admin/controls_live.ex:31
+#: lib/switchboard_web/live/admin/controls_live.ex:39
 #: lib/switchboard_web/live/admin/health_live.ex:35
 #: lib/switchboard_web/live/admin/onboarding_live.ex:98
 #: lib/switchboard_web/live/admin/people_live.ex:93
@@ -153,7 +153,7 @@ msgstr ""
 msgid "Append-only. Rows older than %{days} days are deleted."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:35
+#: lib/switchboard_web/live/admin/controls_live.ex:43
 #, elixir-autogen, elixir-format
 msgid "Applied to the next tool call, for everyone. Every change is audited."
 msgstr ""
@@ -195,7 +195,7 @@ msgstr ""
 msgid "Breadcrumb"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:135
+#: lib/switchboard_web/live/admin/controls_live.ex:143
 #, elixir-autogen, elixir-format
 msgid "Calls per person per minute"
 msgstr ""
@@ -303,13 +303,13 @@ msgstr ""
 
 #: lib/switchboard_web/components/layouts.ex:342
 #: lib/switchboard_web/live/admin/controls_live.ex:12
-#: lib/switchboard_web/live/admin/controls_live.ex:32
-#: lib/switchboard_web/live/admin/controls_live.ex:34
+#: lib/switchboard_web/live/admin/controls_live.ex:40
+#: lib/switchboard_web/live/admin/controls_live.ex:42
 #, elixir-autogen, elixir-format
 msgid "Controls"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:193
+#: lib/switchboard_web/live/admin/controls_live.ex:201
 #, elixir-autogen, elixir-format
 msgid "Controls saved."
 msgstr ""
@@ -432,8 +432,8 @@ msgstr ""
 msgid "Down"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:115
-#: lib/switchboard_web/live/admin/controls_live.ex:132
+#: lib/switchboard_web/live/admin/controls_live.ex:123
+#: lib/switchboard_web/live/admin/controls_live.ex:140
 #, elixir-autogen, elixir-format
 msgid "Enabled"
 msgstr ""
@@ -506,7 +506,7 @@ msgstr ""
 msgid "Give the token a name."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:38
+#: lib/switchboard_web/live/admin/controls_live.ex:46
 #, elixir-autogen, elixir-format
 msgid "Global"
 msgstr ""
@@ -563,7 +563,7 @@ msgstr ""
 msgid "Light theme"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:207
+#: lib/switchboard_web/live/admin/controls_live.ex:215
 #, elixir-autogen, elixir-format
 msgid "Limit saved."
 msgstr ""
@@ -606,7 +606,7 @@ msgstr ""
 msgid "Main"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:58
+#: lib/switchboard_web/live/admin/controls_live.ex:66
 #, elixir-autogen, elixir-format
 msgid "Maintenance message"
 msgstr ""
@@ -723,7 +723,7 @@ msgstr ""
 msgid "Rate limited"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:43
+#: lib/switchboard_web/live/admin/controls_live.ex:51
 #, elixir-autogen, elixir-format
 msgid "Read-only mode"
 msgstr ""
@@ -734,7 +734,7 @@ msgstr ""
 msgid "Reconnecting…"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:44
+#: lib/switchboard_web/live/admin/controls_live.ex:52
 #, elixir-autogen, elixir-format
 msgid "Refuses every tool that changes data. Reads keep working."
 msgstr ""
@@ -749,7 +749,7 @@ msgstr ""
 msgid "Removed a key"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:166
+#: lib/switchboard_web/live/admin/controls_live.ex:174
 #, elixir-autogen, elixir-format
 msgid "Reset"
 msgstr ""
@@ -795,7 +795,7 @@ msgstr ""
 msgid "Revoked everything for a person"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:72
+#: lib/switchboard_web/live/admin/controls_live.ex:80
 #: lib/switchboard_web/live/profile_live.ex:90
 #, elixir-autogen, elixir-format
 msgid "Save"
@@ -806,7 +806,7 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:152
+#: lib/switchboard_web/live/admin/controls_live.ex:160
 #, elixir-autogen, elixir-format
 msgid "Set"
 msgstr ""
@@ -816,7 +816,7 @@ msgstr ""
 msgid "Show keyboard shortcuts"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:60
+#: lib/switchboard_web/live/admin/controls_live.ex:68
 #, elixir-autogen, elixir-format
 msgid "Shown as a banner here and at the top of every tool result. Leave empty to clear."
 msgstr ""
@@ -964,7 +964,7 @@ msgstr ""
 msgid "Tokens"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:82
+#: lib/switchboard_web/live/admin/controls_live.ex:90
 #: lib/switchboard_web/live/admin/stats_live.ex:254
 #: lib/switchboard_web/live/admin/stats_live.ex:325
 #, elixir-autogen, elixir-format
@@ -983,7 +983,7 @@ msgstr ""
 msgid "Tool calls"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:77
+#: lib/switchboard_web/live/admin/controls_live.ex:85
 #, elixir-autogen, elixir-format
 msgid "Tools"
 msgstr ""
@@ -1008,7 +1008,7 @@ msgstr ""
 msgid "Upstream health"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:208
+#: lib/switchboard_web/live/admin/controls_live.ex:216
 #, elixir-autogen, elixir-format
 msgid "Use a number between 1 and 10000."
 msgstr ""
@@ -1060,7 +1060,7 @@ msgstr ""
 msgid "an MCP client"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:154
+#: lib/switchboard_web/live/admin/controls_live.ex:162
 #, elixir-autogen, elixir-format
 msgid "default %{n}"
 msgstr ""
@@ -1096,7 +1096,7 @@ msgstr ""
 msgid "via %{client}"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:112
+#: lib/switchboard_web/live/admin/controls_live.ex:120
 #, elixir-autogen, elixir-format
 msgid "write"
 msgstr ""
@@ -1256,7 +1256,7 @@ msgstr ""
 msgid "No new errors from this release."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:51
+#: lib/switchboard_web/live/admin/controls_live.ex:59
 #, elixir-autogen, elixir-format
 msgid "No new watches, no checks and no notices until switched back. Waiting notices are sent then."
 msgstr ""
@@ -1276,7 +1276,7 @@ msgstr ""
 msgid "Passed (no notice)"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:49
+#: lib/switchboard_web/live/admin/controls_live.ex:57
 #, elixir-autogen, elixir-format
 msgid "Pause watches"
 msgstr ""
@@ -1403,17 +1403,17 @@ msgstr ""
 msgid "🚀 %{id} shipped in %{repo} %{release}."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:87
+#: lib/switchboard_web/live/admin/controls_live.ex:95
 #, elixir-autogen, elixir-format
 msgid "Slash commands that fetch facts and guide the agent. They never write; the writes they suggest go through the tools above."
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:95
+#: lib/switchboard_web/live/admin/controls_live.ex:103
 #, elixir-autogen, elixir-format
 msgid "Workflow"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:85
+#: lib/switchboard_web/live/admin/controls_live.ex:93
 #, elixir-autogen, elixir-format
 msgid "Workflows"
 msgstr ""
@@ -2661,7 +2661,7 @@ msgstr ""
 msgid "Revoking…"
 msgstr ""
 
-#: lib/switchboard_web/live/admin/controls_live.ex:71
+#: lib/switchboard_web/live/admin/controls_live.ex:79
 #: lib/switchboard_web/live/profile_live.ex:89
 #, elixir-autogen, elixir-format
 msgid "Saving…"

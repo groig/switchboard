@@ -70,6 +70,7 @@ defmodule SwitchboardWeb.MicrosoftAuthControllerTest do
           tenant_id: nil,
           oauth_client_id: "",
           oauth_client_secret: nil,
+          oauth_client_secret: "   ",
           tenant_id: "common",
           tenant_id: "../other"
         ] do

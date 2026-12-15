@@ -31,6 +31,8 @@ defmodule Switchboard.Tools do
     Switchboard.Tools.DocsRead,
     Switchboard.Tools.ChatInbox,
     Switchboard.Tools.ChatRead,
+    Switchboard.Tools.MailSearch,
+    Switchboard.Tools.MailRead,
     # Writes (confirm first) and notifications.
     Switchboard.Tools.PlaneComment,
     Switchboard.Tools.PlaneSetState,
@@ -153,13 +155,20 @@ defmodule Switchboard.Tools do
     unless Process.delete(:switchboard_audited) do
       audit_args = if aliased == %{}, do: args, else: Map.put(args, "_aliases", aliased)
 
+      # Even unknown argument names and validation errors can contain private text.
+      {audit_args, error, sensitive} =
+        case sensitive_args(mod) do
+          :all -> {%{}, nil, []}
+          keys -> {audit_args, error, keys}
+        end
+
       Audit.log_tool(scope, name, audit_args,
         outcome: outcome,
         error: error,
         duration_ms: duration_ms,
         result_bytes: result_bytes,
         upstreams: upstreams,
-        sensitive: sensitive_args(mod)
+        sensitive: sensitive
       )
     end
 
@@ -214,7 +223,14 @@ defmodule Switchboard.Tools do
     mod.call(scope, args)
   rescue
     e ->
-      Logger.error("Tool #{mod.name()} crashed: " <> Exception.format(:error, e, __STACKTRACE__))
+      if sensitive_args(mod) == :all do
+        Logger.error("Tool #{mod.name()} crashed")
+      else
+        Logger.error(
+          "Tool #{mod.name()} crashed: " <> Exception.format(:error, e, __STACKTRACE__)
+        )
+      end
+
       {:error, "#{mod.name()} failed unexpectedly. The error was logged."}
   end
 

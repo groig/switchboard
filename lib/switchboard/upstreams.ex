@@ -133,6 +133,13 @@ defmodule Switchboard.Upstreams do
     end
   end
 
+  # The temporary token used to verify a new Microsoft grant may only read /me.
+  def request_as(:microsoft, %{"token" => token}, opts, admit) do
+    if opts[:url] == "/v1.0/me" and api_request?(:microsoft, opts),
+      do: bearer_request(:microsoft, token, opts, admit),
+      else: {:error, :unauthorized}
+  end
+
   def request_as(system, %{"token" => token}, opts, admit) do
     bearer_request(system, token, opts, admit)
   end

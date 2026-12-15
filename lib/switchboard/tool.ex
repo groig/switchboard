@@ -27,7 +27,7 @@ defmodule Switchboard.Tool do
         }
 
   @typedoc "Upstream systems a tool needs the caller to have connected."
-  @type connection :: :forgejo | :github | :plane | :argus | :outline | :rocketchat
+  @type connection :: :forgejo | :github | :microsoft | :plane | :argus | :outline | :rocketchat
 
   @callback name() :: String.t()
   @callback title() :: String.t()
@@ -47,8 +47,9 @@ defmodule Switchboard.Tool do
   @doc """
   Argument names whose values must never be stored or logged (the audit log keeps
   `"[redacted]"`). Names that look like credentials are redacted anyway.
+  Use :all to omit arguments, error text and exception details entirely.
   """
-  @callback sensitive_args() :: [String.t()]
+  @callback sensitive_args() :: [String.t()] | :all
 
   @doc "Sample arguments and output for `docs/TOOLS.md` (`mix switchboard.gen.tools_doc`)."
   @callback example() :: %{args: map(), output: String.t()}

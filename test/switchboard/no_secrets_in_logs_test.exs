@@ -7,6 +7,7 @@ defmodule Switchboard.NoSecretsInLogsTest do
     * Forgejo sign-in (code exchange, tokens) and token refresh;
     * connecting GitHub (code, verifier, token), testing it, a tool call and disconnecting
       (the revoke sends the token and the app secret);
+    * Microsoft OAuth and private mailbox searches and reads through MCP;
     * connecting Plane through the token broker (its shared secret and the token it makes);
     * OAuth for MCP clients: registration, consent, code exchange, refresh, revocation, a tool
       call with the bearer;
@@ -191,6 +192,95 @@ defmodule Switchboard.NoSecretsInLogsTest do
     assert_received {:broker, "DELETE", _, _, _}
     assert log =~ "QUERY OK"
     refute log =~ Switchboard.PlaneBrokerStub.secret()
+    assert_clean(log)
+  end
+
+  test "Microsoft exchange, refresh, MCP mail content and arguments stay private", %{conn: conn} do
+    {user, _} = with_log(fn -> user_fixture() end)
+    scope = Scope.for_user(user)
+    enable_oauth([:microsoft], secret("client"))
+    Req.Test.set_req_test_to_shared()
+    on_exit(fn -> Req.Test.set_req_test_to_private() end)
+
+    Req.Test.stub(Switchboard.Upstreams, fn
+      %{request_path: "/test-tenant/oauth2/v2.0/token"} = conn ->
+        {conn, form} = read_form(conn)
+        expires = if form["grant_type"] == "authorization_code", do: 30, else: 3600
+
+        Req.Test.json(conn, %{
+          access_token: secret("access"),
+          refresh_token: secret("refresh"),
+          expires_in: expires
+        })
+
+      %{request_path: "/v1.0/me"} = conn ->
+        Req.Test.json(conn, %{mail: user.email})
+
+      %{request_path: "/v1.0/me/messages"} = conn ->
+        Req.Test.json(conn, %{
+          value: [
+            %{
+              id: secret("id"),
+              subject: secret("subject"),
+              from: %{emailAddress: %{address: secret("sender") <> "@example.invalid"}},
+              bodyPreview: secret("preview")
+            }
+          ]
+        })
+
+      %{request_path: "/v1.0/me/messages/" <> _} = conn ->
+        Req.Test.json(conn, %{
+          body: %{contentType: "text", content: secret("body")},
+          attachments: [%{name: secret("file"), size: 10}]
+        })
+    end)
+
+    log =
+      capture_log([level: :debug], fn ->
+        connect_microsoft(log_in_user(conn, user), secret("code"))
+        {:ok, token, _} = PersonalTokens.create(scope, "mail", 7)
+
+        for {name, args} <- [
+              {"mail_search",
+               %{"query" => secret("query"), "from" => secret("address") <> "@example.invalid"}},
+              {"mail_read", %{"id" => secret("id")}}
+            ] do
+          request = %{
+            "jsonrpc" => "2.0",
+            "id" => 1,
+            "method" => "tools/call",
+            "params" => %{
+              "name" => name,
+              "arguments" => args,
+              "_meta" => %{
+                "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities" => %{}
+              }
+            }
+          }
+
+          response =
+            build_conn()
+            |> put_req_header("authorization", "Bearer " <> token)
+            |> put_req_header("content-type", "application/json")
+            |> put_req_header("accept", "application/json, text/event-stream")
+            |> put_req_header("mcp-protocol-version", "2026-07-28")
+            |> put_req_header("mcp-method", "tools/call")
+            |> put_req_header("mcp-name", name)
+            |> post("/mcp", Jason.encode!(request))
+
+          assert response.status == 200
+          assert response.resp_body =~ @m
+          assert response.resp_body =~ "untrusted"
+        end
+
+        assert {:error, _} =
+                 Tools.run(scope, "mail_search", %{secret("unknown") => secret("value")})
+
+        assert {:error, _} = Tools.run(scope, "mail_read", %{"id" => "../" <> secret("invalid")})
+        Logger.flush()
+      end)
+
     assert_clean(log)
   end
 

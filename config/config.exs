@@ -59,6 +59,8 @@ config :switchboard, Oban,
 
 # Never log credential-like parameters (Phoenix matches these as substrings of the key).
 config :phoenix, :filter_parameters, [
+  "arguments",
+  "error_description",
   "password",
   "secret",
   "token",

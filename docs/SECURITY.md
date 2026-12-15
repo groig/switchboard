@@ -258,6 +258,18 @@ is meant to follow. The risk is that upstream text passes for part of those inst
   revocation API, so the optional app uses confidential-client authentication with browser-bound
   state, and disconnection removes the local grant. [OAuth model](https://github.com/RocketChat/Rocket.Chat/blob/8.8.0/apps/meteor/server/oauth2-server/model.ts) · [OAuth routes](https://github.com/RocketChat/Rocket.Chat/blob/8.8.0/apps/meteor/server/oauth2-server/oauth.ts)
 
+### Microsoft 365 mail
+
+- A single-tenant confidential app uses S256 PKCE and delegated
+  `openid email offline_access User.Read Mail.Read`. The profile address must match the signed-in
+  user. Disconnect deletes the encrypted tokens locally. Consent can be revoked in Microsoft.
+- Mail tools use only GETs under Graph `/v1.0/me`. Message and folder IDs are single path segments.
+  Only attachment names and sizes are requested. Switchboard does not follow message links,
+  load external images or mark messages read.
+- Every returned field is inside an `<untrusted>` block. Mail never authorizes an action.
+  Phoenix filters MCP arguments before debug logging. Mail audits omit arguments and error text,
+  including on validation failures. Only the throttle deadline is cached per grant.
+
 ### GitHub connection
 
 - **Linked only in the browser, by the person.** `/auth/github` needs a signed-in session; the

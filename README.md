@@ -182,6 +182,14 @@ Each person chooses **Connect** on the Microsoft row in Connections. Their Micro
 (or user principal name if mail is absent) must match their Switchboard email. Disconnecting
 deletes the local grant. To remove consent too, revoke it in Microsoft.
 
+`mail_search` returns up to 25 messages from all folders or a specified Graph folder. With text
+it uses [Graph `$search`](https://learn.microsoft.com/en-us/graph/search-query-parameter) and
+expresses sender and received dates in the same KQL query. For `query: ""` it uses OData
+`$filter` for the supplied criteria, or lists recent mail if there are none. Dates are
+`YYYY-MM-DD`, inclusive for `after` and exclusive for `before`. The two modes never combine
+`$search` and `$filter`. Use a result ID with `mail_read` for headers, up to 12,000 characters of
+plain text, attachment names and sizes, and a link to the message.
+
 ### GitHub OAuth App (optional)
 
 For teams whose repositories live on GitHub. Create an OAuth App (not a GitHub App) under the

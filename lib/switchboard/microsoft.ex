@@ -31,6 +31,105 @@ defmodule Switchboard.Microsoft do
     end
   end
 
+  @summary "id,subject,from,receivedDateTime,hasAttachments,webLink"
+  @limit 25
+
+  def search(credential, args) do
+    text = String.trim(args["query"])
+    sender = args["from"]
+    since = args["after"]
+    before = args["before"]
+    folder = Map.get(args, "folder", "all")
+
+    cond do
+      not valid_id?(folder) ->
+        {:error, :invalid_folder}
+
+      byte_size(text) > 512 or String.match?(text, ~r/["\\()\x00-\x1f]/) ->
+        {:error, :invalid_query}
+
+      sender && not valid_sender?(sender) ->
+        {:error, :invalid_sender}
+
+      not valid_date?(since) or not valid_date?(before) or (since && before && since >= before) ->
+        {:error, :invalid_dates}
+
+      true ->
+        path =
+          if folder == "all",
+            do: @me <> "/messages",
+            else: @me <> "/mailFolders/#{folder}/messages"
+
+        params = %{"$select" => @summary <> ",bodyPreview", "$top" => @limit}
+        params = Map.merge(params, criteria(text, sender, since, before))
+
+        case get(credential, path, params) do
+          {:ok, %{"value" => messages}} when is_list(messages) ->
+            {:ok, Enum.take(messages, @limit)}
+
+          {:ok, _} ->
+            {:error, :unexpected_response}
+
+          error ->
+            error
+        end
+    end
+  end
+
+  defp valid_id?(id), do: byte_size(id) in 1..1024 and String.match?(id, ~r/\A[A-Za-z0-9_+=-]+\z/)
+
+  defp valid_sender?(sender),
+    do: byte_size(sender) <= 320 and String.match?(sender, ~r/\A[\w.%+'-]+@[\w.-]+\z/u)
+
+  defp valid_date?(nil), do: true
+  defp valid_date?(date), do: byte_size(date) == 10 and match?({:ok, _}, Date.from_iso8601(date))
+
+  # Graph does not combine $search with $filter or $orderby on messages.
+  defp criteria("", sender, since, before) do
+    filters =
+      [
+        since && "receivedDateTime ge #{since}T00:00:00Z",
+        before && "receivedDateTime lt #{before}T00:00:00Z",
+        sender && "from/emailAddress/address eq '#{String.replace(sender, "'", "''")}'"
+      ]
+      |> Enum.reject(&is_nil/1)
+
+    # Graph requires the sort key first in the filter when both are present.
+    order =
+      if sender && !since && !before, do: %{}, else: %{"$orderby" => "receivedDateTime desc"}
+
+    if filters == [], do: order, else: Map.put(order, "$filter", Enum.join(filters, " and "))
+  end
+
+  defp criteria(text, sender, since, before) do
+    terms =
+      [
+        sender && "from:#{sender}",
+        since && "received>=#{since}",
+        before && "received<#{before}"
+      ]
+      |> Enum.reject(&is_nil/1)
+
+    search = if terms == [], do: text, else: Enum.join(["(#{text})" | terms], " AND ")
+    %{"$search" => ~s("#{search}")}
+  end
+
+  def read(credential, id) do
+    if valid_id?(id) do
+      params = %{
+        "$select" =>
+          @summary <> ",toRecipients,ccRecipients,sentDateTime,internetMessageHeaders,body",
+        "$expand" => "attachments($select=name,size)"
+      }
+
+      get(credential, @me <> "/messages/#{id}", params, [
+        {"prefer", ~s(outlook.body-content-type="text")}
+      ])
+    else
+      {:error, :invalid_id}
+    end
+  end
+
   defp get(credential, path, params, headers \\ []) do
     key =
       case credential do
