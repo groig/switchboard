@@ -50,6 +50,7 @@ config :switchboard, Oban, testing: :manual
 config :switchboard, Switchboard.Accounts, allowed_forgejo_orgs: ["Acme"]
 
 config :switchboard, Switchboard.Upstreams,
+  microsoft: [tenant_id: "test-tenant"],
   plane: [url: "http://plane.test", workspace: "acme"],
   argus: [url: "http://argus.test"],
   outline: [url: "http://outline.test"],

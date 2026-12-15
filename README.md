@@ -108,6 +108,7 @@ Production boot reports missing required settings together.
 | `ROCKETCHAT_OAUTH_CLIENT_ID`, `ROCKETCHAT_OAUTH_CLIENT_SECRET` | Rocket.Chat OAuth application |
 | `ARGUS_OAUTH_CLIENT_ID`, `ARGUS_OAUTH_CLIENT_SECRET` | Argus confidential OAuth client |
 | `PLANE_TOKEN_BROKER_URL`, `PLANE_TOKEN_BROKER_SECRET` | Plane token broker (below) for a one-button Plane connection. Both or neither; the secret must be at least 32 characters |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_SECRET` | Application ID, directory ID and secret value of a single-tenant Microsoft Entra web app. All three are required to enable Microsoft 365 mail. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Switchboard's GitHub OAuth App (below). Without both, GitHub is off: no connection, and `owner/repo` always means Forgejo |
 | `GITHUB_OWNERS` | Comma-separated GitHub users or organizations whose repositories live on GitHub (`owner/repo` with one of these owners goes to GitHub). The joins (`my_work`, `task_status`, workflows) only search these on GitHub |
 | `GITHUB_ENTERPRISE_URL` | Only for GitHub Enterprise Server: its web origin (default `https://github.com`); the API is `<url>/api/v3` |
@@ -168,6 +169,18 @@ else (`unauthorized`, `invalid_request`, a 5xx, a timeout) reads as "unavailable
 Plane's own UI does (Plane soft-deletes API tokens), and mark the broker's tokens (for example in
 the description) so it never revokes a token the person made themselves. Log every create, revoke
 and refusal, never the token.
+
+### Microsoft 365 mail (optional)
+
+Register a single-tenant app in Microsoft Entra. Add a **Web** redirect URI of
+`<PUBLIC_URL>/auth/microsoft/callback`. Use the client secret **value**. The
+[authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow)
+uses S256 PKCE and requests only `openid email offline_access User.Read Mail.Read`.
+Configure delegated permissions only. Grant admin consent if the directory restricts user consent.
+
+Each person chooses **Connect** on the Microsoft row in Connections. Their Microsoft mail address
+(or user principal name if mail is absent) must match their Switchboard email. Disconnecting
+deletes the local grant. To remove consent too, revoke it in Microsoft.
 
 ### GitHub OAuth App (optional)
 

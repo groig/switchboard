@@ -140,6 +140,13 @@ end
 
 # Optional confidential OAuth apps for the person's upstream connections.
 if config_env() != :test do
+  config :switchboard, Switchboard.Upstreams,
+    microsoft: [
+      tenant_id: System.get_env("MICROSOFT_TENANT_ID"),
+      oauth_client_id: System.get_env("MICROSOFT_CLIENT_ID"),
+      oauth_client_secret: System.get_env("MICROSOFT_CLIENT_SECRET")
+    ]
+
   for {system, prefix} <- [
         outline: "OUTLINE_OAUTH",
         rocketchat: "ROCKETCHAT_OAUTH",

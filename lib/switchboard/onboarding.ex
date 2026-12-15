@@ -150,7 +150,22 @@ defmodule Switchboard.Onboarding do
 
   @doc "The Try these prompts, from simple to impressive."
   @spec prompts() :: [prompt()]
-  def prompts, do: @prompts
+  def prompts do
+    if Upstreams.Microsoft.enabled?() do
+      @prompts ++
+        [
+          %{
+            id: "mail",
+            group: :look,
+            text: gettext_noop("Find my latest order confirmation in my email."),
+            needs: ["microsoft"],
+            done_by: ["mail_search", "mail_read"]
+          }
+        ]
+    else
+      @prompts
+    end
+  end
 
   @doc "Audit actions of successful MCP calls by the user (the tools and workflows they tried)."
   def tried(%User{id: id}) do
@@ -179,7 +194,7 @@ defmodule Switchboard.Onboarding do
   that need an account that isn't linked.
   """
   def suggestions(accounts, tried, n \\ 3) do
-    open = Enum.reject(@prompts, &done?(&1, tried))
+    open = Enum.reject(prompts(), &done?(&1, tried))
     {ready, blocked} = Enum.split_with(open, &ready?(&1, accounts))
     Enum.take(ready ++ blocked, n)
   end
@@ -286,6 +301,8 @@ defmodule Switchboard.Onboarding do
   def unlocks("outline"), do: gettext_noop("wiki search and drafts")
   def unlocks("rocketchat"), do: gettext_noop("your DMs and mentions, and messages you approve")
 
+  def unlocks("microsoft"), do: gettext_noop("search and read your Microsoft 365 mail")
+
   def unlocks("github"),
     do: gettext_noop("pull requests, checks and Actions logs of repositories on GitHub")
 
@@ -295,6 +312,7 @@ defmodule Switchboard.Onboarding do
     "argus" => :argus,
     "outline" => :outline,
     "rocketchat" => :rocketchat,
+    "microsoft" => :microsoft,
     "github" => :github
   }
 
@@ -506,6 +524,7 @@ defmodule Switchboard.Onboarding do
       |> then(fn {o, r} -> {Enum.map(o, & &1.system()), Enum.map(r, & &1.system())} end)
 
     total = length(required)
+    prompts = prompts()
 
     users
     |> Enum.map(fn user ->
@@ -525,8 +544,8 @@ defmodule Switchboard.Onboarding do
         accounts_linked: length(ok),
         accounts_total: total,
         optional_linked: Enum.filter(optional, &(&1 in usable)),
-        prompts_tried: Enum.count(@prompts, &done?(&1, user_tried)),
-        prompts_total: length(@prompts),
+        prompts_tried: Enum.count(prompts, &done?(&1, user_tried)),
+        prompts_total: length(prompts),
         last_active: last_active[user.id]
       }
     end)

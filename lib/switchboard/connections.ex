@@ -203,7 +203,8 @@ defmodule Switchboard.Connections do
   def plane_rejected(_cred), do: :ok
 
   defp fetch_linkable("forgejo"), do: {:error, :not_linkable}
-  # Linked through its OAuth flow (`store_github/3`), never by pasting a token.
+  # These connections require browser authorization.
+  defp fetch_linkable("microsoft"), do: {:error, :not_linkable}
   defp fetch_linkable("github"), do: {:error, :not_linkable}
 
   defp fetch_linkable(system) do

@@ -1,5 +1,8 @@
 defmodule Switchboard.UpstreamOAuthFixtures do
   import ExUnit.Callbacks
+  import Phoenix.ConnTest
+
+  @endpoint SwitchboardWeb.Endpoint
 
   alias Switchboard.Upstreams
 
@@ -18,6 +21,17 @@ defmodule Switchboard.UpstreamOAuthFixtures do
 
     Application.put_env(:switchboard, Upstreams, config)
     on_exit(fn -> Application.put_env(:switchboard, Upstreams, previous) end)
+  end
+
+  def connect_microsoft(conn, code \\ "demo-code") do
+    started = get(conn, "/auth/microsoft")
+    url = URI.parse(redirected_to(started))
+    params = %{"code" => code, "state" => URI.decode_query(url.query)["state"]}
+
+    started
+    |> recycle()
+    |> Map.put(:secret_key_base, started.secret_key_base)
+    |> get("/auth/microsoft/callback", params)
   end
 
   def read_form(conn) do

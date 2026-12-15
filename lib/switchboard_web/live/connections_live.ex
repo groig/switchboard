@@ -318,7 +318,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
                 {gettext("Belongs to %{who}", who: @owner)}
               <% @connection -> %>
                 {gettext("Linked")}
-              <% @oauth_path -> %>
+              <% @oauth_path && @token_link? -> %>
                 {gettext("Connect your account to use %{system} as yourself.", system: @mod.label())}
               <% true -> %>
                 {@mod.permissions()}
@@ -459,7 +459,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
         system: label
       )
 
-  defp unlink_confirmation("oauth", "rocketchat", label),
+  defp unlink_confirmation("oauth", system, label) when system in ["rocketchat", "microsoft"],
     do: gettext("Disconnect %{system} from Switchboard?", system: label)
 
   defp unlink_confirmation("oauth", _, label),
@@ -512,6 +512,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
   def system_icon("argus"), do: "hero-bug-ant"
   def system_icon("outline"), do: "hero-book-open"
   def system_icon("rocketchat"), do: "hero-chat-bubble-left-right"
+  def system_icon("microsoft"), do: "hero-envelope"
   def system_icon("github"), do: "hero-code-bracket"
 
   @impl true
@@ -757,7 +758,7 @@ defmodule SwitchboardWeb.ConnectionsLive do
          url: Switchboard.GitHub.app_settings_url()
        )}
 
-  defp action_message(:unlink, _, {:ok, :not_revoked}),
+  defp action_message(:unlink, _, {:ok, {:ok, :revocation_unsupported}}),
     do:
       {:error,
        gettext(

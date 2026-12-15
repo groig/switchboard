@@ -4,6 +4,12 @@ defmodule Switchboard.Connections.OAuthClient do
   alias Switchboard.Upstreams
 
   @providers %{
+    "microsoft" => %{
+      system: :microsoft,
+      scope: "openid email offline_access User.Read Mail.Read",
+      pkce?: true,
+      revoke?: false
+    },
     "outline" => %{system: :outline, scope: "read write", pkce?: true, revoke?: true},
     "argus" => %{system: :argus, scope: "errors:read errors:write", pkce?: true, revoke?: true},
     "rocketchat" => %{system: :rocketchat, scope: nil, pkce?: false, revoke?: false}
@@ -15,18 +21,37 @@ defmodule Switchboard.Connections.OAuthClient do
     with {:ok, provider} <- Map.fetch(@providers, system),
          config = Upstreams.config(provider.system),
          client_id when is_binary(client_id) and client_id != "" <- config[:oauth_client_id],
-         secret when is_binary(secret) and secret != "" <- config[:oauth_client_secret] do
-      {:ok,
-       Map.merge(provider, %{client_id: client_id, base_url: Upstreams.base_url(provider.system)})}
+         secret when is_binary(secret) and secret != "" <- config[:oauth_client_secret],
+         {:ok, base_url} <- authority(provider.system, config) do
+      {:ok, Map.merge(provider, %{client_id: client_id, base_url: base_url})}
     else
       _ -> {:error, :not_configured}
     end
+  end
+
+  # Only a single tenant. Never use the common, organizations or consumers authorities.
+  defp authority(:microsoft, config) do
+    tenant = config[:tenant_id]
+
+    if is_binary(tenant) and Regex.match?(~r/\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z/, tenant) and
+         String.downcase(tenant) not in ~w(common organizations consumers) do
+      {:ok, "https://login.microsoftonline.com/#{tenant}"}
+    else
+      :error
+    end
+  end
+
+  defp authority(system, _config), do: {:ok, Upstreams.base_url(system)}
+
+  def connect_path("microsoft") do
+    if match?({:ok, _}, fetch("microsoft")), do: "/auth/microsoft"
   end
 
   def connect_path(system) do
     if match?({:ok, _}, fetch(system)), do: "/connections/#{system}/connect"
   end
 
+  def callback_url("microsoft"), do: Switchboard.OAuth.issuer() <> "/auth/microsoft/callback"
   def callback_url(system), do: Switchboard.OAuth.issuer() <> "/connections/#{system}/callback"
 
   def authorize_url(provider, state, verifier, redirect_uri) do
@@ -39,7 +64,7 @@ defmodule Switchboard.Connections.OAuthClient do
 
     params = if provider.scope, do: Map.put(params, "scope", provider.scope), else: params
     params = if provider.pkce?, do: Map.merge(params, pkce_params(verifier)), else: params
-    provider.base_url <> "/oauth/authorize?" <> URI.encode_query(params)
+    endpoint(provider, "authorize") <> "?" <> URI.encode_query(params)
   end
 
   @doc false
@@ -49,6 +74,14 @@ defmodule Switchboard.Connections.OAuthClient do
       "code_challenge_method" => "S256"
     }
   end
+
+  defp endpoint(%{system: :microsoft, base_url: url}, action),
+    do: url <> "/oauth2/v2.0/" <> action
+
+  defp endpoint(%{base_url: url}, action), do: url <> "/oauth/" <> action
+
+  def valid_issuer?(%{system: :microsoft, base_url: url}, given),
+    do: given in [nil, url <> "/v2.0"]
 
   def valid_issuer?(%{system: :argus, base_url: issuer}, given), do: given == issuer
   def valid_issuer?(%{base_url: issuer}, given), do: given in [nil, issuer]
@@ -70,9 +103,12 @@ defmodule Switchboard.Connections.OAuthClient do
   end
 
   defp token(provider, form, previous_refresh) do
+    form =
+      if provider.system == :microsoft, do: Map.put(form, "scope", provider.scope), else: form
+
     with {:ok, %Req.Response{status: 200, body: %{"access_token" => access} = body}}
          when is_binary(access) and access != "" <-
-           oauth_request(provider, "/oauth/token", with_client(provider, form)),
+           oauth_request(provider, "token", with_client(provider, form)),
          :ok <- bearer_type(body["token_type"]),
          {:ok, refresh} <- refresh_token(provider, body["refresh_token"], previous_refresh),
          {:ok, expires_at} <- expiry(provider, body["expires_in"]) do
@@ -121,7 +157,7 @@ defmodule Switchboard.Connections.OAuthClient do
     # Outline revokes by token. Argus also authenticates the client.
     form = if provider.system == :argus, do: with_client(provider, form), else: form
 
-    case oauth_request(provider, "/oauth/revoke", form) do
+    case oauth_request(provider, "revoke", form) do
       {:ok, %Req.Response{status: status}} when status in 200..299 -> :ok
       _ -> {:error, :revocation_failed}
     end
@@ -134,10 +170,10 @@ defmodule Switchboard.Connections.OAuthClient do
     })
   end
 
-  defp oauth_request(provider, path, form) do
+  defp oauth_request(provider, action, form) do
     case Upstreams.request(provider.system,
            method: :post,
-           url: path,
+           url: endpoint(provider, action),
            form: form,
            receive_timeout: 5_000,
            connect_options: [timeout: 3_000],

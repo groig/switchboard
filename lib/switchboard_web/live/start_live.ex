@@ -683,6 +683,7 @@ defmodule SwitchboardWeb.StartLive do
               )}
             </.button>
             <.link
+              :if={@mod.fields() != []}
               id={"start-token-#{@system}"}
               navigate={~p"/connections?#{[token: @system]}" <> "#connection-#{@system}"}
               class="text-xs text-fg-muted hover:text-fg hover:underline"

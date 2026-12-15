@@ -6,7 +6,9 @@ defmodule SwitchboardWeb.ConnectionOAuthController do
   alias Switchboard.Connections.OAuthClient
   alias SwitchboardWeb.ConnectionOAuth
 
-  def connect(conn, %{"system" => system}) do
+  def connect(conn, _params) do
+    system = conn.assigns[:oauth_system] || conn.path_params["system"]
+
     case OAuthClient.fetch(system) do
       {:ok, provider} ->
         {conn, state, verifier} = ConnectionOAuth.begin(conn, system)
@@ -21,7 +23,9 @@ defmodule SwitchboardWeb.ConnectionOAuthController do
     end
   end
 
-  def callback(conn, %{"system" => system} = params) do
+  def callback(conn, params) do
+    system = conn.assigns[:oauth_system] || conn.path_params["system"]
+
     case OAuthClient.fetch(system) do
       {:ok, provider} ->
         {conn, exchange} = ConnectionOAuth.consume(conn, system, params["state"])

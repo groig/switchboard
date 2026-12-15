@@ -15,14 +15,15 @@ defmodule Switchboard.Upstreams do
     Switchboard.Upstreams.Argus,
     Switchboard.Upstreams.Outline,
     Switchboard.Upstreams.RocketChat,
-    Switchboard.Upstreams.GitHub
+    Switchboard.Upstreams.GitHub,
+    Switchboard.Upstreams.Microsoft
   ]
 
   @managed_adapters [Switchboard.DocuSeal]
 
   @max_body 2_000_000
 
-  @doc "Adapter modules set up on this server, in display order (GitHub only when configured)."
+  @doc "Adapter modules set up on this server, in display order."
   def all, do: Enum.filter(@adapters, &enabled?/1)
 
   defp enabled?(mod) do
@@ -47,6 +48,7 @@ defmodule Switchboard.Upstreams do
 
   @doc "A system's base URL, without a trailing slash."
   def base_url(:forgejo), do: Switchboard.Forgejo.Login.base_url()
+  def base_url(:microsoft), do: "https://graph.microsoft.com"
   def base_url(:github), do: Switchboard.GitHub.api_url()
 
   def base_url(system),
@@ -62,6 +64,7 @@ defmodule Switchboard.Upstreams do
       :outline,
       :rocketchat,
       :github,
+      :microsoft,
       :releases,
       :docuseal
     ]
@@ -100,7 +103,7 @@ defmodule Switchboard.Upstreams do
         opts,
         admit
       ) do
-    if provider == Atom.to_string(system) and api_path?(opts[:url]) do
+    if provider == Atom.to_string(system) and api_request?(system, opts) do
       with {:ok, access} <- Switchboard.Connections.oauth_access(cred) do
         case bearer_request(system, access, opts, admit) do
           {:ok, %Req.Response{status: 401}} ->
@@ -136,8 +139,8 @@ defmodule Switchboard.Upstreams do
 
   def request_as(_, _, _, _), do: {:error, :unauthorized}
 
-  defp api_path?("/api/" <> _), do: true
-  defp api_path?(_), do: false
+  defp api_request?(:microsoft, opts), do: Switchboard.Microsoft.allowed_request?(opts)
+  defp api_request?(_, opts), do: match?("/api/" <> _, opts[:url])
 
   defp bearer_request(system, access, opts, admit) do
     with :ok <- admit.(), do: request(system, Keyword.put(opts, :auth, {:bearer, access}))
@@ -252,6 +255,7 @@ defmodule Switchboard.Upstreams do
     "outline" => :outline,
     "rocketchat" => :rocketchat,
     "github" => :github,
+    "microsoft" => :microsoft,
     "docuseal" => :docuseal
   }
 
@@ -322,6 +326,7 @@ defmodule Switchboard.Upstreams do
   def label(:argus), do: "Argus"
   def label(:outline), do: "Outline"
   def label(:rocketchat), do: "Rocket.Chat"
+  def label(:microsoft), do: "Microsoft"
   def label(:github), do: "GitHub"
   def label(:releases), do: "Releases"
   def label(:docuseal), do: "DocuSeal"
@@ -332,7 +337,7 @@ defmodule Switchboard.Upstreams do
   system without a personal key (the releases feed).
   """
   def connection_url(system)
-      when system in [:plane, :argus, :outline, :rocketchat, :forgejo, :github],
+      when system in [:plane, :argus, :outline, :rocketchat, :forgejo, :github, :microsoft],
       do: Switchboard.OAuth.issuer() <> "/connections#connection-#{system}"
 
   def connection_url(_system), do: Switchboard.OAuth.issuer() <> "/connections"
@@ -387,6 +392,9 @@ defmodule Switchboard.Upstreams do
       {:rate_limited, seconds} when system == :plane ->
         "Plane refused the request: your Plane key's rate limit is used up (about 60 requests " <>
           "a minute, shared with your other tools). Try again in about #{wait_s(seconds)}."
+
+      {:rate_limited, seconds} when system == :microsoft ->
+        "Microsoft Graph rate limit reached. Try again in #{seconds} s."
 
       {:rate_limited, seconds} when system == :github ->
         "GitHub's rate limit for your account is used up (it is shared with your other tools " <>
