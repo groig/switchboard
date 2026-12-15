@@ -105,17 +105,20 @@ grows with each milestone.
   (read-only mode), and are audited. Each write tool's description requires the agent to show the
   exact change and get the user's OK first.
 
-### Creating Plane items and editing Outline documents
+### Creating and editing Plane items and Outline documents
 
-`plane_create_item`, `docs_update` and `docs_publish` are ordinary writes: the person's own key,
+`plane_create_item`, `plane_update_item`, `docs_update` and `docs_publish` are ordinary writes: the person's own key,
 the write rate limit, kill switches, read-only mode, audit, and a description that requires the
 user's OK first.
 
 - **What they can do.** Create a work item in a project the person belongs to (existing states,
-  members and labels only; nothing is created implicitly); change the body (and, if asked, the
+  members and labels only; nothing is created implicitly); edit an existing work item's title,
+  description, priority, state, assignees, labels and dates (the same name rules; only the fields
+  passed are sent, and nothing is written when any name fails to resolve); change the body (and, if asked, the
   title) of a document the person can already edit; publish a draft the person started. Outline
   keeps a revision history, so an edit can be undone from there.
-- **What they cannot do.** Delete, move or archive anything; change a document's publish state
+- **What they cannot do.** Delete, move or archive anything (`plane_update_item` can't move an
+  item to another project); change a document's publish state
   through `docs_update`; publish someone else's draft; create labels; use any credential but the
   caller's.
 - **Why the stale check matters.** An edit sent from an old preview would silently overwrite

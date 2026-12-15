@@ -203,7 +203,8 @@ cross-system tool ──▶ FanOut.run/2 (one task per system, shared time budge
   whole), one work item's reads (the item, its comments and links) for 60 s, projects, states,
   members and `users/me` for 10 minutes. People's Plane keys are shared with their other tools
   (about 60 requests a minute), so repeated `my_work` calls and re-reads of a task don't burn the
-  budget. A Plane write (`plane_comment`, `plane_set_state`, `plane_create_item`) drops that task's
+  budget. A Plane write (`plane_comment`, `plane_set_state`, `plane_create_item`,
+  `plane_update_item`) drops that task's
   cached reads, its project's item lists and `my_items`; other tasks stay cached.
 - **Plane budget** (`Switchboard.Plane.Budget`): every uncached Plane request is counted per key
   (a sliding minute), and Plane's `X-RateLimit-Remaining`/`X-RateLimit-Reset` headers, when sent,
@@ -233,8 +234,8 @@ cross-system tool ──▶ FanOut.run/2 (one task per system, shared time budge
 Writes go through the same `Tools.run/3` policy (kill switch, read-only mode, rate limit — 10 per
 person per minute by default —, audit) and the same guard, with two extra rules:
 
-- **Only the person's own credential.** `plane_comment`, `plane_set_state`, `plane_create_item`
-  (Plane key),
+- **Only the person's own credential.** `plane_comment`, `plane_set_state`, `plane_create_item`,
+  `plane_update_item` (Plane key),
   `error_resolve`, `error_ignore` (Argus token), `docs_draft`, `docs_update`, `docs_publish` (Outline key) and `send_message`
   (Rocket.Chat token + user id) refuse when it's missing. There is no fallback to a service
   credential anywhere; the policy-matrix test (`test/switchboard/write_tools_test.exs`) checks it
@@ -250,6 +251,7 @@ person per minute by default —, audit) and the same guard, with two extra rule
 | `error_resolve` (bulk: `before` and/or `ids`) | `POST /api/v1/projects/{slug}/issues/resolve` with `last_seen_before`, `ids`, `dry_run` | a dry run unless `confirm: true`, so the agent shows the count and sample first; Argus refuses dates less than a day ago, caps each call and never touches ignored issues; a 404 without "Project not found" means an older Argus without the endpoint |
 | `docs_draft` | `POST /api/documents.create` with `publish: false` | refuses to report success if Outline says it was published |
 | `plane_create_item` | `POST .../projects/{id}/work-items/` (`name`, `description_html`, `priority`, `state`, `assignees`, `labels`) | project resolved by identifier among the person's projects; `state`, `assignees` (username or email, workspace members) and `labels` (existing names only, never created) must resolve or the call fails listing the valid choices, nothing is dropped silently; Markdown subset converted to escaped HTML; drops the project's cached reads |
+| `plane_update_item` | `GET .../work-items/{PROJ-123}/` (fresh), then `PATCH .../projects/{id}/work-items/{id}/` with only the changed keys (`name`, `description_html`, `priority`, `state`, `assignees`, `labels`, `start_date`, `target_date`) | at least one field; `state` matched like `plane_set_state` (`PlaneSetState.match_state/2`); `assignees`/`labels` replace the list, `add_*`/`remove_*` edit it (not both for one field); names resolve with `PlaneNames` like `plane_create_item` (labels never created) and any failure stops before the write; values equal to the current ones are left out (no PATCH when nothing changes); dates `YYYY-MM-DD` or `null`, start after target refused; `description` replaces the whole body; returns old → new per field |
 | `docs_update` | `POST /api/documents.info` (read), then `POST /api/documents.update` with `text`, `editMode: "append"` for `append`, and `lastRevision` | modes `append`, `replace_section`, `insert_before`, `insert_after`, `replace_all`; a dry run (compact diff plus the document's integer `revision` as the marker) unless `confirm: true`; applying needs that revision, checks it against a fresh read and sends it as `lastRevision`, so Outline rejects the update atomically if the document changed since (mapped to "preview again"); a heading (with its level) must match exactly once, headings inside code fences don't count; never sends `publish`, and `title` only when passed |
 | `docs_publish` | `POST /api/documents.info` (read), then `POST /api/documents.update` with `publish: true` (and `collectionId`) | refuses a document that is already published (with its link) or a draft someone else started; the description says publishing exposes it to the collection |
 | `send_message` | `rooms.info` + `subscriptions.getOne` for channels, `users.info` + `im.create` for DMs, then `chat.postMessage` | refuses `@all`, `@here`, `@everyone`, channels the person isn't in, > 4 000 characters; the text is redacted in the audit log |

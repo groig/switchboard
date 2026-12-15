@@ -35,6 +35,7 @@ defmodule Switchboard.Tools do
     Switchboard.Tools.PlaneComment,
     Switchboard.Tools.PlaneSetState,
     Switchboard.Tools.PlaneCreateItem,
+    Switchboard.Tools.PlaneUpdateItem,
     Switchboard.Tools.RequestSignoff,
     Switchboard.Tools.ErrorResolve,
     Switchboard.Tools.ErrorIgnore,
@@ -357,5 +358,6 @@ defmodule Switchboard.Tools do
   defp type_ok?(%{"type" => "boolean"}, v), do: is_boolean(v)
   defp type_ok?(%{"type" => "array"}, v), do: is_list(v)
   defp type_ok?(%{"type" => "object"}, v), do: is_map(v)
+  defp type_ok?(%{"type" => "null"}, v), do: is_nil(v)
   defp type_ok?(_, _), do: true
 end

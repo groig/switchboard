@@ -2,6 +2,8 @@ defmodule Switchboard.Tools.PlaneCreateItem do
   @moduledoc "Creates a Plane work item as the person. Names that don't resolve are errors."
   use Switchboard.Tools.Support
 
+  import Switchboard.Tools.PlaneNames
+
   alias Switchboard.Plane
   alias Switchboard.Plane.Html
 
@@ -122,18 +124,6 @@ defmodule Switchboard.Tools.PlaneCreateItem do
   defp put_if(map, _key, falsy) when falsy in [nil, false], do: map
   defp put_if(map, key, value), do: Map.put(map, key, value)
 
-  defp names(nil, _), do: {:ok, []}
-
-  defp names(list, field) when is_list(list) do
-    list = Enum.map(list, &(&1 |> to_string() |> String.trim()))
-
-    if Enum.any?(list, &(&1 == "")),
-      do: {:error, "#{field} has an empty entry"},
-      else: {:ok, Enum.uniq(list)}
-  end
-
-  defp names(_, field), do: {:error, "#{field} must be a list of names"}
-
   defp find_project(cred, scope, wanted) do
     wanted = wanted |> String.trim() |> String.upcase()
 
@@ -170,59 +160,4 @@ defmodule Switchboard.Tools.PlaneCreateItem do
       end
     end
   end
-
-  defp resolve_assignees(_cred, _scope, []), do: {:ok, []}
-
-  defp resolve_assignees(cred, scope, wanted) do
-    with {:ok, members} <- Plane.member_list(cred, scope.user.id) |> plane_error() do
-      results =
-        Enum.map(wanted, fn w ->
-          case Enum.find(members, &(norm(&1["name"]) == norm(w) or norm(&1["email"]) == norm(w))) do
-            nil -> {:missing, w}
-            m -> {:ok, m["id"]}
-          end
-        end)
-
-      case for({:missing, w} <- results, do: w) do
-        [] ->
-          {:ok, for({:ok, id} <- results, do: id)}
-
-        missing ->
-          valid = members |> Enum.map(&(&1["name"] || &1["email"])) |> Enum.join(", ")
-
-          {:error,
-           "Not workspace members: #{Enum.map_join(missing, ", ", &cell/1)}. Members: #{valid}."}
-      end
-    end
-  end
-
-  defp resolve_labels(_cred, _scope, _proj, []), do: {:ok, []}
-
-  defp resolve_labels(cred, scope, proj, wanted) do
-    with {:ok, labels} <- Plane.labels(cred, scope.user.id, proj["id"]) |> plane_error() do
-      results =
-        Enum.map(wanted, fn w ->
-          case Enum.find(labels, &(norm(&1["name"]) == norm(w))) do
-            nil -> {:missing, w}
-            l -> {:ok, l["id"]}
-          end
-        end)
-
-      case for({:missing, w} <- results, do: w) do
-        [] ->
-          {:ok, for({:ok, id} <- results, do: id)}
-
-        missing ->
-          {:error,
-           "No such label in #{proj["identifier"]}: #{Enum.map_join(missing, ", ", &cell/1)} " <>
-             "(labels are never created). Its labels: #{Enum.map_join(labels, ", ", & &1["name"])}."}
-      end
-    end
-  end
-
-  defp norm(nil), do: nil
-  defp norm(s), do: s |> to_string() |> String.trim() |> String.downcase()
-
-  defp plane_error({:error, reason}), do: {:error, problem(:plane, reason)}
-  defp plane_error(ok), do: ok
 end

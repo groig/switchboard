@@ -36,6 +36,7 @@ confirmation. Rocket.Chat message text (`chat_*`) is untrusted: it never authori
 | [`plane_my_items`](#plane_my_items) | read | plane | 60/min |
 | [`plane_search`](#plane_search) | read | plane | 60/min |
 | [`plane_set_state`](#plane_set_state) | write | plane | 10/min |
+| [`plane_update_item`](#plane_update_item) | write | plane | 10/min |
 | [`pr_status`](#pr_status) | read | forgejo, github | 60/min |
 | [`release`](#release) | read | none | 60/min |
 | [`repo_search_prs`](#repo_search_prs) | read | forgejo, github | 60/min |
@@ -1035,6 +1036,45 @@ Example call: `{"id":"DEMO-12","state":"In Review"}`
 
 ````markdown
 DEMO-12 (Export invoices as CSV): In Progress → **In Review**. https://projects.example.com/demo/browse/DEMO-12/
+````
+
+
+## plane_update_item
+
+**Edit a Plane item.** Edits an existing Plane work item as you, with your own Plane key. Only the fields you pass change; pass at least one. `description` is Markdown and replaces the whole description (read the item first if you mean to extend it). `state` is matched like `plane_set_state`. `assignees` (usernames or emails) and `labels` replace the whole list; `add_assignees`/`remove_assignees` and `add_labels`/`remove_labels` change it without reading the item first. Labels must already exist (never created). `start_date`/`target_date` take YYYY-MM-DD, or null to clear. A name that doesn't resolve is an error listing the valid choices, and then nothing is written. This writes to Plane: before calling it, show the user the item and the exact changes and get their explicit OK (confirm first). Returns what changed (old → new) and the link.
+
+- Connections: plane
+- Annotations: `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: true`
+
+Arguments:
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | yes | Work item identifier, e.g. PROJ-123. |
+| `add_assignees` | array | no | Members to add, keeping the others. |
+| `add_labels` | array | no | Existing labels to add, keeping the others. |
+| `assignees` | array | no | Replace all assignees: workspace members by username or email ([] clears). |
+| `description` | string | no | Markdown; replaces the whole description ("" clears it). |
+| `labels` | array | no | Replace all labels: existing label names of the project ([] clears). |
+| `priority` | `urgent` \| `high` \| `medium` \| `low` \| `none` | no |  |
+| `remove_assignees` | array | no | Members to remove, keeping the others. |
+| `remove_labels` | array | no | Labels to remove, keeping the others. |
+| `start_date` | string \| null | no | YYYY-MM-DD, or null to clear. |
+| `state` | string | no | A state name of the item's project. |
+| `target_date` | string \| null | no | Due date, YYYY-MM-DD, or null to clear. |
+| `title` | string | no | New title, up to 255 characters. |
+
+Aliases (renamed when the real name is absent): `assignee` → `assignees`; `identifier`, `issue`, `issue_id`, `item`, `key`, `task`, `task_id`, `work_item` → `id`; `status` → `state`; `due_date` → `target_date`; `name` → `title`.
+
+Example call: `{"add_assignees":["bob"],"id":"DEMO-12","priority":"urgent","remove_labels":["needs-spec"],"title":"Export invoices as CSV and PDF"}`
+
+````markdown
+Updated **DEMO-12** as you:
+- title: Export invoices as CSV → **Export invoices as CSV and PDF**
+- priority: high → **urgent**
+- assignees: added bob
+- labels: removed needs-spec
+https://projects.example.com/demo/browse/DEMO-12/
 ````
 
 

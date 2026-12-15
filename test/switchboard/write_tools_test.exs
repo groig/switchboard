@@ -37,6 +37,7 @@ defmodule Switchboard.WriteToolsTest do
     "plane_set_state" => {%{"id" => "DEMO-12", "state" => "in review"}, :plane},
     "plane_create_item" =>
       {%{"project" => "DEMO", "title" => "New thing", "description" => "Body"}, :plane},
+    "plane_update_item" => {%{"id" => "DEMO-12", "priority" => "urgent"}, :plane},
     "request_signoff" =>
       {%{"id" => "PROJ-123", "signer_email" => "requester@example.com"}, :plane},
     "error_resolve" => {%{"project" => "demo-api", "id" => "7"}, :argus},

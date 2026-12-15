@@ -545,6 +545,17 @@ defmodule Switchboard.Plane do
     |> tap(fn _ -> forget_item(cred, identifier(item), item) end)
   end
 
+  @doc """
+  Partially updates a work item (`PATCH .../projects/{id}/work-items/{id}/`) with only the keys
+  in `attrs` (`name`, `description_html`, `priority`, `state`, `assignees`, `labels`,
+  `start_date`, `target_date`; ids for state, assignees and labels). Drops the item's cached reads.
+  """
+  def update_item(cred, item, attrs) when map_size(attrs) > 0 do
+    cred
+    |> write(:patch, ws_path("/projects/#{item["project"]}/work-items/#{item["id"]}/"), attrs)
+    |> tap(fn _ -> forget_item(cred, identifier(item), item) end)
+  end
+
   @doc "Replaces the named outcome labels while preserving the item's other Plane labels."
   def set_outcome_label(cred, item, name, outcome_names) do
     with {:ok, %{"results" => labels}} when is_list(labels) <-
