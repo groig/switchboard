@@ -288,9 +288,10 @@ contains no live @-mentions (a zero-width space follows every `@`).
   comments are usually cached from `plane_get_item`, the asset route) plus the keyless download.
   Cycles (sprints) are `GET .../projects/{id}/cycles/?cycle_view=all` (paged; archived ones
   skipped) with progress counts (`total_issues`, `completed_issues`, `started_issues`...), and a
-  cycle's items `GET .../cycles/{id}/cycle-issues/` (`expand=state`, up to 3 pages of 100).
-  `plane_cycles` costs one request, `plane_cycle_items` two or three (cycles, items, cached
-  members); the status (current, upcoming, completed, draft) comes from the dates
+  cycle's items `GET .../cycles/{id}/cycle-issues/` (`expand=state,labels`, up to 3 pages of 100).
+  After project resolution, `plane_cycle_items` reads cycles, item pages and cached members.
+  If Plane returns label IDs alone, one cached project lookup resolves them. Filtering by label is local.
+  The status (current, upcoming, completed, draft) comes from the dates
   (`Plane.cycle_status/2`), so one list answers every view. `plane_get_item` doesn't show a
   task's cycle: the item response we read doesn't carry it, and finding it would mean reading
   every cycle's items.

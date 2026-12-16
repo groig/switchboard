@@ -23,6 +23,10 @@ defmodule Switchboard.UpstreamStubs do
       {conn, body} = read_json(conn)
       conn = conn |> put_private(:json_body, body) |> put_private(:test_pid, test)
 
+      if conn.host == "plane.test" and conn.method == "GET" do
+        send(test, {:plane_get, conn.request_path})
+      end
+
       if write?(conn) do
         creds =
           for {k, v} <- conn.req_headers,

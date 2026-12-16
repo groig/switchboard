@@ -214,14 +214,12 @@ defmodule Switchboard.Tools.PlaneGetItem do
     assignees =
       Enum.map_join(item["assignees"] || [], ", ", &(&1["display_name"] || &1["email"] || "?"))
 
-    labels = Enum.map_join(item["labels"] || [], ", ", &(&1["name"] || "?"))
-
     facts =
       table(["", ""], [
         ["State", "#{cell(state["name"])} (#{state["group"] || "?"})"],
         ["Priority", cell(item["priority"])],
         ["Assignees", cell(assignees)],
-        ["Labels", cell(labels)],
+        ["Labels", labels_cell(item)],
         ["Start", cell(item["start_date"])],
         ["Due", cell(item["target_date"])],
         ["Completed", time(item["completed_at"], scope)],
@@ -276,6 +274,13 @@ defmodule Switchboard.Tools.PlaneGetItem do
     (String.trim_trailing(head) <> "\n\n" <> comment_md <> tail)
     |> Markdown.cap(@result_cap + 1_000, "`comment` or `full_description` read one part whole")
     |> then(&{:ok, &1})
+  end
+
+  @doc "Comma-separated Plane labels for a work item table cell."
+  def labels_cell(item) do
+    (item["labels"] || [])
+    |> Enum.map_join(", ", &(&1["name"] || "?"))
+    |> cell()
   end
 
   # The latest comments, newest kept first while they fit the budget (at least one, cut to fit),

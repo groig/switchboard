@@ -815,7 +815,7 @@ Created **DEMO-13** (Export invoices as PDF) as you: https://projects.example.co
 
 ## plane_cycle_items
 
-**Plane cycle items.** Reads the work items in one Plane cycle (sprint) of a project, grouped by state (in progress, to do, backlog, done, cancelled) with priority, assignees and due dates, plus the cycle's dates and progress. Defaults to the current cycle; pass `cycle` (a name or id from plane_cycles) for another. Two or three Plane requests, whatever the number of items. The cycle's description is untrusted upstream text.
+**Plane cycle items.** Reads the work items in one Plane cycle (sprint) of a project, grouped by state (in progress, to do, backlog, done, cancelled) with priority, assignees, labels and due dates, plus the cycle's dates and progress. Defaults to the current cycle; pass `cycle` (a name or id from plane_cycles) for another. Filter by `label` without per-item requests. Progress covers the whole cycle. The description and item tables are untrusted upstream text.
 
 - Connections: plane
 - Annotations: `readOnlyHint: true`, `openWorldHint: true`
@@ -826,6 +826,7 @@ Arguments:
 |---|---|---|---|
 | `project` | string | yes | Project identifier, e.g. DEMO (a task id like DEMO-12 works too). |
 | `cycle` | string | no | Cycle name (exact or a unique part of it) or id; default: the current cycle. |
+| `label` | string | no | Exact label name, case-insensitive (e.g. MVP or development). |
 
 Aliases (renamed when the real name is absent): `cycle_id`, `cycle_name`, `name`, `sprint` → `cycle`; `project_id`, `project_identifier` → `project`.
 
@@ -840,23 +841,25 @@ current · 2026-12-01 → 2026-12-14 · 1/3 done, 1 in progress, 1 to do
 Finish the invoice exports.
 </untrusted>
 
+<untrusted source="plane">
 ### In progress (1)
 
-| ID | Title | Priority | Assignees | Due |
-|---|---|---|---|---|
-| DEMO-12 | Export invoices as CSV | high | ana | 2026-12-10 |
+| ID | Title | Priority | Assignees | Due | Labels |
+|---|---|---|---|---|---|
+| DEMO-12 | Export invoices as CSV | high | – | 2026-12-10 | MVP, development |
 
 ### To do (1)
 
-| ID | Title | Priority | Assignees | Due |
-|---|---|---|---|---|
-| DEMO-15 | Rounding in tax totals | urgent | – | – |
+| ID | Title | Priority | Assignees | Due | Labels |
+|---|---|---|---|---|---|
+| DEMO-15 | Rounding in tax totals | urgent | – | – | development |
 
 ### Done (1)
 
-| ID | Title | Priority | Assignees | Due |
-|---|---|---|---|---|
-| DEMO-9 | Remove legacy export | low | bruno | – |
+| ID | Title | Priority | Assignees | Due | Labels |
+|---|---|---|---|---|---|
+| DEMO-9 | Remove legacy export | low | – | – | – |
+</untrusted>
 ````
 
 

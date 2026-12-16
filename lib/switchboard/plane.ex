@@ -366,7 +366,7 @@ defmodule Switchboard.Plane do
   end
 
   @doc """
-  The work items in a cycle (`GET .../cycles/{id}/cycle-issues/`, state expanded), up to
+  The work items in a cycle (`GET .../cycles/{id}/cycle-issues/`, state and labels expanded), up to
   #{@cycle_item_pages * 100}. Returns `{:ok, items}` or `{:ok, items, :more}` when there were more.
   """
   def cycle_items(cred, project_id, cycle_id) do
@@ -374,7 +374,7 @@ defmodule Switchboard.Plane do
       cred,
       "/projects/#{project_id}/cycles/#{cycle_id}/cycle-issues/",
       @cycle_item_pages,
-      params: [expand: "state", fields: @item_fields],
+      params: [expand: "state,labels", fields: @item_fields <> ",labels"],
       ttl: @read_ttl,
       more: true
     )
