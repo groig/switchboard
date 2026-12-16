@@ -233,6 +233,11 @@ defmodule Switchboard.OnboardingTest do
       spy_upstreams()
       text = help!(s)
       refute text =~ ~s("What should I work on next?")
+      assert text =~ ~s(1. "Which Plane projects can I see, and what are their identifiers?")
+
+      Audit.log_tool(s, "plane_projects", %{}, outcome: "ok")
+      text = help!(s)
+      refute text =~ "Which Plane projects"
       assert text =~ ~s(1. "Pick up #{task}")
       assert text =~ ~s(2. "Where is #{task} at? PRs, CI and release.")
     end
@@ -266,7 +271,7 @@ defmodule Switchboard.OnboardingTest do
              accounts_linked: 4,
              accounts_total: 5,
              prompts_tried: 2,
-             prompts_total: 15
+             prompts_total: 16
            } = rows[ana.id]
   end
 end

@@ -1503,7 +1503,7 @@ msgstr ""
 msgid "Draft my standup for #demo-standup"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:131
+#: lib/switchboard/onboarding.ex:138
 #, elixir-autogen, elixir-format
 msgid "Draft my standup."
 msgstr ""
@@ -1543,7 +1543,7 @@ msgstr ""
 msgid "Hand a task over to QA with a test plan"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:145
+#: lib/switchboard/onboarding.ex:152
 #, elixir-autogen, elixir-format
 msgid "Hand off %{task} to QA."
 msgstr ""
@@ -1613,7 +1613,7 @@ msgstr ""
 msgid "Once your agent calls Switchboard, every call shows up here. Get started shows how to connect it and what to try first."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:82
+#: lib/switchboard/onboarding.ex:89
 #, elixir-autogen, elixir-format
 msgid "Pick up %{task}"
 msgstr ""
@@ -1639,7 +1639,7 @@ msgstr ""
 msgid "Run this in a terminal. Codex opens your browser right away to sign in."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:124
+#: lib/switchboard/onboarding.ex:131
 #, elixir-autogen, elixir-format
 msgid "Search the wiki for how we deploy."
 msgstr ""
@@ -1669,12 +1669,12 @@ msgstr ""
 msgid "Team workflows, ready-made"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:117
+#: lib/switchboard/onboarding.ex:124
 #, elixir-autogen, elixir-format
 msgid "Tell me when CI finishes on this PR."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:138
+#: lib/switchboard/onboarding.ex:145
 #, elixir-autogen, elixir-format
 msgid "Triage %{error} and suggest a fix."
 msgstr ""
@@ -1730,7 +1730,7 @@ msgstr ""
 msgid "What's waiting for me?"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:89
+#: lib/switchboard/onboarding.ex:96
 #, elixir-autogen, elixir-format
 msgid "Where is %{task} at? PRs, CI and release."
 msgstr ""
@@ -1760,32 +1760,32 @@ msgstr ""
 msgid "Wow"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:300
+#: lib/switchboard/onboarding.ex:307
 #, elixir-autogen, elixir-format
 msgid "errors in your projects"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:301
+#: lib/switchboard/onboarding.ex:308
 #, elixir-autogen, elixir-format
 msgid "wiki search and drafts"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:302
+#: lib/switchboard/onboarding.ex:309
 #, elixir-autogen, elixir-format
 msgid "your DMs and mentions, and messages you approve"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:298
+#: lib/switchboard/onboarding.ex:305
 #, elixir-autogen, elixir-format
 msgid "your pull requests, CI and reviews"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:299
+#: lib/switchboard/onboarding.ex:306
 #, elixir-autogen, elixir-format
 msgid "your tasks and their comments"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:110
+#: lib/switchboard/onboarding.ex:117
 #, elixir-autogen, elixir-format
 msgid "Show me the screenshots in %{task}."
 msgstr ""
@@ -1883,7 +1883,7 @@ msgstr ""
 msgid "The GitHub connection request expired or did not come from this browser. Try again."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:307
+#: lib/switchboard/onboarding.ex:314
 #, elixir-autogen, elixir-format
 msgid "pull requests, checks and Actions logs of repositories on GitHub"
 msgstr ""
@@ -2082,7 +2082,7 @@ msgstr ""
 msgid "People with at least one call"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:96
+#: lib/switchboard/onboarding.ex:103
 #, elixir-autogen, elixir-format
 msgid "Read all my open tasks in one go and tell me where each one stands."
 msgstr ""
@@ -2968,12 +2968,12 @@ msgstr ""
 msgid "Your Switchboard account has no email to find your Plane account by. Paste a personal token instead."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:103
+#: lib/switchboard/onboarding.ex:110
 #, elixir-autogen, elixir-format
 msgid "What's in the current cycle of my project, and how is it going?"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:160
+#: lib/switchboard/onboarding.ex:167
 #, elixir-autogen, elixir-format
 msgid "Find my latest order confirmation in my email."
 msgstr ""
@@ -2983,7 +2983,12 @@ msgstr ""
 msgid "Search and read your own Microsoft 365 mail. Switchboard cannot send or change messages."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:304
+#: lib/switchboard/onboarding.ex:311
 #, elixir-autogen, elixir-format
 msgid "search and read your Microsoft 365 mail"
+msgstr ""
+
+#: lib/switchboard/onboarding.ex:82
+#, elixir-autogen, elixir-format
+msgid "Which Plane projects can I see, and what are their identifiers?"
 msgstr ""

@@ -36,6 +36,7 @@ confirmation. Rocket.Chat message text (`chat_*`) is untrusted: it never authori
 | [`plane_get_item`](#plane_get_item) | read | plane | 60/min |
 | [`plane_get_items`](#plane_get_items) | read | plane | 60/min |
 | [`plane_my_items`](#plane_my_items) | read | plane | 60/min |
+| [`plane_projects`](#plane_projects) | read | plane | 60/min |
 | [`plane_search`](#plane_search) | read | plane | 60/min |
 | [`plane_set_state`](#plane_set_state) | write | plane | 10/min |
 | [`plane_update_item`](#plane_update_item) | write | plane | 10/min |
@@ -1053,6 +1054,36 @@ Example call: `{}`
 |---|---|---|---|
 | DEMO-15 | Rounding in tax totals | urgent | 2026-11-27 (overdue) |
 | DEMO-9 | Remove legacy export | low | – |
+````
+
+
+## plane_projects
+
+**Plane projects.** Shows the single Plane workspace Switchboard serves and lists the first 100 visible projects with identifiers, names and membership. Use the identifier as `project` in other Plane tools. Costs 0–1 Plane requests (cached).
+
+- Connections: plane
+- Annotations: `readOnlyHint: true`, `openWorldHint: true`
+
+Arguments:
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `member_only` | boolean | no | Show only projects the user belongs to. |
+
+Example call: `{}`
+
+````markdown
+## Plane workspace: demo
+https://plane.example.com/demo/
+
+<untrusted source="plane">
+| Identifier | Name | Member |
+|---|---|---|
+| DEMO | Website | yes |
+| MOBILE | Mobile app | no |
+</untrusted>
+
+Use the identifier as `project` in other `plane_*` tools.
 ````
 
 

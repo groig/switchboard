@@ -15,6 +15,7 @@ defmodule Switchboard.Tools do
     Switchboard.Tools.MyWork,
     Switchboard.Tools.TaskStatus,
     Switchboard.Tools.Release,
+    Switchboard.Tools.PlaneProjects,
     Switchboard.Tools.PlaneSearch,
     Switchboard.Tools.PlaneGetItem,
     Switchboard.Tools.PlaneGetItems,

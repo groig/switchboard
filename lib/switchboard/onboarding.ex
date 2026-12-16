@@ -77,6 +77,13 @@ defmodule Switchboard.Onboarding do
       done_by: ["ci_failure"]
     },
     %{
+      id: "projects",
+      group: :look,
+      text: gettext_noop("Which Plane projects can I see, and what are their identifiers?"),
+      needs: ["plane"],
+      done_by: ["plane_projects"]
+    },
+    %{
       id: "pickup",
       group: :work,
       text: gettext_noop("Pick up %{task}"),
