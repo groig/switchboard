@@ -1503,7 +1503,7 @@ msgstr "Crear una clave"
 msgid "Draft my standup for #demo-standup"
 msgstr "Prepara mi standup para #demo-standup"
 
-#: lib/switchboard/onboarding.ex:145
+#: lib/switchboard/onboarding.ex:155
 #, elixir-autogen, elixir-format
 msgid "Draft my standup."
 msgstr "Prepara mi standup."
@@ -1543,7 +1543,7 @@ msgstr "Pasa DEMO-12 a QA en #demo-qa"
 msgid "Hand a task over to QA with a test plan"
 msgstr "Pasar una tarea a QA con un plan de pruebas"
 
-#: lib/switchboard/onboarding.ex:159
+#: lib/switchboard/onboarding.ex:169
 #, elixir-autogen, elixir-format
 msgid "Hand off %{task} to QA."
 msgstr "Pasa %{task} a QA."
@@ -1674,7 +1674,7 @@ msgstr "Flujos de equipo listos para usar"
 msgid "Tell me when CI finishes on this PR."
 msgstr "Avísame cuando termine la CI de esta PR."
 
-#: lib/switchboard/onboarding.ex:152
+#: lib/switchboard/onboarding.ex:162
 #, elixir-autogen, elixir-format
 msgid "Triage %{error} and suggest a fix."
 msgstr "Analiza %{error} y propón una solución."
@@ -1760,27 +1760,27 @@ msgstr "Trabajo"
 msgid "Wow"
 msgstr "Lo mejor"
 
-#: lib/switchboard/onboarding.ex:314
+#: lib/switchboard/onboarding.ex:324
 #, elixir-autogen, elixir-format
 msgid "errors in your projects"
 msgstr "los errores de tus proyectos"
 
-#: lib/switchboard/onboarding.ex:315
+#: lib/switchboard/onboarding.ex:325
 #, elixir-autogen, elixir-format
 msgid "wiki search and drafts"
 msgstr "buscar en la wiki y crear borradores"
 
-#: lib/switchboard/onboarding.ex:316
+#: lib/switchboard/onboarding.ex:326
 #, elixir-autogen, elixir-format
 msgid "your DMs and mentions, and messages you approve"
 msgstr "tus mensajes directos y menciones, y los mensajes que apruebes"
 
-#: lib/switchboard/onboarding.ex:312
+#: lib/switchboard/onboarding.ex:322
 #, elixir-autogen, elixir-format
 msgid "your pull requests, CI and reviews"
 msgstr "tus pull requests, CI y revisiones"
 
-#: lib/switchboard/onboarding.ex:313
+#: lib/switchboard/onboarding.ex:323
 #, elixir-autogen, elixir-format
 msgid "your tasks and their comments"
 msgstr "tus tareas y sus comentarios"
@@ -1883,7 +1883,7 @@ msgstr "Solicita la aprobación de la organización en GitHub"
 msgid "The GitHub connection request expired or did not come from this browser. Try again."
 msgstr "La solicitud de conexión con GitHub caducó o no salió de este navegador. Inténtalo de nuevo."
 
-#: lib/switchboard/onboarding.ex:321
+#: lib/switchboard/onboarding.ex:331
 #, elixir-autogen, elixir-format
 msgid "pull requests, checks and Actions logs of repositories on GitHub"
 msgstr "pull requests, comprobaciones y registros de Actions de los repositorios en GitHub"
@@ -2973,7 +2973,7 @@ msgstr "Tu cuenta de Switchboard no tiene correo para encontrar tu cuenta de Pla
 msgid "What's in the current cycle of my project, and how is it going?"
 msgstr "¿Qué hay en el ciclo actual de mi proyecto y cómo va?"
 
-#: lib/switchboard/onboarding.ex:174
+#: lib/switchboard/onboarding.ex:184
 #, elixir-autogen, elixir-format
 msgid "Find my latest order confirmation in my email."
 msgstr "Busca en mi correo la última confirmación de pedido."
@@ -2983,7 +2983,7 @@ msgstr "Busca en mi correo la última confirmación de pedido."
 msgid "Search and read your own Microsoft 365 mail. Switchboard cannot send or change messages."
 msgstr "Busca y lee mensajes en tu buzón de Microsoft 365. Switchboard no puede enviar ni modificar mensajes."
 
-#: lib/switchboard/onboarding.ex:318
+#: lib/switchboard/onboarding.ex:328
 #, elixir-autogen, elixir-format
 msgid "search and read your Microsoft 365 mail"
 msgstr "buscar y leer tus correos de Microsoft 365"
@@ -2997,3 +2997,8 @@ msgstr "¿Qué proyectos de Plane puedo ver y cuáles son sus identificadores?"
 #, elixir-autogen, elixir-format
 msgid "Which chat rooms have unread activity, including muted rooms?"
 msgstr "¿En qué salas hay actividad sin leer, incluidas las silenciadas?"
+
+#: lib/switchboard/onboarding.ex:146
+#, elixir-autogen, elixir-format
+msgid "Read the diff and inline comments on my latest PR. Check the changed files at the head commit."
+msgstr "Lee los cambios y los comentarios en línea de mi última PR. Revisa los archivos modificados en el último commit de la PR."

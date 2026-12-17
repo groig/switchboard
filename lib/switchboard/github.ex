@@ -5,7 +5,7 @@ defmodule Switchboard.GitHub do
 
   **Read-only by construction.** Classic OAuth Apps have no read-only scope for private
   repositories (`repo` is read and write; see `docs/SECURITY.md`), so this module only ever sends
-  `GET`: `get/3` fixes the method and there is no other request function. Tests assert every
+  `GET`, including uncached review reads. Tests assert every
   request any tool makes to GitHub is a `GET`.
 
   **Same shapes as `Switchboard.Forgejo`.** The functions here have Forgejo's names and
@@ -83,6 +83,28 @@ defmodule Switchboard.GitHub do
       case raw_get(token, path, params) do
         {:redirect, status, location} -> follow(token, path, params, status, location)
         other -> other
+      end
+    end
+  end
+
+  @doc "Uncached review reads. Keep rate-limit handling, never follow a redirect or store a body."
+  def review_get(scope, ref, endpoint, params, format) do
+    with {:ok, token} <- token(scope), :ok <- not_limited(token) do
+      accept =
+        if format == :diff, do: "application/vnd.github.diff", else: "application/vnd.github+json"
+
+      result =
+        Upstreams.request(:github,
+          method: :get,
+          url: repo_path({ref.owner, ref.name}, endpoint),
+          params: params,
+          auth: {:bearer, token},
+          headers: [{"x-github-api-version", @api_version}, {"accept", accept}]
+        )
+
+      case result do
+        {:ok, %Req.Response{status: s}} when s in [403, 429] -> handle(result, token, nil, nil)
+        _ -> result
       end
     end
   end

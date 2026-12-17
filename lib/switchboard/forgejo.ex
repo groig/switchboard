@@ -3,9 +3,8 @@ defmodule Switchboard.Forgejo do
   Read-only client for Forgejo's API, with the caller's own sign-in token.
 
   **Read-only by construction.** The token from sign-in can do anything the person can in
-  Forgejo (Forgejo 16 doesn't enforce OAuth scopes), so this module only ever sends `GET`:
-  `get/3` fixes the method, and there is no other request function. Tests assert every request
-  any Forgejo tool makes is a `GET`.
+  Forgejo (Forgejo 16 doesn't enforce OAuth scopes), so this module only ever sends `GET`,
+  including uncached review reads. Tests assert every tool request is a `GET`.
 
   CI notes from the real instance: job logs mark each step with `⭐ Run Main <step>`, a failing
   step ends with `⚙️ [runner]: exitcode '1': failure`, and the log ends with `🏁 Job failed`.
@@ -23,6 +22,20 @@ defmodule Switchboard.Forgejo do
         auth: {:bearer, token}
       )
       |> Upstreams.body()
+    end
+  end
+
+  @doc "Uncached review reads. The diff endpoint uses a suffix on Forgejo."
+  def review_get(scope, ref, endpoint, params, format) do
+    path = "/api/v1/repos/#{ref.owner}/#{ref.name}" <> endpoint
+
+    with {:ok, token} <- Upstreams.credential(scope, :forgejo) do
+      Upstreams.request(:forgejo,
+        method: :get,
+        url: if(format == :diff, do: path <> ".diff", else: path),
+        params: params,
+        auth: {:bearer, token}
+      )
     end
   end
 

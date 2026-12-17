@@ -92,12 +92,12 @@ defmodule Switchboard.OnboardingTest do
       s = scope(user)
       Audit.log_tool(s, "release", %{}, outcome: "ok")
 
-      [first, second, third] =
-        Onboarding.suggestions(Onboarding.accounts(s), Onboarding.tried(user), 3)
+      [first, second, third, fourth] =
+        Onboarding.suggestions(Onboarding.accounts(s), Onboarding.tried(user), 4)
 
-      # Only Forgejo is linked: CI and the CI watch are ready; release was tried.
-      assert [first.id, second.id] == ["ci", "watch"]
-      assert third.needs != []
+      # Only Forgejo is linked: CI, the CI watch and review reads are ready.
+      assert [first.id, second.id, third.id] == ["ci", "watch", "review"]
+      assert fourth.needs != []
     end
 
     test "the client behind a scope" do
@@ -176,6 +176,7 @@ defmodule Switchboard.OnboardingTest do
       assert text =~ ~s(1. "What shipped in the last release?")
       assert text =~ ~s(2. "Why did CI fail on my last PR?")
 
+      Audit.log_tool(scope(user), "pr_diff", %{}, outcome: "ok")
       Audit.log_tool(scope(user), "ci_failure", %{}, outcome: "ok")
       Audit.log_tool(scope(user), "release", %{}, outcome: "ok")
       text = help!(scope(user))
@@ -271,7 +272,7 @@ defmodule Switchboard.OnboardingTest do
              accounts_linked: 4,
              accounts_total: 5,
              prompts_tried: 2,
-             prompts_total: 17
+             prompts_total: 18
            } = rows[ana.id]
   end
 end

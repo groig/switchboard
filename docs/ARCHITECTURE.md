@@ -343,7 +343,7 @@ functions with the same names and answers in the same shapes, so `pr_status`, `c
   included), strips timestamps and group markers and scrubs secrets as for Forgejo. The step name
   comes from the jobs API (the failed step), so CI watch notices don't download the log.
 - **Rate limits:** each token has GitHub's own budget (5 000 requests an hour, search 30 a
-  minute), shared with the person's other tools. Every GET sends the stored ETag (a `304` costs
+  minute), shared with the person's other tools. Cacheable GETs send the stored ETag (a `304` costs
   nothing) and reuses the cached body (10 minutes, per token). A `403`/`429` with
   `X-RateLimit-Remaining: 0` or `Retry-After` makes that token fail fast until the reset, without
   asking GitHub, and the message says when it resets. SAML SSO enforcement (`X-GitHub-SSO`) links
@@ -363,6 +363,43 @@ functions with the same names and answers in the same shapes, so `pr_status`, `c
   doesn't exist or isn't valid", not as an outage.
 - **CI watches** on GitHub are polled with the same backoff (1 to 5 minutes); there is no GitHub
   webhook, and Forgejo webhook hints only match Forgejo watches.
+
+## Read-only code review
+
+`pr_diff`, `pr_comments` and `repo_file` work on both repository hosts. Each page
+uses the caller's credential, checks access again and bypasses the GitHub ETag
+body cache. Review requests reject redirects. Audit records omit arguments and
+error text. The final JSON line carries revision and continuation metadata.
+Repeat with unchanged arguments plus `cursor` until null. Opaque positions live
+for up to one hour on this node. Only hashes, revision ids and offsets are kept.
+All provider content inside the untrusted block is data, including after decoding.
+
+- `pr_diff {"repo":"demo/app","number":7}` fetches the raw unified diff
+  (Forgejo `.diff` or GitHub's diff media type). Decode each page's JSON string
+  and concatenate without separators. The base and head must match before and
+  after each read and across pages. The raw response digest must also match.
+  `empty` requires supporting metadata. `partial` signals a file count, hunk or
+  ending mismatch. `provider_diff` means the bytes supplied by the provider.
+  Even a well-formed diff can omit changes upstream. Binary markers preserve
+  filenames without promising binary payloads.
+- `pr_comments` uses the same arguments and revision checks. GitHub returns
+  inline comments by PR, Forgejo by review. Read the JSON lines, following
+  the cursor even on an empty page. For `fragment:true`, concatenate decoded
+  strings through `fragment_end:true` and parse one comment. GitHub's line,
+  side, original coordinates and reply ids are distinct from patch positions.
+  Forgejo's positive position and original_position map to new and old lines.
+  Missing reply links and outdated flags may be unknown. Concurrent discussion
+  edits can shift provider pagination. Deduplicate by comment id or restart.
+- `repo_file` accepts a full commit SHA, repository-relative path and optional
+  inclusive one-based line bounds. Decode and join its JSON strings as for
+  diffs. One GET resolves the commit, one per directory reads trees, and one
+  reads the blob. Only regular files qualify. The blob length and Git object
+  hash must match. Long lines can span pages at the given byte offsets.
+  Symlinks, submodules, binary data and invalid UTF-8 are unavailable.
+
+The upstream response cap applies before local pagination, including base64
+overhead for blobs. Oversized responses, provider refusals and incomplete
+trees can prevent a read. A null cursor ends the available response only.
 
 ## Rocket.Chat reads (milestone 5)
 

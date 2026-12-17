@@ -140,6 +140,16 @@ defmodule Switchboard.Onboarding do
       done_by: ["docs_search", "docs_read"]
     },
     %{
+      id: "review",
+      group: :work,
+      text:
+        gettext_noop(
+          "Read the diff and inline comments on my latest PR. Check the changed files at the head commit."
+        ),
+      needs: [],
+      done_by: ["pr_diff", "pr_comments", "repo_file"]
+    },
+    %{
       id: "standup",
       group: :wow,
       text: gettext_noop("Draft my standup."),
