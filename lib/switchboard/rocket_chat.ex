@@ -10,14 +10,15 @@ defmodule Switchboard.RocketChat do
       `ROCKETCHAT_BOT_TOKEN`), only for a direct message to the watch owner, the person who
       requested a sign-off, or the caller of `notify_me`. Every notice says replies aren't read.
 
-  **Rate limits.** Rocket.Chat 8.x limits REST calls to 10 per minute per route *and client IP*
+  **Rate limits.** Rocket.Chat 8.x limits REST calls per route *and client IP*
   (`API_Enable_Rate_Limiter_Limit_Calls_Default`), so every person's calls through Switchboard
   share one bucket per route. The bot role bypasses it (`api-bypass-rate-limit`). Calls with a
   person's token therefore spend a per-route budget kept here (`:route_budget`, from
-  `ROCKETCHAT_ROUTE_BUDGET`; default 8 a minute, per node); past it they fail fast with `:rate_limited` instead of reaching Rocket.Chat.
+  `ROCKETCHAT_ROUTE_BUDGET`; default 8 a minute, per node); past it they fail fast with a route-specific quota error.
   """
 
-  alias Switchboard.{Cache, RateLimit, Upstreams}
+  alias Switchboard.{Cache, Upstreams}
+  alias Switchboard.RocketChat.Quota
   alias Switchboard.Connections.OAuthCredential
 
   @max_message 4_000
@@ -27,22 +28,15 @@ defmodule Switchboard.RocketChat do
   defp request(credential, opts), do: request_raw(credential, opts) |> Upstreams.body()
 
   defp request_raw(credential, opts) do
-    Upstreams.request_as(:rocketchat, credential, opts, fn -> budget(credential, opts[:url]) end)
-  end
-
-  # The bot user bypasses Rocket.Chat's limiter; everyone else shares it.
-  defp budget(credential, url) do
     bot_id = Upstreams.config(:rocketchat)[:bot_user_id]
 
     if bot_id not in [nil, ""] and match?(%{"user_id" => ^bot_id}, credential) do
-      :ok
+      Upstreams.request_as(:rocketchat, credential, opts)
     else
-      per_minute = Upstreams.config(:rocketchat)[:route_budget] || 8
+      result =
+        Upstreams.request_as(:rocketchat, credential, opts, fn -> Quota.admit(opts[:url]) end)
 
-      case RateLimit.take({:rocketchat_route, url}, per_minute, 60_000) do
-        :ok -> :ok
-        {:error, _} -> {:error, :rate_limited}
-      end
+      Quota.record(opts[:url], result)
     end
   end
 
@@ -68,8 +62,8 @@ defmodule Switchboard.RocketChat do
   @doc false
   def credential_cache_key(%OAuthCredential{grant_id: id}), do: id
 
-  def credential_cache_key(%{"token" => token, "user_id" => id}),
-    do: :crypto.hash(:sha256, token <> id) |> binary_part(0, 8)
+  def credential_cache_key(%{"token" => token, "user_id" => id} = cred),
+    do: :crypto.hash(:sha256, :erlang.term_to_binary({cred["connection_id"], token, id}))
 
   def base_url, do: Upstreams.base_url(:rocketchat)
 
@@ -262,6 +256,9 @@ defmodule Switchboard.RocketChat do
            get(cred, "/api/v1/subscriptions.get", updatedSince: DateTime.to_iso8601(since))
            |> shape() do
       {:ok, subs}
+    else
+      {:ok, _} -> {:error, :unexpected_response}
+      error -> error
     end
   end
 
@@ -270,6 +267,9 @@ defmodule Switchboard.RocketChat do
     with {:ok, %{"update" => rooms}} when is_list(rooms) <-
            get(cred, "/api/v1/rooms.get", updatedSince: DateTime.to_iso8601(since)) |> shape() do
       {:ok, rooms}
+    else
+      {:ok, _} -> {:error, :unexpected_response}
+      error -> error
     end
   end
 
@@ -308,6 +308,30 @@ defmodule Switchboard.RocketChat do
 
     with {:ok, %{"messages" => msgs}} when is_list(msgs) <- get(cred, url, params) |> shape() do
       {:ok, msgs}
+    end
+  end
+
+  @doc "Stable oldest-first order, including replies, for forward reads."
+  def forward(cred, type, rid, offset, count) do
+    route =
+      Map.fetch!(
+        %{"c" => "channels.messages", "p" => "groups.messages", "d" => "im.messages"},
+        type
+      )
+
+    params = [roomId: rid, count: count, offset: offset, sort: ~s({"ts":1,"_id":1})]
+
+    case get(cred, "/api/v1/" <> route, params) do
+      {:ok, %{"messages" => msgs} = page} when is_list(msgs) ->
+        if Map.get(page, "offset", offset) == offset,
+          do: {:ok, msgs, page["total"]},
+          else: {:error, :unexpected_response}
+
+      {:ok, _} ->
+        {:error, :unexpected_response}
+
+      error ->
+        error
     end
   end
 
@@ -357,7 +381,7 @@ defmodule Switchboard.RocketChat do
   (`users.info` returns `type`: `bot` or `app`; roles are admin-only). Cached for a day.
   """
   def bot_user?(cred, username) do
-    Cache.fetch({:rc_user_type, username}, :timer.hours(24), fn ->
+    Cache.fetch({:rc_user_type, credential_cache_key(cred), username}, :timer.hours(24), fn ->
       case get(cred, "/api/v1/users.info", username: username) do
         {:ok, %{"user" => user}} ->
           {:ok, user["type"] in ["bot", "app"] or "bot" in (user["roles"] || [])}
@@ -386,7 +410,12 @@ defmodule Switchboard.RocketChat do
   defp link(path, msg_id), do: "#{base_url()}/#{path}?msg=#{URI.encode_www_form(msg_id)}"
 
   @doc "A Rocket.Chat timestamp (ISO string or `{\"$date\": ms}`) as a DateTime."
-  def ts(%{"$date" => ms}) when is_integer(ms), do: DateTime.from_unix!(ms, :millisecond)
+  def ts(%{"$date" => ms}) when is_integer(ms) do
+    case DateTime.from_unix(ms, :millisecond) do
+      {:ok, dt} -> dt
+      _ -> nil
+    end
+  end
 
   def ts(s) when is_binary(s) do
     case DateTime.from_iso8601(s) do

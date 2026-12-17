@@ -17,6 +17,7 @@ defmodule Switchboard.Application do
       {Phoenix.PubSub, name: Switchboard.PubSub},
       Switchboard.Vault,
       Switchboard.RateLimit,
+      Switchboard.RocketChat.Quota,
       Switchboard.Upstreams.Guard,
       Switchboard.Cache,
       Switchboard.Plane.Budget,

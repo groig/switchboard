@@ -120,6 +120,7 @@ defmodule SwitchboardWeb.Router do
   scope "/" do
     pipe_through :mcp
 
+    get "/api/chat/quota", SwitchboardWeb.ChatQuotaController, :show
     forward "/mcp", Anubis.Server.Transport.StreamableHTTP.Plug, server: Switchboard.MCP.Server
   end
 

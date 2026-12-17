@@ -392,14 +392,56 @@ functions with the same names and answers in the same shapes, so `pr_status`, `c
 - **Never marked read:** none of these change read state (only `subscriptions.read`/`unread`,
   `chat.readThread` and the web client's DDP methods do). A test asserts every call is a GET to
   none of those endpoints.
-- **Rate limits:** Rocket.Chat 8.x limits each REST route to 10 calls a minute per *client IP*
-  (`API_Enable_Rate_Limiter_Limit_Calls_Default`/`_Time_Default`), so all of Switchboard shares one
-  bucket per route; the bot role bypasses it (`api-bypass-rate-limit`). Personal calls spend a
-  per-route budget in `Switchboard.RocketChat` and fail fast past it. The budget is
-  `ROCKETCHAT_ROUTE_BUDGET` (calls a minute per route, all people together, per node; default 8,
-  under Rocket.Chat's default 10). Keep it a little below the server's
-  `API_Enable_Rate_Limiter_Limit_Calls_Default`: when the server allows 60 a minute, set about
-  50. An inbox costs 2 calls, plus at most 5 + 3 + 3.
+- **Quotas.** Bearer-authenticated `GET /api/chat/quota` and MCP `chat_quota {}` both
+  run the same audited, switchable tool and spend only its personal tool allowance.
+  MCP emits JSON on the final line, after any maintenance notice. Each tool lists
+  possible GET routes. Cache hits, sections and target type determine actual costs.
+  The caller's tool buckets and each node's shared route buckets
+  (`ROCKETCHAT_ROUTE_BUDGET`) refill continuously. `remaining` counts whole requests,
+  `full_at` is projected without further traffic. The bot bypasses these route checks.
+  Upstream fixed windows are independent per route and client IP. Only safe numeric
+  headers from real requests are retained in memory. A reset is an epoch millisecond
+  timestamp rendered in UTC. It cannot tell us the window length. Null fields are
+  unknown or inapplicable. Partial and stale samples are historical. No sample
+  guarantees admission. A zero remaining count or 429 blocks that route until the
+  later of reset and Retry-After, with five seconds of client backoff if neither is
+  usable. For a refusal, read the last JSON line and repeat the same request after
+  `next_retry_at`. For a partial page, save the returned cursor and apply its
+  `retry` first. Respect the latest applicable tool, adapter and server wait.
+  HTTP tool throttling returns 429 and Retry-After seconds.
+
+### Resuming chat reads
+
+1. Call `chat_unread {"limit":10}`. Each untrusted JSON line describes a joined
+   public channel (`c`), private channel (`p`) or DM (`d`). Positive counts, alerts,
+   mentions and thread flags qualify regardless of age. Missing counts and last
+   activity remain null. Hidden and muted rooms are included unless
+   `include_muted:false`. Listing uses the two cached listing routes from the
+   epoch, without per-room reads. Repeat `{"limit":10,"cursor":"<returned cursor>"}`
+   until the final JSON line has a null cursor.
+2. For each room call `chat_read {"target":"room1","forward":true,"limit":20}`.
+   Save each page before advancing that room's cursor. Repeat with the same
+   arguments plus `cursor`. Reassemble long texts by message id and `byte_offset`
+   while `continued` is true. Keep the cursor even when `caught_up` is true.
+   Subsequent calls see new arrivals. Each call checks membership and reads one
+   ascending `channels.messages`, `groups.messages` or `im.messages` page with
+   timestamp and id ordering. A shifted boundary or edited partial message
+   returns `replay:true` and a restart position. Deduplicate by id and offset.
+   This assumes stable ordering and append-only history. Concurrent deletions
+   combined with insertions or edits behind the cursor can require a fresh scan.
+3. `chat_inbox` remains a lookback summary. When a section, output or quota cap
+   interrupts it, the last JSON line gives the number of unchecked items and
+   the next cursor. Follow it with unchanged arguments until no cursor remains.
+   Mentions, excerpts and latest thread replies remain samples. Use forward
+   reads for the full conversation.
+
+Cursors are opaque random handles valid for up to one hour on the originating
+node. They bind caller, connection, operation and query. Restart after expiry,
+cache loss or reconnect. Room and inbox scans freeze ordered identifiers only.
+Resuming refreshes subscriptions and checks current eligibility. Removed or
+changed entries count as `changed_or_inaccessible`. Listing data may be cached for
+30 seconds. Start a new scan to pick up new rooms. Errors without a page leave
+the input position unchanged. Provider response caps still apply to each fetch.
 
 ## Watches (milestone 5)
 

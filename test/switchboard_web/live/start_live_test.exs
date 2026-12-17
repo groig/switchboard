@@ -36,6 +36,7 @@ defmodule SwitchboardWeb.StartLiveTest do
     # Greyed out with a hint to link the missing system; ready ones can be copied.
     assert has_element?(view, "#prompt-pickup[data-ready=false]")
     assert has_element?(view, "#prompt-projects[data-ready=false]")
+    assert has_element?(view, "#prompt-unread[data-ready=false]")
 
     assert has_element?(
              view,
@@ -46,7 +47,12 @@ defmodule SwitchboardWeb.StartLiveTest do
     refute has_element?(view, "#prompt-pickup-copy")
     assert has_element?(view, "#prompt-ci[data-ready=true]")
     assert has_element?(view, "#prompt-ci-copy")
-    assert has_element?(view, "#tried-count", "0 of 16 tried")
+
+    assert has_element?(
+             view,
+             "#tried-count",
+             "0 of #{length(Switchboard.Onboarding.prompts())} tried"
+           )
   end
 
   test "the connect commands use the public URL, per client tab", %{conn: conn} do
@@ -95,7 +101,13 @@ defmodule SwitchboardWeb.StartLiveTest do
     Audit.log_tool(claude(user), "chat_inbox", %{}, outcome: "ok")
     render_async(view, 2_000)
     assert has_element?(view, "#prompt-next[data-done=true]")
-    assert has_element?(view, "#tried-count", "2 of 16 tried")
+
+    assert has_element?(
+             view,
+             "#tried-count",
+             "2 of #{length(Switchboard.Onboarding.prompts())} tried"
+           )
+
     refute done?(view, "step-prompts")
     assert done?(view, "step-commands")
 

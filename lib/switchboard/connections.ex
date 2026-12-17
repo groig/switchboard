@@ -454,6 +454,9 @@ defmodule Switchboard.Connections do
       %Connection{status: "rejected"} ->
         {:error, :rejected}
 
+      %Connection{system: "rocketchat", id: id, secret: secret} ->
+        {:ok, Map.put(secret, "connection_id", id)}
+
       %Connection{secret: secret} ->
         {:ok, secret}
 

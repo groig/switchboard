@@ -32,6 +32,8 @@ defmodule Switchboard.Tools do
     Switchboard.Tools.DocsRead,
     Switchboard.Tools.ChatInbox,
     Switchboard.Tools.ChatRead,
+    Switchboard.Tools.ChatQuota,
+    Switchboard.Tools.ChatUnread,
     Switchboard.Tools.MailSearch,
     Switchboard.Tools.MailRead,
     # Writes (confirm first) and notifications.
@@ -205,14 +207,20 @@ defmodule Switchboard.Tools do
       else: :ok
   end
 
-  defp check_rate(%Scope{user: user}, mod) do
+  defp check_rate(%Scope{user: user} = scope, mod) do
     case RateLimit.take({user.id, mod.name()}, Controls.rate_limit(mod)) do
       :ok ->
         :ok
 
       {:error, ms} ->
-        {:refused, "rate_limited",
-         "Rate limit reached for #{mod.name()}. Try again in #{max(div(ms, 1000), 1)} s.", mod}
+        message = "Rate limit reached for #{mod.name()}. Try again in #{ceil(ms / 1000)} s."
+
+        detail =
+          if String.starts_with?(mod.name(), "chat_"),
+            do: "\n" <> Jason.encode!(Switchboard.RocketChat.Quota.retry(scope, mod)),
+            else: ""
+
+        {:refused, "rate_limited", message <> detail, mod}
     end
   end
 
@@ -224,7 +232,7 @@ defmodule Switchboard.Tools do
     mod.call(scope, args)
   rescue
     e ->
-      if sensitive_args(mod) == :all do
+      if sensitive_args(mod) == :all or String.starts_with?(mod.name(), "chat_") do
         Logger.error("Tool #{mod.name()} crashed")
       else
         Logger.error(

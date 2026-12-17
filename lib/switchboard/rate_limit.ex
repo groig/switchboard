@@ -43,6 +43,22 @@ defmodule Switchboard.RateLimit do
     end
   end
 
+  @doc "Whole requests available, milliseconds until one token and until full, without spending."
+  def peek(key, capacity, period_ms \\ 60_000) do
+    rate = capacity / period_ms
+
+    available =
+      case :ets.lookup(@table, key) do
+        [] ->
+          capacity
+
+        [{^key, tokens, at}] ->
+          min(capacity, tokens + (System.monotonic_time(:millisecond) - at) * rate)
+      end
+
+    {floor(available), max(0, ceil((1 - available) / rate)), ceil((capacity - available) / rate)}
+  end
+
   @doc "Empties the table (tests)."
   def reset, do: :ets.delete_all_objects(@table)
 

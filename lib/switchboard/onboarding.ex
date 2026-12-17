@@ -56,6 +56,13 @@ defmodule Switchboard.Onboarding do
       done_by: ["chat_inbox", "workflow:inbox"]
     },
     %{
+      id: "unread",
+      group: :look,
+      text: gettext_noop("Which chat rooms have unread activity, including muted rooms?"),
+      needs: ["rocketchat"],
+      done_by: ["chat_unread"]
+    },
+    %{
       id: "errors",
       group: :look,
       text: gettext_noop("Any new errors in my projects?"),
