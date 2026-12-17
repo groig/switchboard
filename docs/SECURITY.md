@@ -313,10 +313,32 @@ is meant to follow. The risk is that upstream text passes for part of those inst
 - **Audit:** `connection.linked` (with `via: broker`), `connection.broker_failed` (with the
   reason) and `connection.unlinked` (with `revoked`). The guard test covers the flow.
 
+### DocuSeal sign-offs (optional)
+
+- **A deployment credential, on purpose.** People have no DocuSeal accounts of their own to
+  connect, so sign-off requests use one deployment key (`DOCUSEAL_API_KEY`). It is read only by
+  `Connections.docuseal_credential/0`, sent only to DocuSeal, and used only to submit the
+  configured template (`DOCUSEAL_TEMPLATE_ID`, checked to have a single signer role before each
+  request). Without the complete configuration, sign-offs stay off.
+- **Who can send one.** Any signed-in person, with `request_signoff` or the Sign-offs page, for
+  a Plane task they can read with their own Plane connection (the task is loaded with their
+  credential). The tool's kill switch and read-only mode block it, and every request is audited
+  with the task id.
+- **Who signs.** By default the requester named in the task. A different address is accepted
+  but recorded as an override, and the comment posted on the task with the person's own Plane
+  credential says who was asked to sign and how they were chosen.
+- **Results.** The webhook must carry the configured header secret (compared without revealing
+  it or its length) and only triggers a refresh: the status is read back from DocuSeal's API.
+- **Accepted risk.** DocuSeal shows every request as sent by the shared account, so its own
+  history can't tell who asked; Switchboard's audit log and the Plane comment are the record.
+  A signed-in person can send a signing email with a readable task's content to any address,
+  visibly marked as an override.
+
 ### Confused deputy
 
 - Personal upstream writes use the caller's credential (`Upstreams.credential/2` takes the
-  scope's user). The Rocket.Chat bot token sends only `notify_me`, watch and sign-off notices
+  scope's user). The only deployment credentials are the Rocket.Chat bot token and DocuSeal's
+  key (see above). The bot token sends only `notify_me`, watch and sign-off notices
   to the caller, watch owner or person who requested the sign-off, respectively. Sign-off
   notices resolve that person using the same recipient check as `notify_me`.
 - The policy-matrix test checks every write tool: it refuses without the person's own connection
