@@ -38,8 +38,8 @@ defmodule Switchboard.Tool do
   @typedoc "Raw image bytes (not base64) and their checked MIME type."
   @type image :: %{data: binary(), mime_type: String.t()}
 
-  @typedoc "A result with images: Markdown plus pictures."
-  @type rich :: %{text: String.t(), images: [image()]}
+  @typedoc "Markdown with pictures, or a wrapped text fallback with structured data."
+  @type rich :: %{text: String.t(), images: [image()]} | %{text: String.t(), structured: map()}
 
   @callback call(Scope.t(), args :: map()) ::
               {:ok, String.t()} | {:ok, rich()} | {:error, String.t()}

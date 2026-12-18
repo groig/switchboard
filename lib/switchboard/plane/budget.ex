@@ -11,7 +11,7 @@ defmodule Switchboard.Plane.Budget do
 
   `admit/1` runs before every uncached Plane request. Normally it only counts the request (and
   refuses while a 429 is in force). A caller that reads many items (`plane_get_items`) sets a
-  pacing deadline with `pace/2` in its tasks: then `admit/1` waits for the window to free a slot
+  pacing deadline with `pace/1` in its tasks: then `admit/1` waits for the window to free a slot
   while the key is down to its reserve, and gives up with `{:error, {:rate_limited, seconds}}`
   when the wait would pass the deadline.
 
@@ -71,6 +71,36 @@ defmodule Switchboard.Plane.Budget do
         {:error, {:rate_limited, seconds(wait)}}
       end
     end
+  end
+
+  # Runs fun on each entry under Budget pacing with the shared deadline. Few at a time when the
+  # key's budget is short, so the pacing (not a burst) decides. Keeps the input order.
+  def fetch([], _kid, _deadline, _fun), do: []
+
+  def fetch(entries, kid, deadline, fun) do
+    concurrency =
+      if remaining(kid) > length(entries) * 2 + reserve(), do: 4, else: 2
+
+    timeout = max(deadline - System.monotonic_time(:millisecond), 0) + 2_000
+
+    Switchboard.TaskSupervisor
+    |> Task.Supervisor.async_stream_nolink(
+      entries,
+      fn entry ->
+        pace(deadline)
+        fun.(entry)
+      end,
+      max_concurrency: concurrency,
+      timeout: timeout,
+      on_timeout: :kill_task,
+      ordered: true
+    )
+    |> Enum.zip(entries)
+    |> Enum.map(fn
+      {{:ok, result}, entry} -> {entry, result}
+      {{:exit, :timeout}, entry} -> {entry, {:error, :timeout}}
+      {{:exit, _}, entry} -> {entry, {:error, :crashed}}
+    end)
   end
 
   defp take(kid) do

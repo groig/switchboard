@@ -47,6 +47,9 @@ defmodule Switchboard.Repos.Review do
       end
 
       case Repos.read(scope, ref, action) do
+        {:ok, %{structured: _} = result, _canonical} ->
+          {:ok, result}
+
         {:ok, body, canonical} ->
           notes = Repos.rename_notes(ref, canonical)
           {:ok, Enum.join(notes ++ [body], "\n")}
@@ -79,6 +82,12 @@ defmodule Switchboard.Repos.Review do
     do: "Provider could not supply this content (HTTP #{s}, possibly a size limit)."
 
   defp problem(_, :binary), do: "Binary or non-UTF-8 content. Text unavailable."
+
+  defp problem(ref, {:rate_limited, _} = reason) do
+    Repos.problem(ref, reason) <>
+      "\n" <> Jason.encode!(Switchboard.Tools.ReadResult.issue(:request, reason))
+  end
+
   defp problem(ref, reason), do: Repos.problem(ref, reason)
 
   defp revision(scope, ref, path) do
@@ -105,7 +114,7 @@ defmodule Switchboard.Repos.Review do
               Req.Response.get_header(response, "x-truncated") == ["true"] ->
             {:error, :partial}
 
-          format == :list and is_list(body) ->
+          (format == :list and is_list(body)) or (format == :page and is_map(body)) ->
             more =
               Enum.any?(
                 Req.Response.get_header(response, "link"),

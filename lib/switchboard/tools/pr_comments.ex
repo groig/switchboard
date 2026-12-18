@@ -15,7 +15,14 @@ defmodule Switchboard.Tools.PrComments do
       "Read inline review comments on Forgejo or GitHub. Excludes verdicts and top-level conversation. Follow cursor even on empty pages. JSON lines include native coordinates, thread references and outdated status when known. Null means unavailable. For fragment pages concatenate decoded strings until fragment_end, then parse the comment."
 
   @impl true
-  def input_schema, do: Review.schema()
+  def input_schema do
+    put_in(Review.schema(), ["properties", "structured"], %{
+      "type" => "boolean",
+      "description" =>
+        "Return structuredContent with comments or fragment_text. Default false keeps the JSON lines format."
+    })
+  end
+
   @impl true
   def aliases, do: Switchboard.Tools.PrStatus.aliases()
   @impl true
@@ -43,7 +50,8 @@ defmodule Switchboard.Tools.PrComments do
 
       with {:ok, rows, following} <- fetch(scope, ref, path, source),
            true <- Enum.all?(rows, &valid?/1) || {:error, :unexpected_response},
-           encoded = Enum.map(rows, &Review.encode(normalize(ref.host, &1))),
+           normalized = Enum.map(rows, &normalize(ref.host, &1)),
+           encoded = Enum.map(normalized, &Review.encode/1),
            hash = Review.hash(:erlang.term_to_binary(encoded)),
            true <- (is_nil(pos) or pos.hash in [nil, hash]) || {:error, :changed} do
         index = if pos, do: pos.index, else: 0
@@ -57,7 +65,24 @@ defmodule Switchboard.Tools.PrComments do
             true -> nil
           end
 
-        Review.result(ref, binding, body, Map.merge(revision, meta), next)
+        if args["structured"] do
+          data =
+            if meta.fragment,
+              do: %{fragment_text: Jason.decode!(body)},
+              else: %{comments: Enum.slice(normalized, index, meta.count)}
+
+          cursor = if next, do: Switchboard.Cursor.put(binding, next)
+          data = Map.put(data, :repo, Switchboard.Repos.Ref.full(ref))
+
+          Switchboard.Tools.ReadResult.result(
+            ref.host,
+            data,
+            [],
+            Map.merge(revision, Map.put(meta, :cursor, cursor))
+          )
+        else
+          Review.result(ref, binding, body, Map.merge(revision, meta), next)
+        end
       end
     end)
   end

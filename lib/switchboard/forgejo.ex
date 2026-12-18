@@ -21,6 +21,7 @@ defmodule Switchboard.Forgejo do
         params: params,
         auth: {:bearer, token}
       )
+      |> retry_after()
       |> Upstreams.body()
     end
   end
@@ -36,8 +37,20 @@ defmodule Switchboard.Forgejo do
         params: params,
         auth: {:bearer, token}
       )
+      |> retry_after()
     end
   end
+
+  defp retry_after({:ok, %Req.Response{status: 429} = resp}) do
+    case Req.Response.get_retry_after(resp) do
+      ms when is_integer(ms) and ms > 0 -> {:error, {:rate_limited, ceil(ms / 1000)}}
+      _ -> {:error, :rate_limited}
+    end
+  rescue
+    _ -> {:error, :rate_limited}
+  end
+
+  defp retry_after(other), do: other
 
   def base_url, do: Upstreams.base_url(:forgejo)
 

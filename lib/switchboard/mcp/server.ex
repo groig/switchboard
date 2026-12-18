@@ -68,6 +68,11 @@ defmodule Switchboard.MCP.Server do
           {:ok, markdown} when is_binary(markdown) ->
             {:reply, Response.text(Response.tool(), markdown), frame}
 
+          # Response.structured/2 would append a second, unwrapped copy of upstream text.
+          {:ok, %{text: text, structured: data}} ->
+            response = Response.text(Response.tool(), text)
+            {:reply, %{response | structured_content: data}, frame}
+
           # Text first: clients that can't show images still read it.
           {:ok, %{text: text, images: images}} ->
             response =

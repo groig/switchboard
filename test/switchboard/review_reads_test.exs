@@ -268,6 +268,14 @@ defmodule Switchboard.ReviewReadsTest do
       {second, %{"cursor" => nil}} = page(s, "pr_comments", Map.put(@args, "cursor", id))
       assert second["id"] == 23
 
+      args = Map.put(@args, "structured", true)
+
+      assert {:ok, %{structured: %{cursor: cursor, untrusted: %{comments: [^first]}}}} =
+               Tools.run(s, "pr_comments", args)
+
+      assert {:ok, %{structured: %{cursor: nil, untrusted: %{comments: [^second]}}}} =
+               Tools.run(s, "pr_comments", Map.put(args, "cursor", cursor))
+
       case unquote(host) do
         "github" ->
           assert %{

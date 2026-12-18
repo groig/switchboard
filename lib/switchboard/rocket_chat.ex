@@ -262,6 +262,32 @@ defmodule Switchboard.RocketChat do
     end
   end
 
+  @doc "One public directory page. Cache only room identifiers and names, never lastMessage."
+  def public_channels(cred, offset, count) do
+    key = {:rc_channels, credential_cache_key(cred), offset, count}
+
+    Cache.fetch(key, 30_000, fn ->
+      params = [offset: offset, count: count, sort: ~s({"_id":1})]
+
+      with {:ok, %{"channels" => rows, "total" => total} = body}
+           when is_list(rows) and is_integer(total) and total >= 0 <-
+             get(cred, "/api/v1/channels.list", params),
+           true <- Map.get(body, "offset", offset) == offset and length(rows) <= count,
+           true <- rows != [] or offset >= total,
+           true <-
+             Enum.all?(
+               rows,
+               &(is_map(&1) and &1["t"] in [nil, "c"] and is_binary(&1["_id"]) and &1["_id"] != "")
+             ) do
+        next = offset + length(rows)
+        {:ok, {Enum.map(rows, &Map.take(&1, ~w(_id name fname))), if(next < total, do: next)}}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :unexpected_response}
+      end
+    end)
+  end
+
   @doc "The person's rooms updated since `since`, with `lastMessage`."
   def rooms(cred, %DateTime{} = since) do
     with {:ok, %{"update" => rooms}} when is_list(rooms) <-

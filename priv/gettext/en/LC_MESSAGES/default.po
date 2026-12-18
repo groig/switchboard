@@ -1760,27 +1760,27 @@ msgstr ""
 msgid "Wow"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:324
+#: lib/switchboard/onboarding.ex:338
 #, elixir-autogen, elixir-format
 msgid "errors in your projects"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:325
+#: lib/switchboard/onboarding.ex:339
 #, elixir-autogen, elixir-format
 msgid "wiki search and drafts"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:326
+#: lib/switchboard/onboarding.ex:340
 #, elixir-autogen, elixir-format
 msgid "your DMs and mentions, and messages you approve"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:322
+#: lib/switchboard/onboarding.ex:336
 #, elixir-autogen, elixir-format
 msgid "your pull requests, CI and reviews"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:323
+#: lib/switchboard/onboarding.ex:337
 #, elixir-autogen, elixir-format
 msgid "your tasks and their comments"
 msgstr ""
@@ -1883,7 +1883,7 @@ msgstr ""
 msgid "The GitHub connection request expired or did not come from this browser. Try again."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:331
+#: lib/switchboard/onboarding.ex:345
 #, elixir-autogen, elixir-format
 msgid "pull requests, checks and Actions logs of repositories on GitHub"
 msgstr ""
@@ -2973,7 +2973,7 @@ msgstr ""
 msgid "What's in the current cycle of my project, and how is it going?"
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:184
+#: lib/switchboard/onboarding.ex:198
 #, elixir-autogen, elixir-format
 msgid "Find my latest order confirmation in my email."
 msgstr ""
@@ -2983,7 +2983,7 @@ msgstr ""
 msgid "Search and read your own Microsoft 365 mail. Switchboard cannot send or change messages."
 msgstr ""
 
-#: lib/switchboard/onboarding.ex:328
+#: lib/switchboard/onboarding.ex:342
 #, elixir-autogen, elixir-format
 msgid "search and read your Microsoft 365 mail"
 msgstr ""
@@ -3001,4 +3001,14 @@ msgstr ""
 #: lib/switchboard/onboarding.ex:146
 #, elixir-autogen, elixir-format
 msgid "Read the diff and inline comments on my latest PR. Check the changed files at the head commit."
+msgstr ""
+
+#: lib/switchboard/onboarding.ex:183
+#, elixir-autogen, elixir-format
+msgid "When did %{task} enter the current cycle?"
+msgstr ""
+
+#: lib/switchboard/onboarding.ex:176
+#, elixir-autogen, elixir-format
+msgid "Which channels can I see and which have I joined?"
 msgstr ""

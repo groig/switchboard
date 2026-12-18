@@ -19,11 +19,15 @@ defmodule Switchboard.Tools do
     Switchboard.Tools.PlaneSearch,
     Switchboard.Tools.PlaneGetItem,
     Switchboard.Tools.PlaneGetItems,
+    Switchboard.Tools.PlaneSnapshot,
     Switchboard.Tools.PlaneGetImage,
     Switchboard.Tools.PlaneMyItems,
     Switchboard.Tools.PlaneCycles,
     Switchboard.Tools.PlaneCycleItems,
     Switchboard.Tools.PrStatus,
+    Switchboard.Tools.RepoPrs,
+    Switchboard.Tools.PrSnapshot,
+    Switchboard.Tools.RepoBranch,
     Switchboard.Tools.PrDiff,
     Switchboard.Tools.PrComments,
     Switchboard.Tools.RepoFile,
@@ -37,6 +41,7 @@ defmodule Switchboard.Tools do
     Switchboard.Tools.ChatRead,
     Switchboard.Tools.ChatQuota,
     Switchboard.Tools.ChatUnread,
+    Switchboard.Tools.ChatChannels,
     Switchboard.Tools.MailSearch,
     Switchboard.Tools.MailRead,
     # Writes (confirm first) and notifications.
@@ -128,6 +133,9 @@ defmodule Switchboard.Tools do
               do: {"ok", {:ok, markdown}, mod},
               else: {"ok", {:ok, with_notice(markdown)}, mod}
 
+          {:ok, %{text: text, structured: data} = rich} when is_binary(text) and is_map(data) ->
+            {"ok", {:ok, %{rich | text: with_notice(text)}}, mod}
+
           {:ok, %{text: text, images: images} = rich} when is_binary(text) and is_list(images) ->
             {"ok", {:ok, %{rich | text: with_notice(text)}}, mod}
 
@@ -153,9 +161,17 @@ defmodule Switchboard.Tools do
 
     {error, result_bytes} =
       case result do
-        {:ok, markdown} when is_binary(markdown) -> {nil, byte_size(markdown)}
-        {:ok, %{text: text, images: images}} -> {nil, byte_size(text) + image_bytes(images)}
-        {:error, message} -> {message, nil}
+        {:ok, markdown} when is_binary(markdown) ->
+          {nil, byte_size(markdown)}
+
+        {:ok, %{text: text, structured: data}} ->
+          {nil, byte_size(text) + byte_size(Jason.encode!(data))}
+
+        {:ok, %{text: text, images: images}} ->
+          {nil, byte_size(text) + image_bytes(images)}
+
+        {:error, message} ->
+          {message, nil}
       end
 
     unless Process.delete(:switchboard_audited) do
@@ -219,9 +235,22 @@ defmodule Switchboard.Tools do
         message = "Rate limit reached for #{mod.name()}. Try again in #{ceil(ms / 1000)} s."
 
         detail =
-          if String.starts_with?(mod.name(), "chat_"),
-            do: "\n" <> Jason.encode!(Switchboard.RocketChat.Quota.retry(scope, mod)),
-            else: ""
+          cond do
+            String.starts_with?(mod.name(), "chat_") ->
+              "\n" <> Jason.encode!(Switchboard.RocketChat.Quota.retry(scope, mod))
+
+            mod in [
+              Switchboard.Tools.PlaneSnapshot,
+              Switchboard.Tools.RepoPrs,
+              Switchboard.Tools.PrSnapshot,
+              Switchboard.Tools.PrComments,
+              Switchboard.Tools.RepoBranch
+            ] ->
+              "\n" <> Jason.encode!(%{reason: :rate_limited, layer: :tool, wait_ms: ms})
+
+            true ->
+              ""
+          end
 
         {:refused, "rate_limited", message <> detail, mod}
     end

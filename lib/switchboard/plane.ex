@@ -51,7 +51,11 @@ defmodule Switchboard.Plane do
 
         Budget.record(kid, result)
         rejected(result, cred)
-        rate_limited(result, kid)
+
+        case result do
+          {:ok, %Req.Response{status: 206}} -> {:error, :partial}
+          _ -> rate_limited(result, kid)
+        end
       end
     end)
   end
@@ -298,6 +302,49 @@ defmodule Switchboard.Plane do
     )
   end
 
+  @doc "Newest visible comment. Only a well-formed empty page means no comments."
+  def latest_comment(cred, item) do
+    path = ws_path("/projects/#{item["project"]}/work-items/#{item["id"]}/comments/")
+
+    with {:ok, body} <- get(cred, path, [order_by: "-created_at", per_page: 1], @item_ttl) do
+      case body do
+        %{"results" => [], "total_results" => n} when is_integer(n) and n > 0 ->
+          {:error, :partial}
+
+        %{"results" => [], "next_page_results" => true} ->
+          {:error, :partial}
+
+        %{"results" => [], "total_count" => n} when is_integer(n) and n > 0 ->
+          {:error, :partial}
+
+        %{"results" => rows} ->
+          newest(rows)
+
+        rows ->
+          newest(rows)
+      end
+    end
+  end
+
+  defp newest([]), do: {:ok, nil}
+
+  defp newest([%{"created_at" => at} = comment | _]) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, _, _} -> {:ok, comment}
+      _ -> {:error, :unexpected_response}
+    end
+  end
+
+  defp newest(_), do: {:error, :unexpected_response}
+
+  @doc "Read bounded activity history, newest first, for evidence of cycle entry."
+  def activities(cred, item) do
+    list_pages(cred, "/projects/#{item["project"]}/work-items/#{item["id"]}/activities/", 2,
+      params: [order_by: "-created_at"],
+      more: true
+    )
+  end
+
   @comment_pages 4
 
   @doc """
@@ -330,14 +377,14 @@ defmodule Switchboard.Plane do
     params =
       [per_page: 100] ++ (opts[:params] || []) ++ if(cursor, do: [cursor: cursor], else: [])
 
-    with {:ok, body} <- get(cred, ws_path(path), params, opts[:ttl] || @item_ttl) do
-      results = if is_list(body), do: body, else: body["results"] || []
+    with {:ok, body} <- get(cred, ws_path(path), params, opts[:ttl] || @item_ttl),
+         {:ok, results} <- page_rows(body) do
       acc = acc ++ results
 
-      next? =
-        is_map(body) and body["next_page_results"] == true and is_binary(body["next_cursor"])
+      next? = is_map(body) and body["next_page_results"] == true
 
       cond do
+        next? and not is_binary(body["next_cursor"]) -> {:error, :partial}
         next? and pages > 1 -> list_pages(cred, path, pages - 1, opts, body["next_cursor"], acc)
         next? and opts[:more] -> {:ok, acc, :more}
         true -> {:ok, acc}
@@ -345,7 +392,37 @@ defmodule Switchboard.Plane do
     end
   end
 
+  defp page_rows(%{"results" => rows}) when is_list(rows), do: page_rows(rows)
+
+  defp page_rows(rows) when is_list(rows) do
+    if Enum.all?(rows, &is_map/1), do: {:ok, rows}, else: {:error, :unexpected_response}
+  end
+
+  defp page_rows(_), do: {:error, :unexpected_response}
+
   ## Cycles (read-only)
+
+  @doc "Current project cycle for membership lookups. Refuse ambiguous or incomplete lists."
+  def current_cycle(cred, project_id) do
+    case list_pages(cred, "/projects/#{project_id}/cycles/", 2,
+           params: [cycle_view: "all"],
+           ttl: @read_ttl,
+           more: true
+         ) do
+      {:ok, rows} ->
+        case Enum.filter(rows, &(&1["archived_at"] in [nil, ""] and cycle_status(&1) == :current)) do
+          [cycle] -> {:ok, cycle}
+          [] -> {:ok, nil}
+          _ -> {:error, :ambiguous_cycle}
+        end
+
+      {:ok, _, :more} ->
+        {:error, :partial}
+
+      error ->
+        error
+    end
+  end
 
   @cycle_item_pages 3
 

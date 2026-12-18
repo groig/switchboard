@@ -292,9 +292,9 @@ contains no live @-mentions (a zero-width space follows every `@`).
   After project resolution, `plane_cycle_items` reads cycles, item pages and cached members.
   If Plane returns label IDs alone, one cached project lookup resolves them. Filtering by label is local.
   The status (current, upcoming, completed, draft) comes from the dates
-  (`Plane.cycle_status/2`), so one list answers every view. `plane_get_item` doesn't show a
-  task's cycle: the item response we read doesn't carry it, and finding it would mean reading
-  every cycle's items.
+  (`Plane.cycle_status/2`). The v1 item response used by `plane_get_item` can omit
+  cycle membership. [Monitoring reads](MONITORING.md) check only the current cycle's
+  bounded item list and require matching activity for the entry time.
 - **Forgejo** (16.0.7): PR search through `/repos/issues/search?type=pulls`; CI from the combined
   commit status and Actions runs/jobs; job logs mark steps with `⭐ Run Main <step>` and the failing
   step ends with `⚙️ [runner]: exitcode 'N': failure`. `ci_failure` keeps the lines of the failing

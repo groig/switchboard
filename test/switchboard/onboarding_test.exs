@@ -272,7 +272,7 @@ defmodule Switchboard.OnboardingTest do
              accounts_linked: 4,
              accounts_total: 5,
              prompts_tried: 2,
-             prompts_total: 18
+             prompts_total: 20
            } = rows[ana.id]
   end
 end

@@ -200,7 +200,7 @@ defmodule SwitchboardWeb.MCP.ProtocolTest do
              Switchboard.Audit.list(%{user_id: user.id, kind: "mcp"})
   end
 
-  describe "workflows as prompts" do
+  describe "authenticated tools and workflow prompts" do
     # anubis runs prompt handlers in its own processes: stubs and the sandbox are shared.
     setup do
       Req.Test.set_req_test_to_shared()
@@ -233,6 +233,38 @@ defmodule SwitchboardWeb.MCP.ProtocolTest do
         headers
       )
       |> json_rpc()
+    end
+
+    test "both protocol eras return structured reads and one wrapped fallback", %{auth: auth} do
+      conn = mcp(build_conn(), @init, auth)
+      [session] = get_resp_header(conn, "mcp-session-id")
+      headers = auth ++ [{"mcp-session-id", session}, {"mcp-protocol-version", "2025-06-18"}]
+
+      assert mcp(
+               build_conn(),
+               %{"jsonrpc" => "2.0", "method" => "notifications/initialized"},
+               headers
+             ).status == 202
+
+      params = %{"name" => "plane_snapshot", "arguments" => %{"id" => "DEMO-12"}}
+      call = %{"jsonrpc" => "2.0", "id" => 2, "method" => "tools/call", "params" => params}
+
+      for result <- [
+            mcp(build_conn(), call, headers) |> json_rpc(),
+            stateless(auth, 2, "tools/call", params, "plane_snapshot")
+          ] do
+        assert %{
+                 "result" => %{
+                   "structuredContent" => data,
+                   "content" => [%{"text" => text}],
+                   "isError" => false
+                 }
+               } = result
+
+        assert [%{"identifier" => "DEMO-12"}] = data["untrusted"]["items"]
+        assert ["<untrusted source=\"plane\">", body, "</untrusted>"] = String.split(text, "\n")
+        assert Jason.decode!(body) == data
+      end
     end
 
     test "listed and fetched over 2026-07-28 (stateless)", %{auth: auth, user: user} do

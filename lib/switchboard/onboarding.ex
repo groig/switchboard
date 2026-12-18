@@ -169,6 +169,20 @@ defmodule Switchboard.Onboarding do
       text: gettext_noop("Hand off %{task} to QA."),
       needs: ["plane"],
       done_by: ["workflow:handoff"]
+    },
+    %{
+      id: "channels",
+      group: :look,
+      text: gettext_noop("Which channels can I see and which have I joined?"),
+      needs: ["rocketchat"],
+      done_by: ["chat_channels"]
+    },
+    %{
+      id: "cycle_entry",
+      group: :work,
+      text: gettext_noop("When did %{task} enter the current cycle?"),
+      needs: ["plane"],
+      done_by: ["plane_snapshot"]
     }
   ]
 

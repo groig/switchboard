@@ -108,11 +108,11 @@ defmodule Switchboard.Tools.PlaneGetItems do
       deadline = System.monotonic_time(:millisecond) + FanOut.budget(20_000)
       kid = Plane.key_id(cred)
 
-      items = fetch(ids, kid, deadline, &Plane.item(cred, &1))
+      items = Budget.fetch(ids, kid, deadline, &Plane.item(cred, &1))
       found = for {id, {:ok, item}} <- items, do: {id, item}
 
       extras =
-        fetch(found, kid, deadline, fn {_id, item} ->
+        Budget.fetch(found, kid, deadline, fn {_id, item} ->
           {Plane.comments(cred, item), Plane.links(cred, item)}
         end)
         |> Map.new(fn {{id, _item}, result} -> {id, result} end)
@@ -197,36 +197,6 @@ defmodule Switchboard.Tools.PlaneGetItems do
            &"#{cell(&1, 40)}: not a work item identifier (they look like PROJ-123)."
          )}
     end
-  end
-
-  # Runs fun on each entry under Budget pacing with the shared deadline. Few at a time when the
-  # key's budget is short, so the pacing (not a burst) decides. Keeps the input order.
-  defp fetch([], _kid, _deadline, _fun), do: []
-
-  defp fetch(entries, kid, deadline, fun) do
-    concurrency =
-      if Budget.remaining(kid) > length(entries) * 2 + Budget.reserve(), do: 4, else: 2
-
-    timeout = max(deadline - System.monotonic_time(:millisecond), 0) + 2_000
-
-    Switchboard.TaskSupervisor
-    |> Task.Supervisor.async_stream_nolink(
-      entries,
-      fn entry ->
-        Budget.pace(deadline)
-        fun.(entry)
-      end,
-      max_concurrency: concurrency,
-      timeout: timeout,
-      on_timeout: :kill_task,
-      ordered: true
-    )
-    |> Enum.zip(entries)
-    |> Enum.map(fn
-      {{:ok, result}, entry} -> {entry, result}
-      {{:exit, :timeout}, entry} -> {entry, {:error, :timeout}}
-      {{:exit, _}, entry} -> {entry, {:error, :crashed}}
-    end)
   end
 
   defp notes(items, extras) do

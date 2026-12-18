@@ -9,6 +9,7 @@ defmodule Switchboard.RocketChat.Quota do
   @listing ~w(subscriptions.get rooms.get)
   @routes %{
     "chat_unread" => @listing,
+    "chat_channels" => ~w(subscriptions.get channels.list),
     "chat_inbox" => @listing ++ ~w(users.info chat.getMentionedMessages chat.getThreadMessages),
     "chat_read" =>
       ~w(rooms.info subscriptions.getOne im.messages channels.messages groups.messages channels.history groups.history im.history chat.getMessage chat.getThreadMessages),

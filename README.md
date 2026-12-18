@@ -29,6 +29,8 @@ claude mcp login switchboard
 codex mcp add switchboard --url https://switchboard.example.com/mcp
 ```
 
+For structured, read-only polling, see the [monitoring guide](docs/MONITORING.md) for fields, example calls, pagination and change detection.
+
 ## Screenshots
 
 **Connections** shows which accounts are linked and which still need to be connected.
